@@ -77,8 +77,12 @@
       ]
     },
     {
-      "library": "axios@1.20.0",
-      "destination": "wwwroot/lib/axios/"
+      "library": "axios@1.22.0",
+      "destination": "wwwroot/lib/axios/",
+      "files": [
+        "dist/axios.min.js",
+        "dist/axios.min.js.map"
+      ]
     },
     {
       "library": "sweetalert2@11.26.26",
