@@ -9,7 +9,7 @@
   },
   "devDependencies": {
     "@vitest/coverage-v8": "^5.0.5",
-    "bootstrap": "5.3.8",
+    "bootstrap": "5.3.9",
     "jsdom": "^30.0.1",
     "vitest": "^5.0.5",
     "jquery": "3.7.1"
