@@ -81,7 +81,7 @@
       "destination": "wwwroot/lib/axios/"
     },
     {
-      "library": "sweetalert2@11.26.25",
+      "library": "sweetalert2@11.26.26",
       "destination": "wwwroot/lib/sweetalert/",
       "files": [
         "dist/sweetalert2.min.css",
