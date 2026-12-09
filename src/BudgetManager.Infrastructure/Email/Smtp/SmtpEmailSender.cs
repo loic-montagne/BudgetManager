@@ -1,6 +1,7 @@
 ﻿using BudgetManager.Application.Abstractions.Email;
 using BudgetManager.Application.Email;
 using BudgetManager.Infrastructure.Configuration;
+using MailKit;
 using MailKit.Net.Smtp;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
