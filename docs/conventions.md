@@ -33,10 +33,13 @@ tests
 ├── BudgetManager.Domain.Tests
 ├── BudgetManager.Application.Tests
 ├── BudgetManager.Infrastructure.Tests
-└── BudgetManager.Web.IntegrationTests
+├── BudgetManager.Web.Tests
+└── BudgetManager.Web.JsTests
 ```
 
 Chaque projet possède une responsabilité unique.
+
+`BudgetManager.Web.JsTests` est une suite npm représentée par un dossier dans la solution. Les quatre autres projets de tests sont des projets .NET.
 
 ---
 
@@ -88,9 +91,10 @@ Les constructeurs primaires sont privilégiés lorsqu'ils améliorent la lisibil
 Exemple :
 
 ```csharp
-public sealed class BudgetContext(
-    IBudgetRepository repository,
-    IEntityCacheContext cache)
+internal sealed class BudgetContext(
+    IBudgetRepository budgetRepository,
+    EntityCacheContext cache,
+    ICurrentUser currentUser) : IBudgetContext
 ```
 
 ---
@@ -287,9 +291,9 @@ Les handlers, repositories et Query Services propagent toujours le `Cancellation
 
 # Mocks
 
-Les dépendances sont simulées avec NSubstitute.
+Les tests unitaires s'exécutent sans base de données et utilisent NSubstitute pour simuler leurs dépendances au besoin.
 
-Les tests ne dépendent jamais d'une base de données réelle.
+Les tests d'intégration Infrastructure démarrent une instance SQL Server via Testcontainers. Voir les [prérequis Docker des tests d'intégration](testing.md#prérequis-docker).
 
 ---
 

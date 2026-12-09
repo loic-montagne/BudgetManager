@@ -345,14 +345,6 @@ Son éventuelle présence dans les modifications locales doit être vérifiée a
 
 Ces points ne constituent pas des demandes de correction immédiate.
 
-### Documentation des projets de tests
-
-Certains documents mentionnent encore `BudgetManager.Web.IntegrationTests`.
-
-L'arborescence réelle contient `BudgetManager.Web.Tests` et `BudgetManager.Web.JsTests`.
-
-Cette divergence a été confirmée lors de l'audit local. L'exemple de `BudgetContext` dans les conventions cite aussi `IEntityCacheContext`, alors que le code injecte `EntityCacheContext`. La règle sur l'absence de base de données doit préciser qu'elle concerne les tests unitaires. Les tests d'intégration Infrastructure utilisent SQL Server via Testcontainers.
-
 ### Encodage HTML des catégories
 
 L'affichage provisoire des catégories dans `Views/Budget/Index.cshtml` utilise `Html.Raw` avec les noms des catégories.
@@ -363,7 +355,7 @@ Vérifier la sécurité de cet affichage et les risques liés à l'absence d'enc
 
 L'audit initial du 9 décembre 2026 a été effectué sur `main` au commit `5338c0ef29a3c4d90e50afcaefe6ccd2afff6c64` (`Add Codex agent instructions and project context documentation`). L'espace de travail était propre et `main` était à égalité avec la référence locale `origin/main`. Le seul commit depuis la référence fonctionnelle `0e014c39` ajoutait les trois fichiers de migration. La comparaison reposait sur les références Git locales.
 
-La documentation bilingue n'était pas présente. Les références à `BudgetManager.Web.IntegrationTests` dans [architecture.md](../architecture.md) et [conventions.md](../conventions.md), ainsi que le rendu des noms de catégories avec `Html.Raw`, ont été confirmés.
+La documentation bilingue n'était pas présente lors de l'audit. Depuis, [architecture.md](../architecture.md) et [conventions.md](../conventions.md) ont été mis en cohérence avec la solution pour l'arborescence des tests, et les conventions reflètent la signature de `BudgetContext` et l'usage de SQL Server dans les tests d'intégration Infrastructure.
 
 ### Environnement lors de l'audit initial
 

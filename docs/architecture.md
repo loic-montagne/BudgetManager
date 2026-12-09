@@ -48,8 +48,11 @@ tests
 ├── BudgetManager.Domain.Tests
 ├── BudgetManager.Application.Tests
 ├── BudgetManager.Infrastructure.Tests
-└── BudgetManager.Web.IntegrationTests
+├── BudgetManager.Web.Tests
+└── BudgetManager.Web.JsTests
 ```
+
+`BudgetManager.Web.JsTests` est une suite npm représentée par un dossier dans la solution. Les quatre autres projets de tests sont des projets .NET.
 
 ---
 
