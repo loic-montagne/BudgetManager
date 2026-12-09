@@ -23,6 +23,27 @@ namespace BudgetManager.Infrastructure.Tests.Web;
 [Collection(SqlServerCollection.Name)]
 public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
 {
+    [Theory]
+    [InlineData(nameof(BudgetController.Index))]
+    [InlineData(nameof(BudgetController.GetEditPartial))]
+    [InlineData(nameof(BudgetController.GetDetailsPartial))]
+    [InlineData(nameof(BudgetController.GetCategoriesPartial))]
+    public async Task BudgetRead_WhenUserHasNoAccess_ReturnsNotFound(string action)
+    {
+        var (budget, _, _, _, _) = await SeedBudgetAsync();
+        var otherUser = await TestData.AddUserAsync(Context, "other");
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, otherUser.Id);
+        using var client = CreateClient(factory);
+        var cancellationToken = TestContext.Current.CancellationToken;
+
+        using var response = await client.GetAsync($"/Budget/{action}/{budget.Id}", cancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.DoesNotContain(budget.Name, body);
+        Assert.DoesNotContain("Existing category", body);
+    }
+
     [Fact]
     public async Task Create_WhenFormIsValid_RedirectsToBudgetOwnedByCurrentUser()
     {

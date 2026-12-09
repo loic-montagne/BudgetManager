@@ -25,6 +25,7 @@ using System.Globalization;
 namespace BudgetManager.Web.Controllers;
 
 [Authorize(Roles = ApplicationRoles.Administrator)]
+[AutoValidateAntiforgeryToken]
 public class UserController(IOptions<IdentityTokenOptions> options, IDateTimeLocalizer dateTimeLocalizer, ISender sender, IStringLocalizer<SharedResource> sharedLocalizer, IBusinessErrorLocalizer businessErrorLocalizer) : SenderController(sender, sharedLocalizer, businessErrorLocalizer)
 {
     private readonly IOptions<IdentityTokenOptions> _options = options;

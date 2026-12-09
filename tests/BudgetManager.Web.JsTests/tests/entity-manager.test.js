@@ -61,6 +61,7 @@ describe('entity-manager.js', () => {
           <h5 class="modal-title"></h5>
           <div class="js-entity-edit-content"></div>
           <form class="js-entity-form">
+            <input type="hidden" name="__RequestVerificationToken" value="entity-token">
             <input name="Name">
             <input name="Locked" disabled>
             <textarea name="Notes"></textarea>
@@ -311,6 +312,8 @@ describe('entity-manager.js', () => {
             '/add-post',
             expect.stringContaining('Name=')
         );
+        const values = new URLSearchParams(axios.post.mock.calls[0][1]);
+        expect(values.get('__RequestVerificationToken')).toBe('entity-token');
 
         expect($('[name="Locked"]').prop('disabled')).toBe(true);
         expect(table.draw).toHaveBeenCalledOnce();
@@ -472,7 +475,9 @@ describe('entity-manager.js', () => {
         $('.js-entity-confirm').trigger('click');
         await flush();
 
-        expect(axios.post).toHaveBeenCalledWith('/custom');
+        expect(axios.post).toHaveBeenCalledWith('/custom', null, {
+            headers: { 'XSRF-TOKEN': 'entity-token' }
+        });
         expect(table.draw).toHaveBeenCalledOnce();
 
         expect(Toast.fire).toHaveBeenCalledWith({
@@ -557,7 +562,7 @@ describe('entity-manager.js', () => {
         initialize();
 
         const originalVisible = $.expr.pseudos.visible;
-        $.expr.pseudos.visible = () => true;
+        $.expr.pseudos.visible = element => element.type !== 'hidden';
 
         const focus = vi.spyOn($('[name="Name"]')[0], 'focus');
 

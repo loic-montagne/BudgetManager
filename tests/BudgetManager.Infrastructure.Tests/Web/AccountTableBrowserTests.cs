@@ -1,5 +1,7 @@
 using BudgetManager.Application.Common;
+using BudgetManager.Domain.Entities;
 using BudgetManager.Infrastructure.Tests.Fixtures;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Playwright;
 using Xunit;
 using static Microsoft.Playwright.Assertions;
@@ -11,6 +13,48 @@ public sealed class AccountTableBrowserTests(SqlServerFixture fixture) : Infrast
 {
     public static bool BrowserTestsEnabled =>
         Environment.GetEnvironmentVariable("BUDGETMANAGER_BROWSER_TESTS") == "1";
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 after restoring LibMan and installing Chromium.",
+        SkipUnless = nameof(BrowserTestsEnabled))]
+    public async Task AdminModals_WhenCreatingBankAndClosingAccount_PersistBothChanges()
+    {
+        const string bankName = "New bank";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var administrator = await TestData.AddUserAsync(Context, "administrator");
+        CurrentUser.UserId = administrator.Id;
+        var (_, account) = await TestData.AddBankAndAccountAsync(Context, accountName: "Account to close");
+        await using var factory = new BudgetManagerWebFactory(
+            DatabaseConnectionString, administrator.Id, ApplicationRoles.Administrator);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions
+        {
+            ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
+        });
+
+        var banksPage = await page.GotoAsync(new Uri(client.BaseAddress!, "/Bank/Index").ToString());
+        Assert.True(banksPage?.Ok);
+        await page.Locator(".js-entity-add").ClickAsync();
+        var form = page.Locator(".js-entity-edit-modal .js-entity-form");
+        await form.Locator("input[name='Name']").FillAsync(bankName);
+        await form.Locator("input[name='Bic']").FillAsync("AGRIFRPP");
+        await page.Locator(".js-entity-save").ClickAsync();
+        await Expect(page.Locator(".js-entity-table tbody")).ToContainTextAsync(bankName);
+
+        var accountsPage = await page.GotoAsync(new Uri(client.BaseAddress!, "/Account/Index").ToString());
+        Assert.True(accountsPage?.Ok);
+        var close = page.Locator($".js-entity-close[data-id='{account.Id}']");
+        await close.ClickAsync();
+        await page.Locator(".js-entity-confirm").ClickAsync();
+        await Expect(close).ToHaveCountAsync(0);
+
+        await using var verificationContext = CreateContext();
+        Assert.True(await verificationContext.Set<Bank>().AnyAsync(x => x.Name == bankName, cancellationToken));
+        var persisted = await verificationContext.Set<Account>().SingleAsync(x => x.Id == account.Id, cancellationToken);
+        Assert.True(persisted.IsClosed);
+    }
 
     [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 after restoring LibMan and installing Chromium.",
         SkipUnless = nameof(BrowserTestsEnabled))]

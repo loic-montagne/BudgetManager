@@ -19,6 +19,7 @@ using System.Globalization;
 namespace BudgetManager.Web.Controllers;
 
 [Authorize(Roles = ApplicationRoles.Administrator)]
+[AutoValidateAntiforgeryToken]
 public class BankController(ISender sender, IStringLocalizer<SharedResource> sharedLocalizer, IBusinessErrorLocalizer businessErrorLocalizer) : SenderController(sender, sharedLocalizer, businessErrorLocalizer)
 {
     [HttpGet]

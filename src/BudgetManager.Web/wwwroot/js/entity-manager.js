@@ -261,7 +261,10 @@
             confirmButton.prop('disabled', true);
             cancelButton.prop('disabled', true);
 
-            axios.post(confirmUrl)
+            var token = form.find('input[name="__RequestVerificationToken"]').val();
+            axios.post(confirmUrl, null, {
+                headers: { 'XSRF-TOKEN': token }
+            })
                 .then(function (response) {
                     if (response.data.success === false) {
                         var errors = [];
