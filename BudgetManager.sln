@@ -70,6 +70,13 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetManager.Web", "src\Bu
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "BudgetManager.Web.Tests", "tests\BudgetManager.Web.Tests\BudgetManager.Web.Tests.csproj", "{D91BDAA4-4F44-4E9B-A69E-9B8F1F1E88B3}"
 EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "development", "development", "{A50E3163-9AA5-4EE8-8459-9CAA0F9E0745}"
+	ProjectSection(SolutionItems) = preProject
+		agents.md = AGENTS.md
+		docs\development\project_context.md = docs\development\PROJECT_CONTEXT.md
+		docs\development\project_status.md = docs\development\PROJECT_STATUS.md
+	EndProjectSection
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -122,6 +129,7 @@ Global
 		{6F2A9B1C-1C75-4F6C-A11D-7D43E3A0B2D9} = {685C101F-8907-4EA4-A17A-913B6D4A986B}
 		{8C6C645C-4A16-4243-86D9-E6D7F808E19D} = {4E1D3E45-2FFF-4038-8745-CB09524547F5}
 		{D91BDAA4-4F44-4E9B-A69E-9B8F1F1E88B3} = {685C101F-8907-4EA4-A17A-913B6D4A986B}
+		{A50E3163-9AA5-4EE8-8459-9CAA0F9E0745} = {CB0AC3F3-B309-46C6-9F4C-27DA0E086A2C}
 	EndGlobalSection
 	GlobalSection(ExtensibilityGlobals) = postSolution
 		SolutionGuid = {2832A7C2-298A-4A98-8219-71AD94B9BAA1}

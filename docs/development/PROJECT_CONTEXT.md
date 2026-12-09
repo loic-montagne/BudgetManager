@@ -71,7 +71,7 @@ Le projet privilégie les mécanismes frontend existants et ne repose pas sur un
 - Docker pour les tests d'infrastructure
 - SQL Server pour les tests d'intégration concernés
 
-Les versions exactes des dépendances doivent être vérifiées dans les fichiers du dépôt, notamment `Directory.Packages.props`, `global.json` et les fichiers `package.json`.
+Consulter `Directory.Packages.props` pour les versions NuGet et `package.json` et `package-lock.json` pour les dépendances JavaScript. Le fichier `global.json` sélectionne Microsoft.Testing.Platform comme lanceur de tests. Il ne fixe pas de version du SDK.
 
 ## 4. Organisation de la solution
 
@@ -82,13 +82,14 @@ La solution `BudgetManager.sln` contient quatre projets applicatifs :
 - `src/BudgetManager.Infrastructure`
 - `src/BudgetManager.Web`
 
-Les projets de tests sont :
+Les quatre projets de tests .NET sont :
 
 - `tests/BudgetManager.Domain.Tests`
 - `tests/BudgetManager.Application.Tests`
 - `tests/BudgetManager.Infrastructure.Tests`
 - `tests/BudgetManager.Web.Tests`
-- `tests/BudgetManager.Web.JsTests`
+
+La suite JavaScript `tests/BudgetManager.Web.JsTests` est un projet npm, représenté par un dossier dans la solution.
 
 Le répertoire `tools` contient les scripts de préparation, de restauration, de nettoyage, de compression et de tests de la solution.
 
@@ -287,6 +288,8 @@ L'objectif est une couverture élevée et pertinente, et non l'obtention artific
 
 ## 13. Outils de développement
 
+Le [README](../../README.md#prérequis) indique le SDK .NET 10 pour la compilation. Les tests JavaScript nécessitent Node.js et npm. Les [tests Infrastructure](../testing.md#prérequis-docker) utilisent un moteur Docker opérationnel et démarrent leur propre SQL Server via Testcontainers. Pour exécuter l'application Web localement, configurer la connexion à SQL Server et les paramètres de développement décrits dans la [documentation Web](../web.md#user-secrets) et la [documentation Infrastructure](../infrastructure.md). La [restauration des bibliothèques Web](../tools.md#restore_solutionbat) utilise LibMan.
+
 Les scripts suivants sont présents dans le dépôt :
 
 - `tools/configure_desktop.bat`
@@ -327,7 +330,7 @@ Les documents de référence couvrent notamment :
 - la couverture ;
 - les outils et commandes.
 
-Une évolution de la documentation vers une organisation bilingue est prévue, avec :
+Le README et la documentation technique sont actuellement en français, avec les documents techniques directement sous `docs`. La réorganisation bilingue reste à réaliser, avec :
 
 - un README principal en anglais ;
 - une documentation anglaise dans `docs/en` ;
@@ -349,7 +352,7 @@ Une fonctionnalité est généralement abordée selon les étapes suivantes :
 6. Adaptation des tests.
 7. Vérification des résultats et de la couverture.
 8. Validation des modifications.
-9. Commit Git.
+9. Commit Git sur demande explicite.
 
 Les instructions permanentes de collaboration sont définies dans `AGENTS.md`.
 

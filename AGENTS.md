@@ -33,6 +33,8 @@ Avant toute intervention :
 
 Lire également les fichiers `docs/development/PROJECT_CONTEXT.md` et `docs/development/PROJECT_STATUS.md`.
 
+Consulter les [conventions de développement](docs/conventions.md), les [décisions d'architecture](docs/decisions.md) et la [documentation des outils](docs/tools.md) selon le périmètre de l'intervention.
+
 En cas de contradiction entre la documentation et le code, identifier et signaler explicitement cette contradiction.
 
 Ne jamais écraser une modification locale de l'utilisateur.
@@ -235,7 +237,7 @@ Sélecteurs disponibles :
 - `--web`
 - `--js`
 
-Utiliser `--no-open` pour éviter l'ouverture automatique des rapports lorsque cela est nécessaire.
+Utiliser `--no-open` pour éviter l'ouverture automatique du rapport HTML .NET. Selon les groupes sélectionnés, le script peut remplacer les rapports précédents, restaurer les dépendances JavaScript avec `npm ci` et installer ReportGenerator s'il manque. Pour un diagnostic en lecture seule, inspecter le script et vérifier la disponibilité des outils sans le lancer.
 
 Exécuter les groupes de tests pertinents en fonction des modifications.
 

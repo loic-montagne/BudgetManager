@@ -351,7 +351,7 @@ Certains documents mentionnent encore `BudgetManager.Web.IntegrationTests`.
 
 L'arborescence réelle contient `BudgetManager.Web.Tests` et `BudgetManager.Web.JsTests`.
 
-La documentation devra être mise en cohérence si cette divergence existe toujours dans la version locale.
+Cette divergence a été confirmée lors de l'audit local. L'exemple de `BudgetContext` dans les conventions cite aussi `IEntityCacheContext`, alors que le code injecte `EntityCacheContext`. La règle sur l'absence de base de données doit préciser qu'elle concerne les tests unitaires. Les tests d'intégration Infrastructure utilisent SQL Server via Testcontainers.
 
 ### Encodage HTML des catégories
 
@@ -361,9 +361,16 @@ Vérifier la sécurité de cet affichage et les risques liés à l'absence d'enc
 
 ### État local
 
-L'état exact des modifications locales depuis le dernier commit GitHub inspecté n'est pas connu au moment de la rédaction de ce document.
+L'audit initial du 9 décembre 2026 a été effectué sur `main` au commit `5338c0ef29a3c4d90e50afcaefe6ccd2afff6c64` (`Add Codex agent instructions and project context documentation`). L'espace de travail était propre et `main` était à égalité avec la référence locale `origin/main`. Le seul commit depuis la référence fonctionnelle `0e014c39` ajoutait les trois fichiers de migration. La comparaison reposait sur les références Git locales.
 
-Codex devra vérifier cet état avant toute modification.
+La documentation bilingue n'était pas présente. Les références à `BudgetManager.Web.IntegrationTests` dans [architecture.md](../architecture.md) et [conventions.md](../conventions.md), ainsi que le rendu des noms de catégories avec `Html.Raw`, ont été confirmés.
+
+### Environnement lors de l'audit initial
+
+- La CLI sélectionnait le SDK `11.0.101` et ne listait aucun SDK 10.x. Les runtimes .NET et ASP.NET Core `10.0.16` étaient présents. La compatibilité de la compilation avec le SDK sélectionné reste à vérifier.
+- Visual Studio Community 2022 et 2026 étaient détectés. Node.js `24.19.0` et npm `11.17.0` répondaient. LibMan, `dotnet-ef` et ReportGenerator étaient présents sur le `PATH`.
+- Le client Docker `29.7.2` répondait. La session Codex recevait un refus d'accès au moteur Docker Desktop, ce qui a empêché de vérifier le moteur et l'image SQL Server des tests. Une instance locale `MSSQLSERVER` était enregistrée, avec un état de service et une connexion applicative à vérifier.
+- La restauration, la compilation, les tests, la couverture et le démarrage de l'application restent à vérifier par exécution.
 
 ## 14. Prochaines évolutions identifiées
 
@@ -388,12 +395,13 @@ L'utilisateur décidera de l'ordre de réalisation.
 - [x] Préparation du contexte du projet.
 - [x] Préparation de l'état d'avancement initial.
 - [X] Vérification des fichiers par l'utilisateur.
-- [ ] Ouverture du projet local dans Codex.
-- [ ] Analyse de l'espace de travail local par Codex.
-- [ ] Comparaison avec le commit GitHub de référence.
-- [ ] Vérification de l'environnement de développement.
-- [ ] Vérification des outils de compilation et de tests.
-- [ ] Validation de la compréhension du projet par Codex.
+- [x] Ouverture du projet local dans Codex.
+- [x] Analyse de l'espace de travail local par Codex.
+- [x] Comparaison locale avec le commit GitHub de référence.
+- [x] Inventaire des prérequis locaux et relevé des limitations d'accès.
+- [x] Inspection des outils de compilation, de tests et de couverture.
+- [x] Validation par l'utilisateur de l'analyse initiale.
+- [ ] Vérification de la restauration, de la compilation et des tests par exécution.
 - [ ] Reprise du développement.
 
 ## 16. Maintenance de ce document
