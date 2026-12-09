@@ -1,0 +1,444 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using BudgetManager.Application.Common;
+using BudgetManager.Domain.Entities;
+using BudgetManager.Domain.Enums;
+using BudgetManager.Infrastructure.Identity;
+using BudgetManager.Infrastructure.Tests.Fixtures;
+using BudgetManager.Web.Controllers;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Playwright;
+using Xunit;
+using static Microsoft.Playwright.Assertions;
+
+namespace BudgetManager.Infrastructure.Tests.Web;
+
+[Collection(SqlServerCollection.Name)]
+public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
+{
+    [Fact]
+    public async Task Create_WhenFormIsValid_RedirectsToBudgetOwnedByCurrentUser()
+    {
+        const string name = "New household budget";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var owner = await TestData.AddUserAsync(Context, "owner");
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+        var page = await client.GetStringAsync("/Budget/Create", cancellationToken);
+        var form = Regex.Match(page, "<form\\b[^>]*class=\"manage-form\"[^>]*>(.*?)</form>", RegexOptions.Singleline);
+        Assert.True(form.Success, "The budget creation page should render its form.");
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = name,
+            ["__RequestVerificationToken"] = ExtractToken(form.Groups[1].Value)
+        });
+
+        using var response = await client.PostAsync("/Budget/Create", content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        await using var verificationContext = CreateContext();
+        var budget = await verificationContext.Set<Budget>()
+            .Include(x => x.Accesses)
+            .SingleAsync(x => x.Name == name, cancellationToken);
+        Assert.Equal(owner.Id, Assert.Single(budget.Accesses, access => access.IsOwner).UserId);
+        var location = response.Headers.Location;
+        Assert.NotNull(location);
+        Assert.Contains(budget.Id.ToString(), location.OriginalString);
+        Assert.Contains(name, await client.GetStringAsync(location, cancellationToken));
+    }
+
+    [Fact]
+    public async Task Delete_WhenBudgetIsShared_OnlyOwnerCanDeleteIt()
+    {
+        var (owner, budget, category, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var editor = await TestData.AddUserAsync(Context, "editor");
+        budget.SetPermissions(editor.Id, Permission.Edit | Permission.View, owner.Id);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(cancellationToken);
+
+        await using var editorFactory = new BudgetManagerWebFactory(DatabaseConnectionString, editor.Id);
+        using var editorClient = CreateClient(editorFactory);
+        using var denied = await PostActionAsync(editorClient, "Delete", budget.Id, await GetTokenAsync(editorClient, budget.Id));
+
+        Assert.False(await ReadSuccessAsync(denied));
+        Assert.Equal([category.Id], await ReadCategoryIdsAsync(budget.Id));
+        await using (var verificationContext = CreateContext())
+        {
+            Assert.True(await verificationContext.Set<Budget>().AnyAsync(x => x.Id == budget.Id, cancellationToken));
+            Assert.True(await verificationContext.Set<Transaction>().AnyAsync(x => x.BudgetId == budget.Id, cancellationToken));
+        }
+
+        await using var ownerFactory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var ownerClient = CreateClient(ownerFactory);
+        using var accepted = await PostActionAsync(ownerClient, "Delete", budget.Id, await GetTokenAsync(ownerClient, budget.Id));
+
+        Assert.True(await ReadSuccessAsync(accepted));
+        await using var deletedContext = CreateContext();
+        Assert.False(await deletedContext.Set<Budget>().AnyAsync(x => x.Id == budget.Id, cancellationToken));
+    }
+
+    [Fact]
+    public async Task LockAndUnlock_WhenOwnerConfirms_UpdatesAvailableActions()
+    {
+        var (budget, ownerId, _, _, _) = await SeedBudgetAsync();
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var url = $"/Budget/Index/{budget.Id}";
+        var token = await GetTokenAsync(client, budget.Id);
+
+        using var locked = await PostActionAsync(client, "Lock", budget.Id, token);
+        Assert.True(await ReadSuccessAsync(locked));
+        var lockedPage = await client.GetStringAsync(url, cancellationToken);
+        Assert.Contains("data-budget-action=\"unlock\"", lockedPage);
+        Assert.DoesNotContain("data-budget-action=\"rename\"", lockedPage);
+        Assert.DoesNotContain("data-budget-action=\"add-category\"", lockedPage);
+
+        using var unlocked = await PostActionAsync(client, "Unlock", budget.Id, token);
+        Assert.True(await ReadSuccessAsync(unlocked));
+        var unlockedPage = await client.GetStringAsync(url, cancellationToken);
+        Assert.Contains("data-budget-action=\"lock\"", unlockedPage);
+        Assert.Contains("data-budget-action=\"rename\"", unlockedPage);
+        Assert.Contains("data-budget-action=\"add-category\"", unlockedPage);
+    }
+
+    [Fact]
+    public async Task Login_WhenCredentialsAreValid_CookieGrantsAccessToBudget()
+    {
+        const string password = "Budget-Test-124!";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString);
+        using var client = CreateClient(factory);
+        var owner = TestData.User("owner");
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await users.CreateAsync(owner, password)).Succeeded);
+            Assert.True((await users.AddToRoleAsync(owner, ApplicationRoles.User)).Succeeded);
+        }
+
+        CurrentUser.UserId = owner.Id;
+        var budget = Budget.Create("Cookie test budget", owner.Id);
+        Context.Add(budget);
+        await Context.SaveChangesAsync(cancellationToken);
+        var budgetUrl = $"/Budget/Index/{budget.Id}";
+
+        using var challenged = await client.GetAsync(budgetUrl, cancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, challenged.StatusCode);
+        var loginUrl = challenged.Headers.Location;
+        Assert.NotNull(loginUrl);
+        Assert.Contains("/Identity/Account/Login", loginUrl.OriginalString);
+
+        var loginPage = await client.GetStringAsync(loginUrl, cancellationToken);
+        using var credentials = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.Email"] = owner.Email!,
+            ["Input.Password"] = password,
+            ["__RequestVerificationToken"] = ExtractToken(loginPage)
+        });
+        using var signedIn = await client.PostAsync(loginUrl, credentials, cancellationToken);
+        Assert.Equal(HttpStatusCode.Redirect, signedIn.StatusCode);
+        Assert.Equal(budgetUrl, signedIn.Headers.Location?.OriginalString);
+        Assert.Contains("Cookie test budget", await client.GetStringAsync(budgetUrl, cancellationToken));
+    }
+
+    [Fact]
+    public async Task ResetPassword_WhenLinkHasExpired_KeepsPasswordHashUnchanged()
+    {
+        const string originalPassword = "Budget-Test-124!";
+        const string newPassword = "Budget-Test-567!";
+        const string resetPath = "/Identity/Account/ResetPassword";
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString);
+        // A positive lifetime that elapses during the HTTP round trip.
+        await using var shortLivedTokens = factory.WithWebHostBuilder(builder => builder.ConfigureServices(
+            services => services.PostConfigure<PasswordResetTokenProviderOptions>(
+                options => options.TokenLifespan = TimeSpan.FromTicks(1))));
+        using var client = CreateClient(shortLivedTokens);
+        var account = TestData.User();
+        string token;
+        string invalidTokenMessage;
+        await using (var scope = shortLivedTokens.Services.CreateAsyncScope())
+        {
+            var users = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            Assert.True((await users.CreateAsync(account, originalPassword)).Succeeded);
+            token = await users.GeneratePasswordResetTokenAsync(account);
+            invalidTokenMessage = users.ErrorDescriber.InvalidToken().Description;
+        }
+        var originalHash = account.PasswordHash;
+        Assert.NotNull(originalHash);
+        var link = QueryHelpers.AddQueryString(resetPath, "code", WebEncoders.Base64UrlEncode(Encoding.UTF8.GetBytes(token)));
+        var form = await client.GetStringAsync(link, cancellationToken);
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Input.Email"] = account.Email!,
+            ["Input.Code"] = ExtractFormValue(form, "Input.Code"),
+            ["Input.Password"] = newPassword,
+            ["Input.ConfirmPassword"] = newPassword,
+            ["__RequestVerificationToken"] = ExtractToken(form)
+        });
+
+        using var response = await client.PostAsync(resetPath, content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains(WebUtility.HtmlEncode(invalidTokenMessage), await response.Content.ReadAsStringAsync(cancellationToken));
+        await using var verificationContext = CreateContext();
+        var persisted = await verificationContext.Users.SingleAsync(user => user.Id == account.Id, cancellationToken);
+        Assert.Equal(originalHash, persisted.PasswordHash);
+    }
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 after restoring LibMan and installing Chromium.",
+        SkipType = typeof(AccountTableBrowserTests), SkipUnless = nameof(AccountTableBrowserTests.BrowserTestsEnabled))]
+    public async Task Rename_WhenNameIsAlreadyUsed_AllowsCorrectionAndResubmission()
+    {
+        const string takenName = "Other budget";
+        const string newName = "Renamed household";
+        var (budget, ownerId, _, _, _) = await SeedBudgetAsync();
+        Context.Add(Budget.Create(takenName, ownerId));
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(cancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions
+        {
+            Locale = SupportedCultures.French,
+            ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
+        });
+        var response = await page.GotoAsync(new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}").ToString());
+        Assert.True(response?.Ok);
+
+        await page.Locator("[data-budget-action='rename']").ClickAsync();
+        var name = page.Locator(".js-budget-action-form input[name='Name']");
+        var submit = page.Locator(".js-budget-action-form-submit");
+        await name.FillAsync(takenName);
+        await submit.ClickAsync();
+
+        await Expect(page.Locator(".js-budget-action-form input[name='Name'] + .invalid-feedback"))
+            .ToHaveTextAsync("Ce nom de budget est déjà utilisé.");
+        await Expect(name).ToBeEditableAsync();
+        await using (var verificationContext = CreateContext())
+        {
+            var persisted = await verificationContext.Set<Budget>().SingleAsync(x => x.Id == budget.Id, cancellationToken);
+            Assert.Equal(budget.Name, persisted.Name);
+        }
+
+        await name.FillAsync(newName);
+        await submit.ClickAsync();
+
+        await Expect(page).ToHaveTitleAsync($"{newName} - Budget Manager");
+    }
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 after restoring LibMan and installing Chromium.",
+        SkipType = typeof(AccountTableBrowserTests), SkipUnless = nameof(AccountTableBrowserTests.BrowserTestsEnabled))]
+    public async Task Index_WhenCategoriesAreSelectedInTheModal_DisplaysThemAfterReload()
+    {
+        var (budget, ownerId, _, first, second) = await SeedBudgetAsync();
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions
+        {
+            ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
+        });
+        var response = await page.GotoAsync(new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}").ToString());
+        Assert.True(response?.Ok);
+
+        var add = page.Locator("[data-budget-action='add-category']");
+        var firstCheckbox = page.Locator($"#category-{first}");
+        var secondCheckbox = page.Locator($"#category-{second}");
+        await add.ClickAsync();
+        await firstCheckbox.CheckAsync();
+        await secondCheckbox.CheckAsync();
+        await page.Locator(".js-budget-action-form-submit").ClickAsync();
+
+        await Expect(page.Locator(".budget-categories > div"))
+            .ToHaveTextAsync(["Existing category", "First category", "Second category"]);
+        await add.ClickAsync();
+        await Expect(firstCheckbox).ToBeDisabledAsync();
+        await Expect(secondCheckbox).ToBeDisabledAsync();
+    }
+
+    [Fact]
+    public async Task AssociateCategories_WhenTwoCategoriesAreSelected_AppendsBothInSubmittedOrder()
+    {
+        var (budget, ownerId, existing, first, second) = await SeedBudgetAsync();
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+        var partial = await client.GetStringAsync(
+            $"/Budget/GetCategoriesPartial/{budget.Id}", TestContext.Current.CancellationToken);
+
+        Assert.Contains("name=\"CategoriesIds\"", partial);
+        Assert.Contains($"value=\"{first}\"", partial);
+        Assert.Contains($"value=\"{second}\"", partial);
+
+        using var response = await PostCategoriesAsync(client, budget.Id, [second, first], token);
+
+        Assert.True(await ReadSuccessAsync(response));
+        Assert.Equal([existing, second, first], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact]
+    public async Task AssociateCategories_WhenSelectionContainsAnExistingCategory_PersistsNothing()
+    {
+        var (budget, ownerId, existing, first, _) = await SeedBudgetAsync();
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+
+        using var response = await PostCategoriesAsync(client, budget.Id, [first, existing], token);
+
+        Assert.False(await ReadSuccessAsync(response));
+        Assert.Equal([existing], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact]
+    public async Task AssociateCategories_WhenUserCanOnlyView_PersistsNothing()
+    {
+        var (budget, ownerId, existing, first, _) = await SeedBudgetAsync();
+        var viewer = await TestData.AddUserAsync(Context, "viewer");
+        budget.SetPermissions(viewer.Id, Permission.View, ownerId);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, viewer.Id);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+
+        using var response = await PostCategoriesAsync(client, budget.Id, [first], token);
+
+        Assert.False(await ReadSuccessAsync(response));
+        Assert.Equal([existing], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact]
+    public async Task AssociateCategories_WhenBudgetIsLockedAfterFormLoads_PersistsNothing()
+    {
+        var (budget, ownerId, existing, first, _) = await SeedBudgetAsync();
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+        using var partial = await client.GetAsync(
+            $"/Budget/GetCategoriesPartial/{budget.Id}", TestContext.Current.CancellationToken);
+        partial.EnsureSuccessStatusCode();
+        budget.Lock(ownerId);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        using var response = await PostCategoriesAsync(client, budget.Id, [first], token);
+
+        Assert.False(await ReadSuccessAsync(response));
+        Assert.Equal([existing], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact]
+    public async Task AssociateCategories_WhenAntiforgeryTokenIsMissing_RejectsRequestWithoutWriting()
+    {
+        var (budget, ownerId, existing, first, _) = await SeedBudgetAsync();
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        await GetTokenAsync(client, budget.Id);
+
+        using var response = await PostCategoriesAsync(client, budget.Id, [first]);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Equal([existing], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact]
+    public async Task Index_WhenCategoryNameContainsMarkup_RendersItAsText()
+    {
+        const string categoryName = "<b>Food</b> & Drinks";
+        var (budget, ownerId, _, _, _) = await SeedBudgetAsync(categoryName);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+
+        var html = await client.GetStringAsync($"/Budget/Index/{budget.Id}", TestContext.Current.CancellationToken);
+
+        Assert.Contains(WebUtility.HtmlEncode(categoryName), html);
+        Assert.DoesNotContain(categoryName, html);
+    }
+
+    private async Task<(Budget Budget, Guid OwnerId, Guid Existing, Guid First, Guid Second)> SeedBudgetAsync(
+        string existingName = "Existing category")
+    {
+        var owner = await TestData.AddUserAsync(Context, "owner");
+        CurrentUser.UserId = owner.Id;
+        var existing = TestData.Category(existingName);
+        var first = TestData.Category("First category");
+        var second = TestData.Category("Second category");
+        var budget = Budget.Create("Household", owner.Id);
+        budget.AssociateCategory(existing.Id, owner.Id);
+        Context.AddRange(existing, first, second, budget);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        return (budget, owner.Id, existing.Id, first.Id, second.Id);
+    }
+
+    private static HttpClient CreateClient(WebApplicationFactory<BudgetController> factory)
+        => factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            BaseAddress = new Uri("https://localhost"),
+            AllowAutoRedirect = false
+        });
+
+    private static async Task<string> GetTokenAsync(HttpClient client, Guid budgetId)
+    {
+        var html = await client.GetStringAsync($"/Budget/Index/{budgetId}", TestContext.Current.CancellationToken);
+        return ExtractToken(html);
+    }
+
+    private static string ExtractToken(string html) => ExtractFormValue(html, "__RequestVerificationToken");
+
+    private static string ExtractFormValue(string html, string name)
+    {
+        var input = Regex.Match(html, $"name=\"{Regex.Escape(name)}\"[^>]*value=\"([^\"]+)\"");
+        Assert.True(input.Success, $"The page should render a value for {name}.");
+        return WebUtility.HtmlDecode(input.Groups[1].Value);
+    }
+
+    private static async Task<HttpResponseMessage> PostActionAsync(HttpClient client, string action, Guid budgetId, string token)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/Budget/{action}?id={budgetId}");
+        request.Headers.Add("XSRF-TOKEN", token);
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> PostCategoriesAsync(
+        HttpClient client, Guid budgetId, Guid[] categoryIds, string? token = null)
+    {
+        var values = new List<KeyValuePair<string, string>> { new("Id", budgetId.ToString()) };
+        values.AddRange(categoryIds.Select(id => new KeyValuePair<string, string>("CategoriesIds", id.ToString())));
+        if (token is not null)
+            values.Add(new("__RequestVerificationToken", token));
+
+        using var content = new FormUrlEncodedContent(values);
+        return await client.PostAsync("/Budget/AssociateCategories", content, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<bool> ReadSuccessAsync(HttpResponseMessage response)
+    {
+        response.EnsureSuccessStatusCode();
+        await using var stream = await response.Content.ReadAsStreamAsync(TestContext.Current.CancellationToken);
+        using var body = await JsonDocument.ParseAsync(stream, cancellationToken: TestContext.Current.CancellationToken);
+        return body.RootElement.GetProperty("success").GetBoolean();
+    }
+
+    private async Task<Guid[]> ReadCategoryIdsAsync(Guid budgetId)
+    {
+        await using var verificationContext = CreateContext();
+        return await verificationContext.Set<BudgetCategoryAssociation>()
+            .Where(association => association.BudgetId == budgetId)
+            .OrderBy(association => association.Order)
+            .Select(association => association.CategoryId)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+    }
+}

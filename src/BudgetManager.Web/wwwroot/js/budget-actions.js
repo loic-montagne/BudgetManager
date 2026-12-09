@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
     const containers = document.querySelectorAll('[data-budget-actions]');
 
     if (containers.length === 0) {
@@ -179,7 +179,10 @@
         }
 
 
-        axios.post(url + '?id=' + encodeURIComponent(budgetId))
+        const token = $('input[name="__RequestVerificationToken"]').first().val();
+        axios.post(url + '?id=' + encodeURIComponent(budgetId), null, {
+            headers: { 'XSRF-TOKEN': token }
+        })
             .then(function (response) {
                 if (response.data.success === false) {
                     var errors = [];

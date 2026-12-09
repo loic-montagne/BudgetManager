@@ -131,6 +131,7 @@ function createMarkup() {
 
             <div class="modal-body">
                 <form class="js-budget-action-form">
+                    <input type="hidden" name="__RequestVerificationToken" value="budget-token">
                     <div class="js-budget-action-form-content"></div>
                 </form>
             </div>
@@ -771,7 +772,9 @@ describe('budget-actions.js', () => {
 
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
         expect(globalThis.axios.post).toHaveBeenCalledWith(
-            '/Budget/Lock?id=42'
+            '/Budget/Lock?id=42',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
         );
 
         const hidden = new Promise(resolve => {
@@ -930,7 +933,9 @@ describe('budget-actions.js', () => {
 
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
         expect(globalThis.axios.post).toHaveBeenCalledWith(
-            '/Budget/Unlock?id=42'
+            '/Budget/Unlock?id=42',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
         );
 
         const hidden = new Promise(resolve => {
@@ -1031,7 +1036,9 @@ describe('budget-actions.js', () => {
 
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
         expect(globalThis.axios.post).toHaveBeenCalledWith(
-            '/Budget/Delete?id=42'
+            '/Budget/Delete?id=42',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
         );
 
         const hidden = new Promise(resolve => {
@@ -1629,7 +1636,7 @@ describe('budget-actions.js', () => {
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
         expect(globalThis.axios.post).toHaveBeenCalledWith(
             '/Budget/Update',
-            'Id=42&Name=Nouveau%20budget'
+            '__RequestVerificationToken=budget-token&Id=42&Name=Nouveau%20budget'
         );
 
         await hidden;
@@ -2216,7 +2223,9 @@ describe('budget-actions.js', () => {
 
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
         expect(globalThis.axios.post).toHaveBeenCalledWith(
-            '/Budget/Delete?id=42'
+            '/Budget/Delete?id=42',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
         );
     });
 
@@ -2269,7 +2278,9 @@ describe('budget-actions.js', () => {
 
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
         expect(globalThis.axios.post).toHaveBeenCalledWith(
-            '/Budget/Lock?id=42'
+            '/Budget/Lock?id=42',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
         );
     });
 

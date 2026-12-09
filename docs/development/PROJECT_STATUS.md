@@ -347,9 +347,7 @@ Ces points ne constituent pas des demandes de correction immédiate.
 
 ### Encodage HTML des catégories
 
-L'affichage provisoire des catégories dans `Views/Budget/Index.cshtml` utilise `Html.Raw` avec les noms des catégories.
-
-Vérifier la sécurité de cet affichage et les risques liés à l'absence d'encodage HTML lors de la conception de la présentation définitive.
+L'affichage des catégories dans `Views/Budget/Index.cshtml` utilise l'encodage HTML de Razor. Un test HTTP vérifie que les noms contenant des balises s'affichent comme du texte.
 
 ### État local
 

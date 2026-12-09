@@ -321,3 +321,23 @@ tests\BudgetManager.Web.JsTests\coverage\index.html
 ```
 
 Le rapport HTML consolidé généré par ReportGenerator reste celui de la couverture .NET ; la couverture JavaScript est produite séparément par Vitest/V8. `test_solution.bat` vérifie également que le résumé Vitest contient bien des lignes instrumentées afin d'éviter qu'une exécution à 0 % due à un problème d'instrumentation soit considérée comme valide.
+
+## Parcours navigateur
+
+Les parcours Playwright utilisent le démarrage ASP.NET Core réel, les ressources LibMan et la base SQL Server isolée des tests Infrastructure. Chromium vérifie le filtrage des comptes par banque, le tri par IBAN, la pagination, l’association de catégories et la correction d’un nom de budget déjà utilisé. Le workflow CI restaure LibMan et installe Chromium avant d’activer ces parcours.
+
+Sous Windows, depuis la racine du dépôt avec Docker démarré :
+
+```powershell
+Push-Location src/BudgetManager.Web
+libman restore
+Pop-Location
+dotnet build tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj
+powershell -NoProfile -File tests/BudgetManager.Infrastructure.Tests/bin/Debug/net10.0/playwright.ps1 install chromium
+$env:BUDGETMANAGER_BROWSER_TESTS = '1'
+dotnet test --project tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj --no-build -- --filter-namespace 'BudgetManager.Infrastructure.Tests.Web'
+```
+
+## Contrats HTTP du budget
+
+Les tests Infrastructure vérifient la création et la gestion des budgets, l’antiforgery et l’encodage HTML avec l’application ASP.NET Core et une base SQL Server de test. Le banc fournit l’identité de la requête pour ces scénarios. Les parcours Identity utilisent le vrai formulaire de connexion et son cookie, ainsi qu’un lien de réinitialisation expiré.

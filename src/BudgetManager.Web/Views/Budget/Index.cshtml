@@ -1,4 +1,4 @@
-﻿@using BudgetManager.Application.Features.Budget.GetById
+@using BudgetManager.Application.Features.Budget.GetById
 @using BudgetManager.Domain.Enums
 @using BudgetManager.Web.Controllers
 @using BudgetManager.Web.Extensions
@@ -157,8 +157,11 @@
     </div>
 }
 
-<div>
-    @Html.Raw(string.Join("<br/>", Model.Categories.OrderBy(x => x.Order).Select(x => x.Name)))
+<div class="budget-categories">
+    @foreach (var category in Model.Categories.OrderBy(category => category.Order))
+    {
+        <div>@category.Name</div>
+    }
 </div>
 
 <!-- Section des div modales -->
@@ -194,6 +197,7 @@
 
             <div class="modal-body">
                 <form class="js-budget-action-form">
+                    @Html.AntiForgeryToken()
                     <div class="js-budget-action-form-content"></div>
                 </form>
             </div>

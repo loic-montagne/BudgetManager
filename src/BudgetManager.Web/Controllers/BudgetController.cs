@@ -17,6 +17,7 @@ using Microsoft.Extensions.Localization;
 namespace BudgetManager.Web.Controllers;
 
 [Authorize]
+[AutoValidateAntiforgeryToken]
 public class BudgetController(ISender sender, IStringLocalizer<SharedResource> sharedLocalizer, IBusinessErrorLocalizer businessErrorLocalizer) : SenderController(sender, sharedLocalizer, businessErrorLocalizer)
 {
     [HttpGet]
