@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installJQuery, loadScript } from './test-utils.js';
 
 function createMarkup() {
@@ -206,6 +206,10 @@ function setDimensions(container, clientWidth) {
 }
 
 describe('budget-actions.js', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals();
+    });
+
     beforeEach(async () => {
         document.body.innerHTML = `
         <div class="main-content"></div>
@@ -1569,6 +1573,9 @@ describe('budget-actions.js', () => {
     });
 
     it('posts the form data when the user submits a form budget action', async () => {
+        const reload = vi.fn();
+        vi.stubGlobal('location', { reload });
+
         globalThis.axios = {
             get: vi.fn(() => Promise.resolve({
                 data: `
@@ -1627,6 +1634,7 @@ describe('budget-actions.js', () => {
 
         await hidden;
 
+        expect(reload).toHaveBeenCalledTimes(1);
         expect(modal.classList.contains('show')).toBe(false);
     });
 
@@ -2528,6 +2536,9 @@ describe('budget-actions.js', () => {
     });
 
     it('submits the form when Enter is pressed in a form input', async () => {
+        const reload = vi.fn();
+        vi.stubGlobal('location', { reload });
+
         globalThis.axios = {
             get: vi.fn(() => Promise.resolve({
                 data: `
@@ -2576,6 +2587,9 @@ describe('budget-actions.js', () => {
         );
 
         expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
+        await vi.waitFor(() => {
+            expect(reload).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('does not submit the form when Enter is pressed in a textarea', async () => {
