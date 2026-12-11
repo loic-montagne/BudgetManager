@@ -62,9 +62,23 @@ Les rapports sont conservés lorsque vous lancez `test_solution.bat`. Pour compa
 - **NoCoverage** signale une mutation que les tests de la couche sélectionnée n'atteignent pas.
 - **Timeout** signale un dépassement de délai, comptabilisé comme une détection. Examinez ces cas séparément.
 
-Le [score de mutation](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) inclut les mutations non couvertes dans son dénominateur. Les mutations ignorées ou impossibles à compiler en sont exclues. Aucun seuil bloquant n'est configuré. Un code de sortie nul ne garantit donc pas que tous les mutants ont été détectés.
+Le [score de mutation](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) inclut les mutations non couvertes dans son dénominateur. Les mutations ignorées ou impossibles à compiler en sont exclues. Le script local n'impose aucun seuil bloquant.
 
 Voir aussi les [options du script](tools.md#mutation_test_solutionbat).
+
+### Stryker.NET dans GitHub Actions
+
+Le workflow [Mutation tests](../.github/workflows/mutation-tests.yml) exécute systématiquement les deux analyses pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
+
+À chaque push sur `main`, le job `cadence` consulte l'historique des exécutions GitHub Actions en lecture seule. Le [script de comptage](../.github/scripts/mutation-cadence.sh) lance une première analyse de référence, puis attend au moins cinq nouveaux commits depuis la dernière analyse automatique de cette branche. Les analyses manuelles, les pull requests et les jobs ignorés ne remettent pas le compteur à zéro. Une analyse terminée en échec compte comme une exécution.
+
+Le calcul inclut les commits introduits par une fusion. Si un push fait passer le compteur de quatre à sept, Stryker analyse une seule fois le dernier commit du push. Le décompte suivant repart de ce commit. Si aucune référence récente n'est disponible, le workflow relance les analyses. La CI classique continue de s'exécuter à chaque push sur `main`.
+
+Domain et Application sont analysés en parallèle sur deux runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste et utilise le fichier `stryker-config.json` du projet de tests correspondant. Une erreur des tests initiaux ou un score **inférieur à 95 %** fait échouer le job. Le second job continue même si le premier échoue. Le seuil s'applique séparément à chaque couche.
+
+Dans le résumé de l'exécution, ouvrez **Artifacts** et téléchargez `mutation-Domain` ou `mutation-Application`. Les rapports HTML et JSON sont conservés 14 jours, y compris si le score est insuffisant. Si l'analyse s'interrompt avant de produire un rapport, l'étape de publication signale son absence.
+
+Pour bloquer la fusion en cas d'échec, configurez les deux vérifications `Stryker.NET (Domain)` et `Stryker.NET (Application)` comme obligatoires dans les règles de protection de `main`.
 
 ---
 

@@ -1,0 +1,76 @@
+name: Mutation tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cadence:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      due: ${{ steps.check.outputs.due }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check commits since the last automatic analysis
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/mutation-cadence.sh
+
+  mutation-tests:
+    needs: cadence
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.cadence.outputs.due == 'true') }}
+    name: Stryker.NET (${{ matrix.layer }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        layer: [Domain, Application]
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore Stryker.NET
+        run: dotnet tool restore --tool-manifest dotnet-tools.json
+
+      - name: Run mutation tests
+        working-directory: tests/BudgetManager.${{ matrix.layer }}.Tests
+        env:
+          MIN_SCORE: '95'
+        run: >-
+          dotnet tool run dotnet-stryker --
+          --skip-version-check
+          --break-on-initial-test-failure
+          --threshold-high "$MIN_SCORE"
+          --threshold-low "$MIN_SCORE"
+          --break-at "$MIN_SCORE"
+          --output "../../mutation_results/${{ matrix.layer }}"
+
+      - name: Publish mutation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-${{ matrix.layer }}
+          path: mutation_results/${{ matrix.layer }}/reports/mutation-report.*
+          if-no-files-found: error
+          retention-days: 14

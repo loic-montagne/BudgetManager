@@ -248,7 +248,7 @@ tools\mutation_test_solution.bat --application
 
 Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Chaque couche conserve ses derniers rapports dans `mutation_results\domain\reports\` ou `mutation_results\application\reports\`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime.
 
-Voir [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
+Le script local ne fixe aucun seuil bloquant. Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique le seuil de 95 % à chaque couche. Voir aussi [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
 
 ---
 

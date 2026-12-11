@@ -282,6 +282,8 @@ Les tests JavaScript utilisent Vitest avec jsdom.
 
 Le workflow `.github/workflows/ci.yml` prend en charge la restauration des dépendances, la compilation et l'exécution des tests .NET et JavaScript.
 
+Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) vérifie le [score Stryker.NET de chaque couche](../testing.md#strykernet-dans-github-actions) à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel.
+
 Les rapports de tests et de couverture sont utilisés pour identifier les comportements insuffisamment testés et prévenir les régressions.
 
 L'objectif est une couverture élevée et pertinente, et non l'obtention artificielle d'un pourcentage.

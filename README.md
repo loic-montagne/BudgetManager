@@ -61,6 +61,8 @@ Le workflow `.github/workflows/ci.yml` restaure les dépendances .NET et npm, co
   
 Les résultats .NET générés dans `TestResults` et le rapport de couverture JavaScript généré par Vitest sont publiés comme artefacts GitHub Actions.
 
+Le workflow [Mutation tests](.github/workflows/mutation-tests.yml) exécute Stryker.NET en parallèle sur Domain et Application à chaque pull request vers `main`, tous les cinq commits sur `main` ou sur déclenchement manuel. Chaque couche doit atteindre **95 %**. Consultez les [règles de déclenchement et les rapports](docs/testing.md#strykernet-dans-github-actions).
+
 
 ### Tests ciblés
 
