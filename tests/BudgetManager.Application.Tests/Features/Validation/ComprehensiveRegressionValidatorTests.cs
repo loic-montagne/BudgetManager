@@ -268,7 +268,8 @@ public sealed class ComprehensiveRegressionValidatorTests
             cancellationToken: fixture.CancellationToken);
 
         result.ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.TransactionNameRequired);
+            .WithErrorCode(ErrorCodes.TransactionNameRequired)
+            .WithErrorMessage("Name is required.");
     }
 
     [Fact]
@@ -282,7 +283,8 @@ public sealed class ComprehensiveRegressionValidatorTests
             cancellationToken: fixture.CancellationToken);
 
         result.ShouldHaveValidationErrorFor(x => x.Amount)
-            .WithErrorCode(ErrorCodes.TransactionAmountInvalid);
+            .WithErrorCode(ErrorCodes.TransactionAmountInvalid)
+            .WithErrorMessage("Amount must be greater than 0.");
     }
 
     [Fact]
@@ -296,7 +298,8 @@ public sealed class ComprehensiveRegressionValidatorTests
             cancellationToken: fixture.CancellationToken);
 
         result.ShouldHaveValidationErrorFor(x => x.Method)
-            .WithErrorCode(ErrorCodes.TransactionMethodInvalid);
+            .WithErrorCode(ErrorCodes.TransactionMethodInvalid)
+            .WithErrorMessage("Method is invalid.");
     }
 
     [Fact]

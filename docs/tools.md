@@ -241,13 +241,14 @@ Le script restaure la version de Stryker.NET fixée dans le manifeste à la raci
 ```bat
 tools\mutation_test_solution.bat --check
 tools\mutation_test_solution.bat --domain
+tools\mutation_test_solution.bat --application
 ```
 
 `--check` vérifie la restauration et le lancement de l'outil sans effectuer de mutations. C'est l'étape appelée par `configure_desktop.bat`. Sans argument, le script lance la même analyse qu'avec `--domain`. `--help` affiche les options disponibles.
 
-Le script renvoie le code de sortie de Stryker. Les rapports de la dernière analyse sont disponibles dans `mutation_results\domain\reports\`. Git ignore ce dossier. `test_solution.bat` le conserve et [`clean_solution.bat`](#clean_solutionbat) le supprime.
+Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Chaque couche conserve ses derniers rapports dans `mutation_results\domain\reports\` ou `mutation_results\application\reports\`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime.
 
-Voir [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-du-domain).
+Voir [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
 
 ---
 

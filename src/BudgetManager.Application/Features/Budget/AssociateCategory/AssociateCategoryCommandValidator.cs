@@ -32,7 +32,7 @@ public sealed class AssociateCategoryCommandValidator : AbstractValidator<Associ
                 RuleFor(x => x.BudgetId)
                     .CustomAsync(async (id, context, cancellationToken)
                         => (await budgetContext.IsEditableAsync(id, cancellationToken))
-                                               .GetBudgetEditableStatusError());
+                                               .GetBudgetEditableStatusError(context));
 
                 RuleFor(x => x.CategoryId)
                     .MustAsync(async (command, categoryId, cancellationToken)

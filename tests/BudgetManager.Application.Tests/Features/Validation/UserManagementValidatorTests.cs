@@ -94,7 +94,8 @@ public sealed class UserManagementValidatorTests
 
             .ShouldHaveValidationErrorFor(x => x.NormalizedEmail)
 
-            .WithErrorCode(ErrorCodes.UserEmailRequired);
+            .WithErrorCode(ErrorCodes.UserEmailRequired)
+            .WithErrorMessage("Email is required.");
     }
 
     [Fact]
@@ -114,7 +115,8 @@ public sealed class UserManagementValidatorTests
             .ShouldHaveValidationErrorFor(x => x.NormalizedEmail)
 
 
-            .WithErrorCode(ErrorCodes.UserEmailRequired);
+            .WithErrorCode(ErrorCodes.UserEmailRequired)
+            .WithErrorMessage("Email is required.");
         await userManager
             .DidNotReceiveWithAnyArgs()
             .EmailExistsAsync(
@@ -173,7 +175,8 @@ public sealed class UserManagementValidatorTests
 
             .ShouldHaveValidationErrorFor(x => x.NormalizedEmail)
 
-            .WithErrorCode(ErrorCodes.UserEmailAlreadyUsed);
+            .WithErrorCode(ErrorCodes.UserEmailAlreadyUsed)
+            .WithErrorMessage("Email is already used.");
     }
 
     [Fact]
@@ -188,12 +191,14 @@ public sealed class UserManagementValidatorTests
 
             .ShouldHaveValidationErrorFor(x => x.LastName)
 
-            .WithErrorCode(ErrorCodes.UserLastNameRequired);
+            .WithErrorCode(ErrorCodes.UserLastNameRequired)
+            .WithErrorMessage("LastName is required.");
         result
 
             .ShouldHaveValidationErrorFor(x => x.FirstName)
 
-            .WithErrorCode(ErrorCodes.UserFirstNameRequired);
+            .WithErrorCode(ErrorCodes.UserFirstNameRequired)
+            .WithErrorMessage("FirstName is required.");
     }
 
     [Fact]
@@ -374,8 +379,8 @@ public sealed class UserManagementValidatorTests
         var result = await validator.TestValidateAsync(
             ValidUpdate(lastName: "", firstName: "", phone: "123", roles: [ApplicationRoles.User, "user"]),
             cancellationToken: TestContext.Current.CancellationToken);
-        Assert.Contains(result.Errors, x => x.ErrorCode == ErrorCodes.UserLastNameRequired);
-        Assert.Contains(result.Errors, x => x.ErrorCode == ErrorCodes.UserFirstNameRequired);
+        Assert.Contains(result.Errors, x => x.ErrorCode == ErrorCodes.UserLastNameRequired && x.ErrorMessage.Contains("required"));
+        Assert.Contains(result.Errors, x => x.ErrorCode == ErrorCodes.UserFirstNameRequired && x.ErrorMessage.Contains("required"));
         Assert.Contains(result.Errors, x => x.ErrorCode == ErrorCodes.UserPhoneNumberInvalid);
         Assert.Contains(result.Errors, x => x.ErrorCode == ErrorCodes.UserRoleDuplicated);
     }
@@ -448,7 +453,8 @@ public sealed class UserManagementValidatorTests
 
             .ShouldHaveValidationErrorFor(x => x.NormalizedNewEmail)
 
-            .WithErrorCode(ErrorCodes.UserNewEmailRequired);
+            .WithErrorCode(ErrorCodes.UserNewEmailRequired)
+            .WithErrorMessage("NewEmail is required.");
     }
 
     [Fact]
@@ -501,7 +507,7 @@ public sealed class UserManagementValidatorTests
         var validator = new UpdateUserCommandValidator(userManager);
 
         var result = await validator.TestValidateAsync(
-            ValidUpdate(id: id, roles: [ApplicationRoles.Administrator]),
+            ValidUpdate(id: id, roles: [ApplicationRoles.User, ApplicationRoles.Administrator]),
             cancellationToken: TestContext.Current.CancellationToken);
 
         result.ShouldNotHaveAnyValidationErrors();
@@ -691,7 +697,8 @@ public sealed class UserManagementValidatorTests
 
             .ShouldHaveValidationErrorFor(x => x.NormalizedNewEmail)
 
-            .WithErrorCode(ErrorCodes.UserNewEmailAlreadyUsed);
+            .WithErrorCode(ErrorCodes.UserNewEmailAlreadyUsed)
+            .WithErrorMessage("NewEmail is already used.");
     }
 
     [Fact]
@@ -764,7 +771,8 @@ public sealed class UserManagementValidatorTests
 
             .ShouldHaveValidationErrorFor(x => x.NormalizedOldEmail)
 
-            .WithErrorCode(ErrorCodes.UserOldEmailRequired);
+            .WithErrorCode(ErrorCodes.UserOldEmailRequired)
+            .WithErrorMessage("OldEmail is required.");
         await userManager
             .DidNotReceiveWithAnyArgs()
             .EmailIsCurrentAsync(
@@ -880,7 +888,8 @@ public sealed class UserManagementValidatorTests
             .ShouldHaveValidationErrorFor(
                 x => x.NormalizedNewEmail)
             .WithErrorCode(
-                ErrorCodes.UserNewEmailEqualsToOldEmail);
+                ErrorCodes.UserNewEmailEqualsToOldEmail)
+            .WithErrorMessage("NewEmail is equal to OldEmail.");
     }
 
     [Fact]
@@ -1114,7 +1123,8 @@ public sealed class UserManagementValidatorTests
             .ShouldHaveValidationErrorFor(
                 x => x.NormalizedEmail)
             .WithErrorCode(
-                ErrorCodes.UserEmailAlreadyUsed);
+                ErrorCodes.UserEmailAlreadyUsed)
+            .WithErrorMessage("Email is already used.");
     }
 
     [Fact]
@@ -1567,6 +1577,17 @@ public sealed class UserManagementValidatorTests
             userManager,
             userContext,
             currentUser);
+    }
+
+    [Fact]
+    public async Task CreateUser_AcceptsSupportedImageTypeIgnoringCase()
+    {
+        var validator = new CreateUserCommandValidator(ValidUserManager());
+        var command = ValidCreate(profilePicture: new UserProfilePicture([1, 2, 3], "IMAGE/PNG"));
+
+        var result = await validator.ValidateAsync(command, TestContext.Current.CancellationToken);
+
+        Assert.Empty(result.Errors);
     }
 
     private static CreateUserCommand ValidCreate(

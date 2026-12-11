@@ -584,7 +584,7 @@ echo [OK] SDK .NET 10
 echo [OK] dotnet-ef
 echo [OK] LibMan
 echo [OK] ReportGenerator
-echo [OK] Stryker.NET (outil local)
+echo [OK] Stryker.NET (outil local pour Domain et Application)
 echo [OK] Node.js LTS / npm
 echo [OK] Dependances des tests JavaScript
 echo [OK] WSL 2 / activation demandee
@@ -607,6 +607,7 @@ if "%REBOOT_REQUIRED%"=="1" (
     echo   libman --version
     echo   reportgenerator --version
     echo   tools\mutation_test_solution.bat --check
+    echo   tools\mutation_test_solution.bat --help
     echo   node --version
     echo   npm --version
     echo   docker version

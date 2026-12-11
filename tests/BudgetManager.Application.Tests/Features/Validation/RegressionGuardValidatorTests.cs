@@ -186,7 +186,8 @@ public sealed class RegressionGuardValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.BankNameAlreadyUsed);
+            .WithErrorCode(ErrorCodes.BankNameAlreadyUsed)
+            .WithErrorMessage("Name is already used.");
     }
 
     [Fact]
@@ -217,7 +218,8 @@ public sealed class RegressionGuardValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.BudgetNameAlreadyUsed);
+            .WithErrorCode(ErrorCodes.BudgetNameAlreadyUsed)
+            .WithErrorMessage("Name is already used.");
     }
 
     [Fact]
@@ -250,7 +252,8 @@ public sealed class RegressionGuardValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.BudgetCategoryNameAlreadyUsed);
+            .WithErrorCode(ErrorCodes.BudgetCategoryNameAlreadyUsed)
+            .WithErrorMessage("Name is already used.");
     }
 
     [Fact]
@@ -348,7 +351,8 @@ public sealed class RegressionGuardValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Type)
-            .WithErrorCode(ErrorCodes.TransactionTypeInvalid);
+            .WithErrorCode(ErrorCodes.TransactionTypeInvalid)
+            .WithErrorMessage("Type is invalid.");
     }
 
     [Fact]
@@ -364,7 +368,8 @@ public sealed class RegressionGuardValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Amount)
-            .WithErrorCode(ErrorCodes.TransactionAmountInvalid);
+            .WithErrorCode(ErrorCodes.TransactionAmountInvalid)
+            .WithErrorMessage("Amount must be greater than 0.");
     }
 
     [Fact]
@@ -380,7 +385,8 @@ public sealed class RegressionGuardValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Method)
-            .WithErrorCode(ErrorCodes.TransactionMethodInvalid);
+            .WithErrorCode(ErrorCodes.TransactionMethodInvalid)
+            .WithErrorMessage("Method is invalid.");
     }
 
     private static CreateTransactionCommandValidator CreateTransactionValidator()

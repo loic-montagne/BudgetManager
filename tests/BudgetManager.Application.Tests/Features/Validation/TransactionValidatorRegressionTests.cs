@@ -3,6 +3,7 @@ using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Common.Errors;
 using BudgetManager.Application.Enums;
 using BudgetManager.Application.Features.Transaction.Create;
+using BudgetManager.Application.Features.Transaction.Delete;
 using BudgetManager.Application.Features.Transaction.Update;
 using BudgetManager.Domain.Entities;
 using BudgetManager.Domain.Enums;
@@ -120,7 +121,8 @@ public sealed class TransactionValidatorRegressionTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.TransactionNameAlreadyUsed);
+            .WithErrorCode(ErrorCodes.TransactionNameAlreadyUsed)
+            .WithErrorMessage("Name is already used.");
     }
 
     [Fact]
@@ -136,7 +138,8 @@ public sealed class TransactionValidatorRegressionTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.TransferAccountId)
-            .WithErrorCode(ErrorCodes.TransactionTransferAccountEqualToAccount);
+            .WithErrorCode(ErrorCodes.TransactionTransferAccountEqualToAccount)
+            .WithErrorMessage("TransferAccountId cannot be equal to AccountId.");
     }
 
     [Fact]
@@ -201,7 +204,8 @@ public sealed class TransactionValidatorRegressionTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.TransactionNameAlreadyUsed);
+            .WithErrorCode(ErrorCodes.TransactionNameAlreadyUsed)
+            .WithErrorMessage("Name is already used.");
     }
 
     [Fact]
@@ -253,7 +257,72 @@ public sealed class TransactionValidatorRegressionTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.TransferAccountId)
-            .WithErrorCode(ErrorCodes.TransactionTransferAccountEqualToAccount);
+            .WithErrorCode(ErrorCodes.TransactionTransferAccountEqualToAccount)
+            .WithErrorMessage("TransferAccountId cannot be equal to AccountId.");
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Create_MissingReferenceSkipsUniquenessAndAssociationChecks(bool missingBudget)
+    {
+        var fixture = CreateCreateFixture();
+        var command = missingBudget
+            ? fixture.Command with { BudgetId = Guid.Empty }
+            : fixture.Command with { CategoryId = Guid.Empty };
+
+        var result = await fixture.Validator.ValidateAsync(command, fixture.CancellationToken);
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal(missingBudget ? ErrorCodes.BudgetIdRequired : ErrorCodes.TransactionCategoryRequired, error.ErrorCode);
+        await fixture.TransactionRepository.DidNotReceiveWithAnyArgs()
+            .IsNameUniqueAsync(default!, default, default, null, fixture.CancellationToken);
+        await fixture.CategoryContext.DidNotReceiveWithAnyArgs()
+            .IsAssociatedToBudgetAsync(default, default, fixture.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateAndDelete_MissingEntitySkipsMembershipValidation(bool missingBudget)
+    {
+        var fixture = CreateUpdateFixture();
+        var token = fixture.CancellationToken;
+        var command = missingBudget
+            ? fixture.Command with { BudgetId = Guid.Empty }
+            : fixture.Command with { TransactionId = Guid.Empty };
+        var delete = new DeleteTransactionCommandValidator(fixture.BudgetContext, fixture.TransactionContext);
+
+        var updateResult = await fixture.Validator.ValidateAsync(command, token);
+        var deleteResult = await delete.ValidateAsync(new DeleteTransactionCommand(command.BudgetId, command.TransactionId), token);
+
+        var expected = missingBudget ? ErrorCodes.BudgetIdRequired : ErrorCodes.TransactionIdRequired;
+        Assert.Contains(updateResult.Errors, e => e.ErrorCode == expected);
+        Assert.DoesNotContain(updateResult.Errors, e => e.ErrorCode == ErrorCodes.TransactionNotExistsInBudget);
+        Assert.Equal(expected, Assert.Single(deleteResult.Errors).ErrorCode);
+        if (!missingBudget)
+            Assert.DoesNotContain(updateResult.Errors, e => e.PropertyName == "Name");
+    }
+
+    [Fact]
+    public async Task UpdateAndDelete_RejectTransactionFromAnotherBudget()
+    {
+        var fixture = CreateUpdateFixture();
+        var token = fixture.CancellationToken;
+        var other = Budget.Create("Other", Guid.NewGuid());
+        fixture.BudgetContext.GetAsync(other.Id, token).Returns(other);
+        fixture.BudgetContext.ExistsAsync(other.Id, token).Returns(true);
+        var delete = new DeleteTransactionCommandValidator(fixture.BudgetContext, fixture.TransactionContext);
+        var command = fixture.Command with { BudgetId = other.Id };
+
+        var updateResult = await fixture.Validator.ValidateAsync(command, token);
+        var deleteResult = await delete.ValidateAsync(new DeleteTransactionCommand(other.Id, command.TransactionId), token);
+
+        foreach (var result in new[] { updateResult, deleteResult })
+        {
+            Assert.Contains(result.Errors, e => e.PropertyName == "TransactionId"
+                && e.ErrorCode == ErrorCodes.TransactionNotExistsInBudget && e.ErrorMessage.Contains("in budget"));
+        }
     }
 
     private static CreateFixture CreateCreateFixture(
@@ -441,6 +510,7 @@ public sealed class TransactionValidatorRegressionTests
 
         return new UpdateFixture(
             validator,
+            budgetContext,
             accountContext,
             transactionContext,
             transactionRepository,
@@ -466,6 +536,7 @@ public sealed class TransactionValidatorRegressionTests
 
     private sealed record UpdateFixture(
         UpdateTransactionCommandValidator Validator,
+        IBudgetContext BudgetContext,
         IAccountContext AccountContext,
         ITransactionContext TransactionContext,
         ITransactionRepository TransactionRepository,

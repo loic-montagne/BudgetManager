@@ -39,7 +39,7 @@ public sealed class UserActivationValidatorTests
             .Received(1)
             .ValidateAsync(
                 "user@example.test",
-                Arg.Any<UserProfileData>(),
+                new UserProfileData("Last", "First", null, SupportedCultures.French, null),
                 "ValidPassword!123",
                 cancellationToken);
     }
@@ -122,7 +122,8 @@ public sealed class UserActivationValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.ActivationToken)
-            .WithErrorCode(ErrorCodes.UserActivationTokenRequired);
+            .WithErrorCode(ErrorCodes.UserActivationTokenRequired)
+            .WithErrorMessage("ActivationToken is required.");
     }
 
     [Fact]
@@ -145,7 +146,8 @@ public sealed class UserActivationValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Password)
-            .WithErrorCode(ErrorCodes.UserPasswordRequired);
+            .WithErrorCode(ErrorCodes.UserPasswordRequired)
+            .WithErrorMessage("Password is required.");
 
         await passwordValidator
             .DidNotReceiveWithAnyArgs()
@@ -170,7 +172,8 @@ public sealed class UserActivationValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(x => x.Password)
-            .WithErrorCode(ErrorCodes.UserPasswordNotEqualToConfirm);
+            .WithErrorCode(ErrorCodes.UserPasswordNotEqualToConfirm)
+            .WithErrorMessage("Password and ConfirmPassword are not equal.");
     }
 
     [Fact]
@@ -207,6 +210,8 @@ public sealed class UserActivationValidatorTests
             result.Errors.Count(x =>
                 x.PropertyName == nameof(ActivateUserCommand.Password)
                 && x.ErrorCode == ErrorCodes.UserPasswordInvalid));
+        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("PasswordTooShort"));
+        Assert.Contains(result.Errors, e => e.ErrorMessage.Contains("PasswordRequiresDigit"));
     }
 
     [Fact]

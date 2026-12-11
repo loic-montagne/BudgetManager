@@ -2,11 +2,18 @@
 setlocal EnableExtensions
 set "DOTNET_CLI_UI_LANGUAGE=en-US"
 set "VSLANG=1033"
+set "LAYER=Domain"
+set "REPORT_DIR=domain"
 
 if not "%~2"=="" goto :invalid
 if /i "%~1"=="--help" goto :help
 if /i "%~1"=="--check" goto :restore
 if /i "%~1"=="--domain" goto :restore
+if /i "%~1"=="--application" (
+    set "LAYER=Application"
+    set "REPORT_DIR=application"
+    goto :restore
+)
 if not "%~1"=="" goto :invalid
 
 :restore
@@ -21,9 +28,9 @@ if /i "%~1"=="--check" (
     exit /b 0
 )
 
-cd /d "tests\BudgetManager.Domain.Tests" || goto :failure
-echo [TEST] Mutations du projet BudgetManager.Domain...
-dotnet tool run dotnet-stryker -- --output "../../mutation_results/domain" --skip-version-check
+cd /d "tests\BudgetManager.%LAYER%.Tests" || goto :failure
+echo [TEST] Mutations du projet BudgetManager.%LAYER%...
+dotnet tool run dotnet-stryker -- --output "../../mutation_results/%REPORT_DIR%" --skip-version-check
 set "RESULT=%ERRORLEVEL%"
 popd
 exit /b %RESULT%
@@ -39,7 +46,7 @@ call :help
 exit /b 2
 
 :help
-echo Usage : tools\mutation_test_solution.bat [--domain ^| --check ^| --help]
+echo Usage : tools\mutation_test_solution.bat [--domain ^| --application ^| --check ^| --help]
 echo Sans argument, analyse la couche Domain.
 echo --check restaure et verifie Stryker.NET sans lancer les mutations.
 exit /b 0

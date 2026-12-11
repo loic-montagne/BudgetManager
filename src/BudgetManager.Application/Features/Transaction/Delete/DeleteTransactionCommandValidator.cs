@@ -20,7 +20,7 @@ public sealed class DeleteTransactionCommandValidator : AbstractValidator<Delete
                 .WithErrorCode(ErrorCodes.BudgetNotExists)
             .CustomAsync(async (id, context, cancellationToken)
                 => (await budgetContext.IsEditableAsync(id, cancellationToken))
-                                       .GetBudgetEditableStatusError());
+                                       .GetBudgetEditableStatusError(context));
 
         RuleFor(x => x.TransactionId)
             .Cascade(CascadeMode.Stop)

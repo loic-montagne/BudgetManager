@@ -24,7 +24,7 @@ public sealed class CreateTransactionCommandValidator : AbstractValidator<Create
                 .WithErrorCode(ErrorCodes.BudgetNotExists)
             .CustomAsync(async (id, context, cancellationToken)
                 => (await budgetContext.IsEditableAsync(id, cancellationToken))
-                                       .GetBudgetEditableStatusError());
+                                       .GetBudgetEditableStatusError(context));
 
         RuleFor(x => x.CategoryId)
             .Cascade(CascadeMode.Stop)

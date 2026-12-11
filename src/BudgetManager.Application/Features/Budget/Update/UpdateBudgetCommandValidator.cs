@@ -24,7 +24,7 @@ public sealed class UpdateBudgetCommandValidator : AbstractValidator<UpdateBudge
                 .WithErrorCode(ErrorCodes.BudgetNotExists)
             .CustomAsync(async (id, context, cancellationToken)
                 => (await budgetContext.IsEditableAsync(id, cancellationToken))
-                                       .GetBudgetEditableStatusError());
+                                       .GetBudgetEditableStatusError(context));
 
         RuleFor(x => x.Name)
             .Cascade(CascadeMode.Stop)

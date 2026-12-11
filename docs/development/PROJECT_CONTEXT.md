@@ -297,7 +297,7 @@ Les scripts suivants sont présents dans le dépôt :
 - `tools/clean_solution.bat`
 - `tools/compress_solution.bat`
 - `tools/test_solution.bat`
-- `tools/mutation_test_solution.bat` pour les [tests de mutation du Domain](../testing.md#tests-de-mutation-du-domain) avec Stryker.NET, exécutés séparément.
+- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain et Application](../testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément.
 
 Exemples de commandes :
 

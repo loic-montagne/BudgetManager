@@ -75,5 +75,5 @@ tools\test_solution.bat --web --js --no-open
 
 Sans sélecteur, tous les groupes de tests sont exécutés.
 
-Pour évaluer la capacité des tests Domain à détecter des modifications du code, lancez séparément
-`tools\mutation_test_solution.bat --domain`. Voir les [tests de mutation avec Stryker.NET](docs/testing.md#tests-de-mutation-du-domain).
+Pour évaluer la capacité des tests Domain et Application à détecter des modifications du code, lancez séparément
+`tools\mutation_test_solution.bat --domain` ou `tools\mutation_test_solution.bat --application`. Voir les [tests de mutation avec Stryker.NET](docs/testing.md#tests-de-mutation-avec-strykernet).

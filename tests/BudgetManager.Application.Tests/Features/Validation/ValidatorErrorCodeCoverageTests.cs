@@ -2,7 +2,9 @@
 using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Common.Errors;
 using BudgetManager.Application.Enums;
+using BudgetManager.Application.Features.Account.Common;
 using BudgetManager.Application.Features.Account.Create;
+using BudgetManager.Application.Features.Bank.Common;
 using BudgetManager.Application.Features.Bank.Create;
 using BudgetManager.Application.Features.Budget.Create;
 using BudgetManager.Application.Features.Budget.DissociateCategory;
@@ -14,6 +16,7 @@ using BudgetManager.Application.Features.Transaction.Create;
 using BudgetManager.Domain.Entities;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Domain.ValueObjects;
+using FluentValidation;
 using FluentValidation.TestHelper;
 using NSubstitute;
 using Xunit;
@@ -22,6 +25,20 @@ namespace BudgetManager.Application.Tests;
 
 public sealed class ValidatorErrorCodeCoverageTests
 {
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void BankDetails_BlankValuesAreHandledByRequiredRulesOnly(string value)
+    {
+        var validator = new InlineValidator<string>();
+        validator.RuleFor(input => input).Custom(IbanValidatorAdapter.ValidateIban);
+        validator.RuleFor(input => input).Custom(BicValidatorAdapter.ValidateBic);
+
+        var result = validator.Validate(value);
+
+        Assert.Empty(result.Errors);
+    }
+
     [Fact]
     public async Task CreateAccountValidator_WhenRequiredValuesAreMissing_ReturnsExpectedErrors()
     {
@@ -145,7 +162,8 @@ public sealed class ValidatorErrorCodeCoverageTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         result.ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.BankNameRequired);
+            .WithErrorCode(ErrorCodes.BankNameRequired)
+            .WithErrorMessage("Name is required.");
 
         result.ShouldHaveValidationErrorFor(x => x.Bic)
             .WithErrorCode(ErrorCodes.BankBicRequired);
@@ -197,7 +215,8 @@ public sealed class ValidatorErrorCodeCoverageTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         result.ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.BudgetCategoryNameRequired);
+            .WithErrorCode(ErrorCodes.BudgetCategoryNameRequired)
+            .WithErrorMessage("Name is required.");
     }
 
     [Fact]
@@ -212,7 +231,8 @@ public sealed class ValidatorErrorCodeCoverageTests
             cancellationToken: TestContext.Current.CancellationToken);
 
         result.ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.BudgetNameRequired);
+            .WithErrorCode(ErrorCodes.BudgetNameRequired)
+            .WithErrorMessage("Name is required.");
     }
 
     [Fact]
@@ -504,7 +524,8 @@ public sealed class ValidatorErrorCodeCoverageTests
             .WithErrorCode(ErrorCodes.TransactionAccountRequired);
 
         result.ShouldHaveValidationErrorFor(x => x.Name)
-            .WithErrorCode(ErrorCodes.TransactionNameRequired);
+            .WithErrorCode(ErrorCodes.TransactionNameRequired)
+            .WithErrorMessage("Name is required.");
     }
 
     private static DissociateFixture CreateDissociateFixture()

@@ -585,7 +585,8 @@ public sealed class ValidatorTests
 
         result
             .ShouldHaveValidationErrorFor(item => item.TransactionId)
-            .WithErrorCode(ErrorCodes.TransactionNotExistsInBudget);
+            .WithErrorCode(ErrorCodes.TransactionNotExistsInBudget)
+            .WithErrorMessage("TransactionId must exist in budget.");
     }
 
     [Theory]

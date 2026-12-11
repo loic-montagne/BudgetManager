@@ -50,7 +50,23 @@ public sealed class ValidationMessageTests
 
         var error = Assert.Single(result.Errors);
         Assert.Equal(ErrorCodes.UserEmailRequired, error.ErrorCode);
+        Assert.Contains("required", error.ErrorMessage);
         Assert.Equal(nameof(ConfirmEmailChangeUserCommand.NormalizedEmail), error.PropertyName);
+        await manager.DidNotReceiveWithAnyArgs().EmailExistsAsync(default!, default, token);
+    }
+
+    [Fact]
+    public async Task ConfirmEmailChange_RejectsSingleUnsupportedCharacterBeforeUniquenessCheck()
+    {
+        var manager = Substitute.For<IUserManager>();
+        var token = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
+        manager.ExistsAsync(id, token).Returns(true);
+        var validator = new ConfirmEmailChangeUserCommandValidator(manager);
+
+        var result = await validator.ValidateAsync(new ConfirmEmailChangeUserCommand(id, "a!b@example.test", "token"), token);
+
+        Assert.Equal(ErrorCodes.UserEmailInvalidCharacters, Assert.Single(result.Errors).ErrorCode);
         await manager.DidNotReceiveWithAnyArgs().EmailExistsAsync(default!, default, token);
     }
 }

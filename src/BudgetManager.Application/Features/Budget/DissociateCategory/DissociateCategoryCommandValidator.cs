@@ -30,7 +30,7 @@ public sealed class DissociateCategoryCommandValidator : AbstractValidator<Disso
                 .WithErrorCode(ErrorCodes.BudgetNotExists)
             .CustomAsync(async (id, context, cancellationToken)
                         => (await budgetContext.IsEditableAsync(id, cancellationToken))
-                                               .GetBudgetEditableStatusError());
+                                               .GetBudgetEditableStatusError(context));
 
         RuleFor(x => x)
             .CustomAsync(async (command, context, cancellationToken) =>
