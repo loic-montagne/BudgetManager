@@ -6,6 +6,19 @@ namespace BudgetManager.Domain.Tests.Entities;
 
 public sealed class BudgetCategoryTests
 {
+    [Theory]
+    [InlineData(null)]
+    [InlineData("  ")]
+    public void ChangeDescription_ClearingExistingText_RemovesDescription(string? description)
+    {
+        var category = BudgetCategory.Create("Food", "Groceries");
+
+        category.ChangeDescription(description);
+
+        Assert.Null(category.Description);
+        Assert.Equal("Food", category.Name);
+    }
+
     [Fact]
     public void Category_TrimsEditableValues()
     {

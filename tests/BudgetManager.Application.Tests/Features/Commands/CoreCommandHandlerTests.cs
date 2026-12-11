@@ -2,6 +2,7 @@
 using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Exceptions;
 using BudgetManager.Application.Features.Account.Create;
+using BudgetManager.Application.Features.Budget.AssociateCategories;
 using BudgetManager.Application.Features.Budget.Create;
 using BudgetManager.Application.Features.Budget.GetById;
 using BudgetManager.Application.Features.Budget.UpdateAccess;
@@ -14,6 +15,47 @@ namespace BudgetManager.Application.Tests;
 
 public sealed class CoreCommandHandlerTests
 {
+    [Fact]
+    public async Task AssociateCategories_WithSelection_AppendsInRequestOrderAndPersistsOnce()
+    {
+        var user = new TestCurrentUser();
+        var budget = Budget.Create("Household", user.RequiredUserId);
+        var existing = Guid.NewGuid();
+        budget.AssociateCategory(existing, user.RequiredUserId);
+        var repository = Substitute.For<IBudgetRepository>();
+        var context = Substitute.For<IBudgetContext>();
+        var token = TestContext.Current.CancellationToken;
+        context.GetRequiredAsync(budget.Id, token).Returns(budget);
+        var handler = new AssociateCategoriesCommandHandler(repository, context, user);
+        Guid[] selected = [Guid.NewGuid(), Guid.NewGuid()];
+
+        await handler.Handle(new AssociateCategoriesCommand(budget.Id, selected), token);
+
+        Assert.Equal([existing, .. selected], budget.AssociatedCategories.OrderBy(x => x.Order).Select(x => x.CategoryId));
+        await repository.Received(1).UpdateAsync(budget, token);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AssociateCategories_MissingOrEmptySelection_PreservesExistingAssociationsWithoutWriting(bool missing)
+    {
+        var user = new TestCurrentUser();
+        var budget = Budget.Create("Household", user.RequiredUserId);
+        var category = Guid.NewGuid();
+        budget.AssociateCategory(category, user.RequiredUserId);
+        var repository = Substitute.For<IBudgetRepository>();
+        var context = Substitute.For<IBudgetContext>();
+        var token = TestContext.Current.CancellationToken;
+        context.GetRequiredAsync(budget.Id, token).Returns(budget);
+        var handler = new AssociateCategoriesCommandHandler(repository, context, user);
+
+        await handler.Handle(new AssociateCategoriesCommand(budget.Id, missing ? null! : []), token);
+
+        Assert.Equal(category, Assert.Single(budget.AssociatedCategories).CategoryId);
+        await repository.DidNotReceive().UpdateAsync(Arg.Any<Budget>(), token);
+    }
+
     [Fact]
     public async Task CreateBudgetHandler_WhenCommandIsValid_CreatesOwnedBudgetAndReturnsItsId()
     {

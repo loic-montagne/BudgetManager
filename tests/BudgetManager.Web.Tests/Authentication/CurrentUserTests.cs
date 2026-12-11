@@ -8,6 +8,18 @@ namespace BudgetManager.Web.Tests.Authentication;
 public sealed class CurrentUserTests
 {
     [Fact]
+    public void PrincipalWithoutIdentity_CannotSupplyRequiredCredentials()
+    {
+        var context = new DefaultHttpContext { User = new ClaimsPrincipal() };
+        BudgetManager.Application.Abstractions.Authentication.ICurrentUser user =
+            new CurrentUser(new HttpContextAccessor { HttpContext = context });
+
+        Assert.False(user.IsAuthenticated);
+        Assert.Throws<BudgetManager.Application.Exceptions.UnauthenticatedException>(() => user.RequiredUserId);
+        Assert.Throws<BudgetManager.Application.Exceptions.UnauthenticatedException>(() => user.RequiredUserName);
+    }
+
+    [Fact]
     public void CurrentUser_WithAuthenticatedPrincipal_ExposesIdentityClaimsAndDistinctRoles()
     {
         var id = Guid.NewGuid();
@@ -22,6 +34,9 @@ public sealed class CurrentUserTests
         Assert.True(currentUser.IsAuthenticated);
         Assert.Equal(id, currentUser.UserId);
         Assert.Equal("alice", currentUser.UserName);
+        BudgetManager.Application.Abstractions.Authentication.ICurrentUser identity = currentUser;
+        Assert.Equal(id, identity.RequiredUserId);
+        Assert.Equal("alice", identity.RequiredUserName);
         Assert.Equal(["Administrator"], currentUser.RolesNames);
         Assert.True(currentUser.IsInRole("Administrator"));
         Assert.Equal("value", currentUser.GetClaim("custom"));

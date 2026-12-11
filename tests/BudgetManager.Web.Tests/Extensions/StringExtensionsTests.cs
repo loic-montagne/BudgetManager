@@ -6,6 +6,19 @@ namespace BudgetManager.Web.Tests.Extensions;
 
 public sealed class StringExtensionsTests
 {
+    [Fact]
+    public void ToHtml_WithMissingText_PreservesNull()
+        => Assert.Null(((string?)null).ToHtml());
+
+    [Fact]
+    public void ToEnumerable_WithOnlySeparators_ReturnsNoSelection()
+    {
+        var selection = new string(Constants.SeparatorChar, 3);
+        Assert.Empty(selection.ToEnumerable(int.Parse, out var none, out var all));
+        Assert.False(none);
+        Assert.False(all);
+    }
+
     [Theory]
     [InlineData(null, 7, 7)]
     [InlineData("", 7, 7)]

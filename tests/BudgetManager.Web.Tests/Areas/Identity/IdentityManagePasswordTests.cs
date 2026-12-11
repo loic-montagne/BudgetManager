@@ -13,6 +13,21 @@ namespace BudgetManager.Web.Tests.Areas.Identity;
 public sealed class IdentityManagePasswordTests
 {
     [Fact]
+    public async Task ChangePassword_WhenAccountDeletedAfterGet_DoesNotChangePassword()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns(user, (ApplicationUser?)null);
+        manager.HasPasswordAsync(user).Returns(true);
+        var model = IdentityTestFactory.Attach(Create(manager));
+
+        Assert.IsType<PageResult>(await model.OnGetAsync());
+        Assert.IsType<NotFoundObjectResult>(await model.OnPostAsync());
+
+        await manager.DidNotReceiveWithAnyArgs().ChangePasswordAsync(default!, default!, default!);
+    }
+
+    [Fact]
     public async Task ChangePassword_OnGetWithoutUser_ReturnsNotFound()
     {
         var manager = IdentityTestFactory.UserManager();

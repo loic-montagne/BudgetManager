@@ -240,13 +240,15 @@ public class IndexModel(
             {
                 nameof(UpdateUserProfileCommand.FirstName) => nameof(Input.FirstName),
                 nameof(UpdateUserProfileCommand.LastName) => nameof(Input.LastName),
+                nameof(UpdateUserProfileCommand.PhoneNumber) => nameof(Input.PhoneNumber),
                 nameof(UpdateUserProfileCommand.PhoneNumberE164) => nameof(Input.PhoneNumber),
                 nameof(UpdateUserProfileCommand.PreferredCulture) => nameof(Input.PreferredCulture),
                 nameof(UpdateUserProfileCommand.PreferredTheme) => nameof(Input.PreferredTheme),
                 _ => string.Empty
             };
 
-            ModelState.AddModelError(propertyName, _businessErrorLocalizer.Localize(error));
+            var field = propertyName.Length == 0 ? string.Empty : $"{nameof(Input)}.{propertyName}";
+            ModelState.AddModelError(field, _businessErrorLocalizer.Localize(error));
         }
     }
 

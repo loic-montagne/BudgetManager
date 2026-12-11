@@ -9,6 +9,46 @@ namespace BudgetManager.Infrastructure.Tests.Identity;
 
 public sealed class ProfilePictureProcessorTests
 {
+    [Theory]
+    [InlineData(1, "RGBW")]
+    [InlineData(2, "GRWB")]
+    [InlineData(3, "WBGR")]
+    [InlineData(4, "BWRG")]
+    [InlineData(5, "RBGW")]
+    [InlineData(6, "BRWG")]
+    [InlineData(7, "WGBR")]
+    [InlineData(8, "GWRB")]
+    public void Process_AppliesExifOrientationBeforeCenterCrop(int orientation, string expectedCorners)
+    {
+        using var bitmap = new SKBitmap(160, 120);
+        using var canvas = new SKCanvas(bitmap);
+        using var paint = new SKPaint();
+        var colors = new[] { SKColors.Red, SKColors.Lime, SKColors.Blue, SKColors.White };
+        for (var i = 0; i < colors.Length; i++)
+        {
+            paint.Color = colors[i];
+            canvas.DrawRect(i % 2 * 80, i / 2 * 60, 80, 60, paint);
+        }
+        using var image = SKImage.FromBitmap(bitmap);
+        using var jpeg = image.Encode(SKEncodedImageFormat.Jpeg, 95);
+        var picture = new UserProfilePicture(AddExifOrientation(jpeg.ToArray(), (ushort)orientation),
+            SupportedPictureFormats.JpgContentType);
+
+        var result = _processor.Process(picture, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsValid);
+        using var output = SKBitmap.Decode(result.Value.Content);
+        for (var i = 0; i < 4; i++)
+        {
+            var pixel = output.GetPixel(128 + i % 2 * 256, 128 + i / 2 * 256);
+            var expected = colors["RGBW".IndexOf(expectedCorners[i])];
+            // JPEG and WebP compression can slightly shift each channel.
+            Assert.InRange(Math.Abs(pixel.Red - expected.Red), 0, 15);
+            Assert.InRange(Math.Abs(pixel.Green - expected.Green), 0, 15);
+            Assert.InRange(Math.Abs(pixel.Blue - expected.Blue), 0, 15);
+        }
+    }
+
     private readonly ProfilePictureProcessor _processor =
         new();
 

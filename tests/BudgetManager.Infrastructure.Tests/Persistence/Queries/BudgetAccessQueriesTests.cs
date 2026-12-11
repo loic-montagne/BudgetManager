@@ -10,6 +10,26 @@ public sealed class BudgetAccessQueriesTests(SqlServerFixture fixture)
     : InfrastructureTestBase(fixture)
 {
     [Fact]
+    public async Task GetByKeyAsync_WhenMemberHasNoLoginName_PreservesGrantedPermissions()
+    {
+        var (owner, budget, _, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var member = TestData.User();
+        member.UserName = member.NormalizedUserName = null;
+        Context.Add(member);
+        budget.SetPermissions(member.Id, Permission.View, owner.Id);
+        var token = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(token);
+
+        var access = await new BudgetAccessQueries(Context).GetByKeyAsync(
+            budget.Id, member.Id, owner.Id, Permission.Share, token);
+
+        Assert.NotNull(access);
+        Assert.Empty(access.User.UserName);
+        Assert.Equal(member.Id, access.User.Id);
+        Assert.Equal([Permission.View], access.Permissions);
+    }
+
+    [Fact]
     public async Task GetByKeyAsync_WhenCurrentUserIsOwner_ProjectsTargetPermissions()
     {
         // Arrange

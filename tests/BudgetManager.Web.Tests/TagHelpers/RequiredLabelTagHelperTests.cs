@@ -10,6 +10,18 @@ namespace BudgetManager.Web.Tests.TagHelpers;
 
 public sealed class RequiredLabelTagHelperTests
 {
+    [Fact]
+    public void Process_WhenClassHasNoValue_StillMarksRequiredField()
+    {
+        var helper = Create(nameof(Model.Required));
+        var output = CreateOutput();
+        output.Attributes.Add(new TagHelperAttribute("class"));
+
+        helper.Process(CreateContext(), output);
+
+        Assert.Contains("required-indicator", output.PostContent.GetContent());
+    }
+
     private sealed class Model
     {
         [Required]

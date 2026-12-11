@@ -176,7 +176,7 @@ Il :
 
 1. restaure les dépendances NuGet et LibMan via `restore_solution.bat` ;
 2. restaure les dépendances de `BudgetManager.Web.JsTests` avec `npm ci` ;
-3. compile et exécute tous les tests .NET de la solution ;
+3. compile et exécute les groupes de tests .NET sélectionnés ;
 4. exécute les tests JavaScript avec Vitest, collecte leur couverture V8 et vérifie que des lignes de production ont réellement été instrumentées ;
 5. génère les résultats .NET au format TRX et la couverture Cobertura ;
 6. installe `ReportGenerator` s'il n'est pas disponible ;
@@ -194,6 +194,14 @@ Pour générer le rapport sans l'ouvrir automatiquement :
 ```bat
 tools\test_solution.bat --no-open
 ```
+
+Pour inclure les parcours Chromium dans le rapport consolidé, avec Docker démarré :
+
+```bat
+tools\test_solution.bat --with-browser --no-open
+```
+
+Le script réutilise la restauration LibMan habituelle, compile le projet Infrastructure, prépare Chromium avec Playwright et active les tests navigateur. Combinée à des sélecteurs, l’option ajoute le groupe Infrastructure à la sélection.
 
 Les résultats sont générés dans :
 

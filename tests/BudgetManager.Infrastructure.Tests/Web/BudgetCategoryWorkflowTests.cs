@@ -24,6 +24,63 @@ namespace BudgetManager.Infrastructure.Tests.Web;
 public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
 {
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task BudgetDetails_WhenOpened_ShowsReadOnlyFieldsAndAuditActor(bool userAudited)
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var owner = await TestData.AddUserAsync(Context, "owner");
+        CurrentUser.UserId = userAudited ? owner.Id : null;
+        var budget = Budget.Create("Audited budget", owner.Id);
+        Context.Add(budget);
+        await Context.SaveChangesAsync(cancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(SupportedCultures.English);
+
+        var html = await client.GetStringAsync($"/Budget/GetDetailsPartial/{budget.Id}", cancellationToken);
+
+        var nameInput = Regex.Match(html, "<input\\b[^>]*\\bname=\"Name\"[^>]*>").Value;
+        Assert.Contains("readonly", nameInput);
+        Assert.Contains("value=\"Audited budget\"", nameInput);
+        Assert.Contains("Created by", html);
+        Assert.Contains("Updated by", html);
+        if (userAudited)
+        {
+            Assert.Contains(owner.FirstName, html);
+            Assert.Contains(owner.LastName, html);
+        }
+        else
+        {
+            Assert.Equal(2, Regex.Matches(html, "value=\"System\"").Count);
+        }
+    }
+
+    [Fact]
+    public async Task CreateBudget_WhenNameIsAlreadyUsed_ShowsFieldErrorWithoutCreatingAnything()
+    {
+        var (budget, ownerId, _, _, _) = await SeedBudgetAsync();
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        client.DefaultRequestHeaders.AcceptLanguage.ParseAdd(SupportedCultures.English);
+        var form = await client.GetStringAsync("/Budget/Create", cancellationToken);
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = budget.Name,
+            ["__RequestVerificationToken"] = ExtractToken(form)
+        });
+
+        using var response = await client.PostAsync("/Budget/Create", content, cancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync(cancellationToken);
+        Assert.Matches("data-valmsg-for=\"Name\"[^>]*>This budget name is already in use\\.<", html);
+        await using var verification = CreateContext();
+        Assert.Equal(budget.Id, Assert.Single(await verification.Set<Budget>().Select(x => x.Id).ToListAsync(cancellationToken)));
+    }
+
+    [Theory]
     [InlineData(nameof(BudgetController.Index))]
     [InlineData(nameof(BudgetController.GetEditPartial))]
     [InlineData(nameof(BudgetController.GetDetailsPartial))]

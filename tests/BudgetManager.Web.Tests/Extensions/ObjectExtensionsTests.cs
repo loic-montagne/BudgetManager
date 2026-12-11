@@ -5,6 +5,21 @@ namespace BudgetManager.Web.Tests.Extensions;
 
 public sealed class ObjectExtensionsTests
 {
+    [Fact]
+    public void GetValue_WithMissingSelector_ReturnsConfiguredFallback()
+        => Assert.Equal("unknown", new Parent(null, 2).GetValue<string, Parent>(null!, "unknown"));
+
+    [Fact]
+    public void GetValue_WithStaticProperty_ResolvesValueIndependentlyOfTarget()
+        => Assert.Equal(Environment.NewLine, new Parent(null, 2).GetValue(_ => Environment.NewLine));
+
+    [Fact]
+    public void GetValue_WithMissingChild_ReturnsProvidedDefault()
+    {
+        var fallback = new Child("fallback");
+        Assert.Same(fallback, new Parent(null, 2).GetValue(x => x.Child, fallback));
+    }
+
     private sealed record Child(string Name);
     private sealed record Parent(Child? Child, int Number);
 

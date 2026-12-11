@@ -13,6 +13,25 @@ namespace BudgetManager.Web.Tests.Areas.Identity;
 public sealed class IdentityEnableAuthenticatorTests
 {
     [Fact]
+    public async Task InvalidForm_RedisplaysExistingKeyWithoutEnablingTwoFactor()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns(user);
+        manager.GetAuthenticatorKeyAsync(user).Returns("ABCDEFGH");
+        manager.GetEmailAsync(user).Returns(user.Email);
+        var model = IdentityTestFactory.Attach(Create(manager));
+        model.ModelState.AddModelError("Input.Code", "required");
+
+        Assert.IsType<PageResult>(await model.OnPostAsync());
+
+        Assert.Equal("abcd efgh", model.SharedKey);
+        Assert.Contains("ABCDEFGH", model.AuthenticatorUri);
+        await manager.DidNotReceiveWithAnyArgs().SetTwoFactorEnabledAsync(default!, false);
+        await manager.DidNotReceiveWithAnyArgs().VerifyTwoFactorTokenAsync(default!, default!, default!);
+    }
+
+    [Fact]
     public async Task OnGet_WhenAuthenticatorKeyExists_FormatsKeyAndBuildsUri()
     {
         var manager = IdentityTestFactory.UserManager();

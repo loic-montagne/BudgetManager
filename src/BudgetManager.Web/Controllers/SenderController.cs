@@ -102,6 +102,7 @@ public abstract class SenderController(ISender sender, IStringLocalizer<SharedRe
             return new
             {
                 Success = false,
+                InvalidControls = Array.Empty<object>(),
                 Error = ex.Message.ToHtml()
             };
         }
@@ -110,6 +111,7 @@ public abstract class SenderController(ISender sender, IStringLocalizer<SharedRe
             return new
             {
                 Success = false,
+                InvalidControls = Array.Empty<object>(),
                 Error = string.Format(sharedLocalizer["Error.NotManagedGeneric"], ex.Message).ToHtml()
             };
         }

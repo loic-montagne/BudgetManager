@@ -9,7 +9,7 @@ set "VSLANG=1033"
 rem ============================================================================
 rem Execute tout ou partie des tests de la solution BudgetManager.
 rem
-rem Sans selecteur de tests, tous les tests sont executes.
+rem Sans selecteur de tests, tous les groupes sont executes.
 rem Les selecteurs peuvent etre combines :
 rem   --domain
 rem   --application
@@ -19,6 +19,7 @@ rem   --js
 rem
 rem Autres options :
 rem   --all       execute explicitement tous les tests
+rem   --with-browser   prepare et active les tests Chromium
 rem   --no-open   n'ouvre pas le rapport HTML .NET
 rem   --help      affiche l'aide
 rem
@@ -27,6 +28,7 @@ rem   tools\test_solution.bat
 rem   tools\test_solution.bat --js
 rem   tools\test_solution.bat --web --js --no-open
 rem   tools\test_solution.bat --domain --application
+rem   tools\test_solution.bat --with-browser --no-open
 rem ============================================================================
 
 set "SCRIPT_DIR=%~dp0"
@@ -35,7 +37,8 @@ for %%I in ("%SCRIPT_DIR%..") do set "ROOT_DIR=%%~fI"
 set "SOLUTION_FILE=%ROOT_DIR%\BudgetManager.sln"
 set "DOMAIN_TEST_PROJECT=%ROOT_DIR%\tests\BudgetManager.Domain.Tests\BudgetManager.Domain.Tests.csproj"
 set "APPLICATION_TEST_PROJECT=%ROOT_DIR%\tests\BudgetManager.Application.Tests\BudgetManager.Application.Tests.csproj"
-set "INFRASTRUCTURE_TEST_PROJECT=%ROOT_DIR%\tests\BudgetManager.Infrastructure.Tests\BudgetManager.Infrastructure.Tests.csproj"
+set "INFRASTRUCTURE_TEST_DIR=%ROOT_DIR%\tests\BudgetManager.Infrastructure.Tests"
+set "INFRASTRUCTURE_TEST_PROJECT=%INFRASTRUCTURE_TEST_DIR%\BudgetManager.Infrastructure.Tests.csproj"
 set "WEB_TEST_PROJECT=%ROOT_DIR%\tests\BudgetManager.Web.Tests\BudgetManager.Web.Tests.csproj"
 set "JS_TEST_DIR=%ROOT_DIR%\tests\BudgetManager.Web.JsTests"
 set "JS_PACKAGE_LOCK=%JS_TEST_DIR%\package-lock.json"
@@ -54,6 +57,7 @@ set "RUN_APPLICATION=0"
 set "RUN_INFRASTRUCTURE=0"
 set "RUN_WEB=0"
 set "RUN_JS=0"
+set "WITH_BROWSER=0"
 set "HAS_SELECTOR=0"
 
 :parse_args
@@ -104,6 +108,11 @@ if /I "%~1"=="--no-open" (
     shift
     goto parse_args
 )
+if /I "%~1"=="--with-browser" (
+    set "WITH_BROWSER=1"
+    shift
+    goto parse_args
+)
 if /I "%~1"=="--help" goto show_help
 if /I "%~1"=="-h" goto show_help
 if /I "%~1"=="/?" goto show_help
@@ -120,6 +129,7 @@ if "%HAS_SELECTOR%"=="0" (
     set "RUN_WEB=1"
     set "RUN_JS=1"
 )
+if "%WITH_BROWSER%"=="1" set "RUN_INFRASTRUCTURE=1"
 
 set "RUN_DOTNET=0"
 if "%RUN_DOMAIN%"=="1" set "RUN_DOTNET=1"
@@ -140,6 +150,7 @@ if "%RUN_APPLICATION%"=="1" ( echo   [X] Application ) else ( echo   [ ] Applica
 if "%RUN_INFRASTRUCTURE%"=="1" ( echo   [X] Infrastructure ) else ( echo   [ ] Infrastructure )
 if "%RUN_WEB%"=="1" ( echo   [X] Web ^(.NET^) ) else ( echo   [ ] Web ^(.NET^) )
 if "%RUN_JS%"=="1" ( echo   [X] Web ^(JavaScript^) )  else ( echo   [ ] Web ^(JavaScript^)  )
+if "%WITH_BROWSER%"=="1" echo   [X] Chromium ^(Infrastructure^)
 echo.
 
 if not exist "%SOLUTION_FILE%" (
@@ -233,6 +244,12 @@ if "%RUN_JS%"=="1" (
 rem ----------------------------------------------------------------------------
 rem Tests .NET selectionnes
 rem ----------------------------------------------------------------------------
+
+if "%WITH_BROWSER%"=="1" (
+    call :prepare_browser_tests
+    if errorlevel 1 exit /b 1
+    set "BUDGETMANAGER_BROWSER_TESTS=1"
+)
 
 if "%RUN_DOMAIN%"=="1" call :run_dotnet_tests "Domain" "%DOMAIN_TEST_PROJECT%"
 if errorlevel 1 exit /b 1
@@ -362,6 +379,24 @@ echo ============================================================
 echo.
 exit /b 0
 
+:prepare_browser_tests
+echo.
+echo [BUILD] Projet Infrastructure pour preparer Playwright...
+dotnet build "%INFRASTRUCTURE_TEST_PROJECT%" --configuration "%CONFIGURATION%" --no-restore
+if errorlevel 1 (
+    echo [ERREUR] Impossible de compiler le projet Infrastructure pour Playwright.
+    exit /b 1
+)
+
+echo.
+echo [INSTALL] Chromium pour Playwright...
+powershell.exe -NoProfile -File "%INFRASTRUCTURE_TEST_DIR%\bin\%CONFIGURATION%\net10.0\playwright.ps1" install chromium --only-shell
+if errorlevel 1 (
+    echo [ERREUR] Impossible d'installer Chromium pour Playwright.
+    exit /b 1
+)
+exit /b 0
+
 :run_dotnet_tests
 set "TEST_GROUP=%~1"
 set "TEST_PROJECT=%~2"
@@ -407,6 +442,7 @@ echo.
 echo Sans selecteur, tous les groupes sont executes.
 echo.
 echo Options :
+echo   --with-browser    preparer Chromium et activer les tests Infrastructure du navigateur
 echo   --no-open         ne pas ouvrir le rapport HTML .NET
 echo   --help            afficher cette aide
 echo.
@@ -414,6 +450,7 @@ echo Exemples :
 echo   tools\test_solution.bat --js
 echo   tools\test_solution.bat --web --js --no-open
 echo   tools\test_solution.bat --domain --application
+echo   tools\test_solution.bat --with-browser --no-open
 echo.
 exit /b 0
 

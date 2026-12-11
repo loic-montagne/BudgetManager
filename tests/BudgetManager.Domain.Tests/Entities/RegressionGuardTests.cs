@@ -8,6 +8,161 @@ namespace BudgetManager.Domain.Tests.Entities;
 public sealed class RegressionGuardTests
 {
     [Fact]
+    public void GetPermissions_EmptyTargetIdCannotBeTreatedAsUnknownMember()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        Assert.Throws<ArgumentException>("userId", () => budget.GetPermissions(Guid.Empty, owner));
+    }
+
+    [Fact]
+    public void EnsureIsOwner_DeniesMemberEvenWithAllDelegatedPermissions()
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.SetPermissions(member, Permission.All, owner);
+
+        Assert.Throws<UserIsNotOwnerException>(() => budget.EnsureIsOwner(member));
+        Assert.Throws<UserIsNotOwnerException>(() => budget.EnsureIsOwner(Guid.NewGuid()));
+        budget.EnsureIsOwner(owner);
+    }
+
+    [Fact]
+    public void HasPermission_RejectsCombinedFlagsEvenForOwner()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        Assert.Throws<ArgumentException>("permission", () =>
+            budget.HasPermission(owner, Permission.View | Permission.Edit, owner));
+    }
+
+    [Fact]
+    public void CreateBudget_RejectsMissingOwner()
+        => Assert.Throws<ArgumentException>("currentUserId", () => Budget.Create("Household", Guid.Empty));
+
+    [Theory]
+    [InlineData(true, "budgetId")]
+    [InlineData(false, "userId")]
+    public void CreateAccess_RequiresBothIdentifiers(bool missingBudget, string parameter)
+    {
+        Assert.Throws<ArgumentException>(parameter, () => BudgetAccess.Create(
+            missingBudget ? Guid.Empty : Guid.NewGuid(), missingBudget ? Guid.NewGuid() : Guid.Empty, false, Permission.View));
+    }
+
+    [Theory]
+    [InlineData(true, "budgetId")]
+    [InlineData(false, "categoryId")]
+    public void CreateCategoryAssociation_RequiresBothIdentifiers(bool missingBudget, string parameter)
+    {
+        Assert.Throws<ArgumentException>(parameter, () => BudgetCategoryAssociation.Create(
+            missingBudget ? Guid.Empty : Guid.NewGuid(), missingBudget ? Guid.NewGuid() : Guid.Empty, 0));
+    }
+
+    [Fact]
+    public void Owner_CannotLoseImplicitPermissionsThroughGrant()
+    {
+        var budget = Budget.Create("Home", Guid.NewGuid());
+        var owner = Assert.Single(budget.Accesses);
+
+        Assert.Throws<CannotGrantOwnerPermissionsException>(() => owner.Grant(Permission.View));
+
+        Assert.False(owner.HasNoPermissions());
+        Assert.True(owner.HasAnyPermission(Permission.View | Permission.Edit));
+        Assert.True(owner.HasAllPermissions(Permission.All));
+    }
+
+    [Theory]
+    [InlineData("budgetId")]
+    [InlineData("categoryId")]
+    [InlineData("accountId")]
+    public void CreateTransaction_RequiresAllReferences(string missing)
+    {
+        Assert.Throws<ArgumentException>(missing, () => Transaction.Create(
+            missing == "budgetId" ? Guid.Empty : Guid.NewGuid(),
+            missing == "categoryId" ? Guid.Empty : Guid.NewGuid(),
+            missing == "accountId" ? Guid.Empty : Guid.NewGuid(),
+            "Food", TransactionType.Expense, 10, PaymentMethod.Cash, null));
+    }
+
+    [Fact]
+    public void RevokeAccess_WhenLastPermissionIsRemoved_AllPermissionChecksDenyAccess()
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.SetPermissions(member, Permission.Edit | Permission.View, owner);
+        Assert.False(budget.HasNoPermissions(member, owner));
+        Assert.True(budget.HasAllPermissions(member, Permission.Edit | Permission.View, owner));
+
+        budget.RevokeAccess(member, Permission.Edit, owner);
+        Assert.True(budget.HasPermission(member, Permission.View, owner));
+        Assert.False(budget.HasAllPermissions(member, Permission.Edit | Permission.View, owner));
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.Rename("Changed", member));
+
+        budget.RevokeAccess(member, Permission.View, owner);
+        Assert.False(budget.HasPermission(member, Permission.View, owner));
+        Assert.False(budget.HasAnyPermission(member, Permission.View | Permission.Edit, owner));
+        Assert.False(budget.HasAllPermissions(member, Permission.View | Permission.Edit, owner));
+        Assert.Throws<PermissionNotGrantedException>(() => budget.RevokeAccess(member, Permission.View, owner));
+        Assert.Equal("Household", budget.Name);
+        Assert.Equal(owner, Assert.Single(budget.Accesses).UserId);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ChangeAccess_WhenParticipantIdIsEmpty_PreservesOwnerAndMember(bool missingActor)
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.GrantAccess(member, Permission.View, owner);
+        var actor = missingActor ? Guid.Empty : owner;
+        var target = missingActor ? member : Guid.Empty;
+
+        Assert.Throws<ArgumentException>(() => budget.GrantAccess(target, Permission.Edit, actor));
+        Assert.Throws<ArgumentException>(() => budget.RevokeAccess(target, Permission.View, actor));
+        Assert.Throws<ArgumentException>(() => budget.TransferOwnership(target, actor));
+
+        Assert.Equal(owner, Assert.Single(budget.Accesses, access => access.IsOwner).UserId);
+        Assert.Equal([Permission.View], budget.GetPermissions(member, owner));
+    }
+
+    [Fact]
+    public void TransferOwnership_WhenActorIsNotAMember_DoesNotGrantAccess()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() =>
+            budget.TransferOwnership(Guid.NewGuid(), Guid.NewGuid()));
+
+        Assert.Equal(owner, Assert.Single(budget.Accesses).UserId);
+    }
+
+    [Fact]
+    public void ChangeCategories_WhenInputIsIncomplete_PreservesExistingOrder()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        budget.AssociateCategory(first, owner);
+        budget.AssociateCategory(second, owner);
+
+        Assert.Throws<ArgumentException>(() => budget.AssociateCategory(Guid.Empty, owner));
+        Assert.Throws<ArgumentException>(() => budget.DissociateCategory(Guid.Empty, owner));
+        Assert.Throws<ArgumentException>(() => budget.DissociateCategory(first, Guid.Empty));
+        Assert.Throws<ArgumentException>(() => budget.ReorderCategories([], owner));
+        Assert.Throws<ArgumentException>(() => budget.ReorderCategories([second, first], Guid.Empty));
+
+        Assert.Equal([first, second], budget.AssociatedCategories.OrderBy(x => x.Order).Select(x => x.CategoryId));
+    }
+
+    [Fact]
     public void GetPermissions_WhenUserHasPermissions_ReturnsExpectedPermissions()
     {
         // Arrange

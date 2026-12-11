@@ -13,6 +13,149 @@ namespace BudgetManager.Web.Tests.Areas.Identity;
 public sealed class IdentityManageTwoFactorTests
 {
     [Fact]
+    public async Task ResetAuthenticator_OpeningConfirmation_DoesNotInvalidateCurrentKey()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var signIn = IdentityTestFactory.SignInManager(manager);
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns(IdentityTestFactory.User());
+        var model = IdentityTestFactory.Attach(new ResetAuthenticatorModel(
+            manager, signIn, Substitute.For<ILogger<ResetAuthenticatorModel>>(), IdentityTestFactory.Localizer()));
+
+        Assert.IsType<PageResult>(await model.OnGet());
+
+        await manager.DidNotReceiveWithAnyArgs().SetTwoFactorEnabledAsync(default!, false);
+        await manager.DidNotReceiveWithAnyArgs().ResetAuthenticatorKeyAsync(default!);
+        await signIn.DidNotReceiveWithAnyArgs().RefreshSignInAsync(default!);
+    }
+
+    [Fact]
+    public async Task Disable2fa_WhenUserDisappears_ReturnsNotFoundWithoutChanges()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
+        var model = IdentityTestFactory.Attach(new Disable2faModel(
+            manager, Substitute.For<ILogger<Disable2faModel>>(), IdentityTestFactory.Localizer()));
+
+        var result = await model.OnPostAsync();
+
+        Assert.IsType<NotFoundObjectResult>(result);
+        await manager.DidNotReceiveWithAnyArgs().SetTwoFactorEnabledAsync(default!, false);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResetAuthenticator_WhenUserDisappears_ReturnsNotFoundWithoutChanges(bool post)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
+        var signIn = IdentityTestFactory.SignInManager(manager);
+        var model = IdentityTestFactory.Attach(new ResetAuthenticatorModel(
+            manager, signIn, Substitute.For<ILogger<ResetAuthenticatorModel>>(), IdentityTestFactory.Localizer()));
+
+        var result = post ? await model.OnPostAsync() : await model.OnGet();
+
+        Assert.IsType<NotFoundObjectResult>(result);
+        await manager.DidNotReceiveWithAnyArgs().ResetAuthenticatorKeyAsync(default!);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GenerateRecoveryCodes_WhenUserDisappears_ReturnsNotFoundWithoutChanges(bool post)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
+        var model = IdentityTestFactory.Attach(new GenerateRecoveryCodesModel(
+            manager, Substitute.For<ILogger<GenerateRecoveryCodesModel>>(), IdentityTestFactory.Localizer()));
+
+        var result = post ? await model.OnPostAsync() : await model.OnGetAsync();
+
+        Assert.IsType<NotFoundObjectResult>(result);
+        await manager.DidNotReceiveWithAnyArgs().GenerateNewTwoFactorRecoveryCodesAsync(default!, 10);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task TwoFactorAuthentication_WhenUserDisappears_ReturnsNotFoundWithoutChanges(bool post)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
+        var signIn = IdentityTestFactory.SignInManager(manager);
+        var model = IdentityTestFactory.Attach(new TwoFactorAuthenticationModel(
+            manager, signIn, Substitute.For<ILogger<TwoFactorAuthenticationModel>>(), IdentityTestFactory.Localizer()));
+
+        var result = post ? await model.OnPostAsync() : await model.OnGetAsync();
+
+        Assert.IsType<NotFoundObjectResult>(result);
+        await signIn.DidNotReceive().ForgetTwoFactorClientAsync();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task EnableAuthenticator_WhenUserDisappears_ReturnsNotFoundWithoutChanges(bool post)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
+        var model = IdentityTestFactory.Attach(new EnableAuthenticatorModel(
+            manager, Substitute.For<ILogger<EnableAuthenticatorModel>>(), System.Text.Encodings.Web.UrlEncoder.Default, IdentityTestFactory.Localizer()));
+
+        var result = post ? await model.OnPostAsync() : await model.OnGetAsync();
+
+        Assert.IsType<NotFoundObjectResult>(result);
+        await manager.DidNotReceiveWithAnyArgs().VerifyTwoFactorTokenAsync(default!, default!, default!);
+    }
+
+    [Fact]
+    public async Task Disable2fa_FailedUpdate_DoesNotReportSuccess()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns(user);
+        manager.SetTwoFactorEnabledAsync(user, false).Returns(IdentityResult.Failed(new IdentityError()));
+        var model = IdentityTestFactory.Attach(new Disable2faModel(
+            manager, Substitute.For<ILogger<Disable2faModel>>(), IdentityTestFactory.Localizer()));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnPostAsync());
+
+        Assert.Null(model.StatusMessage);
+    }
+
+    [Fact]
+    public async Task GenerateRecoveryCodes_WhenDisabledAfterLoadingForm_RejectsPost()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns(user);
+        manager.GetTwoFactorEnabledAsync(user).Returns(true, false);
+        var model = IdentityTestFactory.Attach(new GenerateRecoveryCodesModel(
+            manager, Substitute.For<ILogger<GenerateRecoveryCodesModel>>(), IdentityTestFactory.Localizer()));
+        Assert.IsType<PageResult>(await model.OnGetAsync());
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnPostAsync());
+
+        await manager.DidNotReceiveWithAnyArgs().GenerateNewTwoFactorRecoveryCodesAsync(default!, 10);
+        Assert.Null(model.RecoveryCodes);
+    }
+
+    [Fact]
+    public async Task Disable2fa_ConfirmationPage_DoesNotDisableUntilPosted()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns(user);
+        manager.GetTwoFactorEnabledAsync(user).Returns(true);
+        var model = IdentityTestFactory.Attach(new Disable2faModel(
+            manager, Substitute.For<ILogger<Disable2faModel>>(), IdentityTestFactory.Localizer()));
+
+        Assert.IsType<PageResult>(await model.OnGet());
+
+        await manager.DidNotReceiveWithAnyArgs().SetTwoFactorEnabledAsync(default!, false);
+    }
+
+    [Fact]
     public void ShowRecoveryCodes_WithoutCodes_Redirects()
     {
         var model = new ShowRecoveryCodesModel();

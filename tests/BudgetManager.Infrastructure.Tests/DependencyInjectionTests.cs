@@ -666,6 +666,34 @@ public sealed class DependencyInjectionTests
     }
 
     [Fact]
+    public void PasswordGenerator_WhenDistinctCharactersAreRequired_FillsTheRequestedLengthWithoutRepeats()
+    {
+        var services = CreateServices();
+        services.AddInfrastructure(CreateConfiguration(new Dictionary<string, string?>
+        {
+            ["Seed:Users:Enabled"] = "false"
+        }), isDevelopment: true);
+        services.Configure<IdentityOptions>(options =>
+        {
+            options.Password.RequiredLength = 10;
+            options.Password.RequiredUniqueChars = 12;
+            options.Password.RequireLowercase = false;
+            options.Password.RequireUppercase = false;
+            options.Password.RequireDigit = false;
+            options.Password.RequireNonAlphanumeric = false;
+        });
+        using var provider = services.BuildServiceProvider(validateScopes: true);
+        using var scope = provider.CreateScope();
+        var generator = scope.ServiceProvider.GetRequiredService<IPasswordGenerator>();
+
+        var password = generator.Generate(12);
+
+        Assert.Equal(12, password.Length);
+        Assert.Equal(12, password.Distinct().Count());
+        Assert.Throws<ArgumentOutOfRangeException>(() => generator.Generate(11));
+    }
+
+    [Fact]
     public void PasswordGenerator_GeneratesPasswordMatchingConfiguredIdentityPolicy()
     {
         // Arrange

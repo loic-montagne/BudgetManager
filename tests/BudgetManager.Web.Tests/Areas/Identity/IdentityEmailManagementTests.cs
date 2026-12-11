@@ -21,6 +21,22 @@ namespace BudgetManager.Web.Tests.Areas.Identity;
 
 public sealed class IdentityEmailManagementTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MissingUser_ReturnsNotFoundWithoutRequestingEmailChange(bool post)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
+        var sender = Substitute.For<ISender>();
+        var model = IdentityTestFactory.Attach(Create(manager, sender));
+
+        var result = post ? await model.OnPostChangeEmailAsync() : await model.OnGetAsync();
+
+        Assert.IsType<NotFoundObjectResult>(result);
+        await sender.DidNotReceive().Send(Arg.Any<ChangeEmailUserCommand>(), Arg.Any<CancellationToken>());
+    }
+
     [Fact]
     public async Task OnGet_LoadsEmailAndConfirmationState()
     {
@@ -119,8 +135,10 @@ public sealed class IdentityEmailManagementTests
             TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public async Task OnPostChangeEmail_WhenValidationFails_MapsNewEmailErrorToInput()
+    [Theory]
+    [InlineData(nameof(ChangeEmailUserCommand.NormalizedNewEmail), "NewEmail")]
+    [InlineData("Id", "")]
+    public async Task OnPostChangeEmail_WhenValidationFails_SeparatesAddressAndGeneralErrors(string property, string field)
     {
         var manager = IdentityTestFactory.UserManager();
         var user = IdentityTestFactory.User();
@@ -130,7 +148,7 @@ public sealed class IdentityEmailManagementTests
 
         var sender = Substitute.For<ISender>();
         var validationError = new ValidationError(
-            nameof(ChangeEmailUserCommand.NormalizedNewEmail),
+            property,
             "invalid",
             "User.Email.Invalid");
         sender.Send(
@@ -151,7 +169,7 @@ public sealed class IdentityEmailManagementTests
 
         Assert.IsType<PageResult>(result);
         Assert.Contains(
-            model.ModelState[nameof(model.Input.NewEmail)]!.Errors,
+            model.ModelState[field]!.Errors,
             x => x.ErrorMessage == "Localized invalid email");
         Assert.Equal("bad@example.test", model.Input.NewEmail);
     }

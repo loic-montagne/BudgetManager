@@ -10,6 +10,19 @@ namespace BudgetManager.Web.Tests.Areas.Identity;
 public sealed class IdentityPageModelTests
 {
     [Fact]
+    public void ManageNavPages_WithoutExplicitActivePage_UsesPageFileName()
+    {
+        var context = new ViewContext
+        {
+            ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()),
+            ActionDescriptor = new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor { DisplayName = "/Manage/Email.cshtml" }
+        };
+
+        Assert.Equal("active", ManageNavPages.EmailNavClass(context));
+        Assert.Null(ManageNavPages.IndexNavClass(context));
+    }
+
+    [Fact]
     public void ConfirmationAndLockoutPages_OnGet_AreNoOpAndConstructible()
     {
         new ActivateAccountConfirmation().OnGet();

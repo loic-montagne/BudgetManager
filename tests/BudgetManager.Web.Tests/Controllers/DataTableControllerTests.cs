@@ -1,5 +1,6 @@
 using BudgetManager.Application.Abstractions.Localization;
 using BudgetManager.Application.Common.Pagination;
+using BudgetManager.Application.Enums;
 using BudgetManager.Application.Features.Bank.Search;
 using BudgetManager.Application.Features.BudgetCategory.Search;
 using BudgetManager.Application.Features.Account.Search;
@@ -21,6 +22,108 @@ namespace BudgetManager.Web.Tests.Controllers;
 
 public sealed class DataTableControllerTests
 {
+    [Fact]
+    public async Task AccountTable_WithMissingOrderCollection_PreservesPagingAndUsesDefaultSort()
+    {
+        var sender = Substitute.For<ISender>();
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(Arg.Any<SearchAccountsQuery>(), token)
+            .Returns(new PagedResult<BudgetManager.Application.Features.Account.Search.AccountDto>([], 0, 0, 0, 20, 10));
+        var controller = Attach(new AccountController(sender, Substitute.For<IStringLocalizer<SharedResource>>(),
+            Substitute.For<IBusinessErrorLocalizer>()));
+
+        var result = await controller.GetDatatable(new DataTablesParameters { Orders = null!, Start = 20, Length = 10 });
+
+        Assert.IsType<JsonResult>(result);
+        await sender.Received(1).Send(Arg.Is<SearchAccountsQuery>(query =>
+            query.Criteria.Sorts == null && query.Criteria.Offset == 20 && query.Criteria.Limit == 10), token);
+    }
+
+    [Fact]
+    public async Task BankTable_WithMissingOrderCollection_PreservesPagingAndUsesDefaultSort()
+    {
+        var sender = Substitute.For<ISender>();
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(Arg.Any<SearchBanksQuery>(), token)
+            .Returns(new PagedResult<BudgetManager.Application.Features.Bank.Search.BankDto>([], 0, 0, 0, 20, 10));
+        var controller = Attach(new BankController(sender, Substitute.For<IStringLocalizer<SharedResource>>(),
+            Substitute.For<IBusinessErrorLocalizer>()));
+
+        var result = await controller.GetDatatable(new DataTablesParameters { Orders = null!, Start = 20, Length = 10 });
+
+        Assert.IsType<JsonResult>(result);
+        await sender.Received(1).Send(Arg.Is<SearchBanksQuery>(query =>
+            query.Criteria.Sorts == null && query.Criteria.Offset == 20 && query.Criteria.Limit == 10), token);
+    }
+
+    [Fact]
+    public async Task BudgetCategoryTable_WithMissingOrderCollection_PreservesPagingAndUsesDefaultSort()
+    {
+        var sender = Substitute.For<ISender>();
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(Arg.Any<SearchBudgetCategoriesQuery>(), token)
+            .Returns(new PagedResult<BudgetManager.Application.Features.BudgetCategory.Search.BudgetCategoryDto>([], 0, 0, 0, 20, 10));
+        var controller = Attach(new BudgetCategoryController(sender, Substitute.For<IStringLocalizer<SharedResource>>(),
+            Substitute.For<IBusinessErrorLocalizer>()));
+
+        var result = await controller.GetDatatable(new DataTablesParameters { Orders = null!, Start = 20, Length = 10 });
+
+        Assert.IsType<JsonResult>(result);
+        await sender.Received(1).Send(Arg.Is<SearchBudgetCategoriesQuery>(query =>
+            query.Criteria.Sorts == null && query.Criteria.Offset == 20 && query.Criteria.Limit == 10), token);
+    }
+
+    [Fact]
+    public async Task UserTable_WithMissingOrderCollection_PreservesPagingAndUsesDefaultSort()
+    {
+        var sender = Substitute.For<ISender>();
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(Arg.Any<SearchUsersQuery>(), token)
+            .Returns(new PagedResult<BudgetManager.Application.Features.User.Search.UserDto>([], 0, 0, 0, 20, 10));
+        var controller = Attach(new UserController(Substitute.For<IOptions<IdentityTokenOptions>>(), Substitute.For<IDateTimeLocalizer>(),
+            sender, Substitute.For<IStringLocalizer<SharedResource>>(),
+            Substitute.For<IBusinessErrorLocalizer>()));
+
+        var result = await controller.GetDatatable(new DataTablesParameters { Orders = null!, Start = 20, Length = 10 });
+
+        Assert.IsType<JsonResult>(result);
+        await sender.Received(1).Send(Arg.Is<SearchUsersQuery>(query =>
+            query.Criteria.Sorts == null && query.Criteria.Offset == 20 && query.Criteria.Limit == 10), token);
+    }
+
+    [Fact]
+    public async Task AccountGetDatatable_WhenMultipleSortsAreRequested_PreservesOrderAndIgnoresActionColumns()
+    {
+        var sender = Substitute.For<ISender>();
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(Arg.Any<SearchAccountsQuery>(), token)
+            .Returns(new PagedResult<BudgetManager.Application.Features.Account.Search.AccountDto>([], 0, 0, 0, 0, 10));
+        var controller = Attach(new AccountController(sender, Substitute.For<IStringLocalizer<SharedResource>>(),
+            Substitute.For<IBusinessErrorLocalizer>()));
+        var request = new DataTablesParameters
+        {
+            Length = 10,
+            Orders =
+            [
+                new DataTablesOrder { Column = 2, Dir = "desc" },
+                new DataTablesOrder { Column = 5, Dir = "asc" },
+                new DataTablesOrder { Column = 4, Dir = "asc" },
+                new DataTablesOrder { Column = 1, Dir = "DESC" }
+            ]
+        };
+
+        await controller.GetDatatable(request, banksIds: "");
+
+        SortCriterion<AccountSortField>[] expected =
+        [
+            new(AccountSortField.BankName, SortDirection.Descending),
+            new(AccountSortField.Bic, SortDirection.Ascending),
+            new(AccountSortField.Name, SortDirection.Descending)
+        ];
+        await sender.Received(1).Send(Arg.Is<SearchAccountsQuery>(query =>
+            query.Criteria.AllBanks && query.Criteria.Sorts!.SequenceEqual(expected)), token);
+    }
+
     [Fact]
     public async Task BankGetDatatable_MapsModernRequestAndResponseContract()
     {

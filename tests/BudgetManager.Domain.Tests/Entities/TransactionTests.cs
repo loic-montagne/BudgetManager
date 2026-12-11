@@ -8,6 +8,62 @@ namespace BudgetManager.Domain.Tests.Entities;
 
 public sealed class TransactionTests
 {
+    [Fact]
+    public void AddTransaction_WhenRequiredValuesAreMissing_DoesNotChangeTotals()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var account = Guid.NewGuid();
+
+        void Add(Guid categoryId, Guid accountId, decimal amount, Guid actor) =>
+            budget.AddTransaction(categoryId, accountId, "Rent", TransactionType.Expense,
+                amount, PaymentMethod.Cash, null, actor);
+
+        Assert.Throws<ArgumentException>(() => Add(Guid.Empty, account, 10m, owner));
+        Assert.Throws<ArgumentException>(() => Add(category.Id, Guid.Empty, 10m, owner));
+        Assert.Throws<ArgumentException>(() => Add(category.Id, account, 0m, owner));
+        Assert.Throws<ArgumentException>(() => Add(category.Id, account, 10m, Guid.Empty));
+
+        Assert.Empty(budget.Transactions);
+        Assert.Equal(0m, budget.Balance);
+    }
+
+    [Fact]
+    public void ChangeTransaction_WhenActorOrTransactionIdIsMissing_LeavesOriginalTransactionIntact()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var transaction = budget.AddTransaction(category.Id, Guid.NewGuid(), "Rent",
+            TransactionType.Expense, 250m, PaymentMethod.Cash, null, owner);
+
+        Assert.Throws<ArgumentException>(() => budget.RenameTransaction(transaction.Id, "Other", Guid.Empty));
+        Assert.Throws<ArgumentException>(() => budget.ChangeTransactionAmount(transaction.Id, 10m, Guid.Empty));
+        Assert.Throws<ArgumentException>(() => budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.CreditCard, null, Guid.Empty));
+        Assert.Throws<ArgumentException>(() => budget.RemoveTransaction(transaction.Id, Guid.Empty));
+        Assert.Throws<ArgumentException>(() => budget.RemoveTransaction(Guid.Empty, owner));
+
+        Assert.Same(transaction, Assert.Single(budget.Transactions));
+        Assert.Equal("Rent", transaction.Name);
+        Assert.Equal(PaymentMethod.Cash, transaction.Method);
+        Assert.Equal(-250m, budget.Balance);
+    }
+
+    [Fact]
+    public void ChangeTransactionMethod_WhenTransferDestinationIsInvalid_KeepsPreviousDestination()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var source = Guid.NewGuid();
+        var destination = Guid.NewGuid();
+        var transaction = budget.AddTransaction(category.Id, source, "Savings", TransactionType.Expense,
+            120m, PaymentMethod.BankTransfer, destination, owner);
+
+        Assert.Throws<ArgumentException>(() =>
+            budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.BankTransfer, Guid.Empty, owner));
+        Assert.Throws<CannotTransferToSameAccountException>(() =>
+            budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.BankTransfer, source, owner));
+
+        Assert.Equal(destination, transaction.TransferAccountId);
+        Assert.Equal(-120m, budget.Balance);
+    }
+
     [Theory]
     [InlineData(TransactionType.Expense, "-42.5")]
     [InlineData(TransactionType.Income, "42.5")]

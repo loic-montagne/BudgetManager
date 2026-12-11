@@ -9,6 +9,29 @@ namespace BudgetManager.Application.Tests;
 
 public sealed class BehaviorsTests
 {
+    [Fact]
+    public void ForbiddenAccess_WithoutRoleMetadata_PreservesIdentityForDiagnostics()
+    {
+        var user = new TestCurrentUser();
+
+        var error = new ForbiddenAccessException(user, authorizedRoles: null!);
+
+        Assert.Contains(user.RequiredUserId.ToString(), error.Message);
+        Assert.Contains(user.UserName!, error.Message);
+        Assert.Equal(new ForbiddenAccessException(user, Array.Empty<string>()).Message, error.Message);
+    }
+
+    [Fact]
+    public void ForbiddenAccess_WithSeveralAllowedRoles_IdentifiesAllAlternatives()
+    {
+        var user = new TestCurrentUser();
+
+        var error = new ForbiddenAccessException(user, "Administrator", "User");
+
+        Assert.Contains("Administrator, User", error.Message);
+        Assert.Contains(user.RequiredUserId.ToString(), error.Message);
+    }
+
     private sealed record PlainRequest;
 
     private sealed record SecuredRequest : IAuthorizedRequest

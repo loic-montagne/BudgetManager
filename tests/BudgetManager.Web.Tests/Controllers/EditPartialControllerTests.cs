@@ -24,7 +24,144 @@ namespace BudgetManager.Web.Tests.Controllers;
 public sealed class EditPartialControllerTests
 {
     [Fact]
-    public async Task BankGetEditPartial_MapsDtoAndAuditFields()
+    public async Task Index_WhenBanksAreAvailable_OrdersFilterByNameAndPreservesIdentifiers()
+    {
+        var sender = Substitute.For<ISender>();
+        var alpha = Guid.NewGuid();
+        var beta = Guid.NewGuid();
+        sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken).Returns(new[]
+        {
+            new BudgetManager.Application.Features.Bank.GetAll.BankDto(beta, "Beta", "BBBBBBBB", 1),
+            new BudgetManager.Application.Features.Bank.GetAll.BankDto(alpha, "Alpha", "AAAAAAAA", 0)
+        });
+        var localizer = Localizer();
+        localizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
+        var controller = Attach(new AccountController(sender, localizer, Errors()));
+
+        Assert.IsType<ViewResult>(await controller.Index());
+
+        var banks = Assert.IsAssignableFrom<IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>>(controller.ViewData["BanksList"]);
+        Assert.Equal(["Alpha", "Beta"], banks.Select(x => x.Text));
+        Assert.Equal([alpha.ToString(), beta.ToString()], banks.Select(x => x.Value));
+    }
+
+    [Fact]
+    public async Task Index_WhenBankListIsUnavailable_StillOffersStatusFilters()
+    {
+        var sender = SenderWithoutBankList();
+        var localizer = Localizer();
+        localizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
+        var controller = Attach(new AccountController(sender, localizer, Errors()));
+
+        Assert.IsType<ViewResult>(await controller.Index());
+
+        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>>(controller.ViewData["BanksList"]));
+        var states = Assert.IsAssignableFrom<IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>>(controller.ViewData["StatesList"]);
+        Assert.Equal(["", "false", "true"], states.Select(x => x.Value));
+    }
+
+    [Fact]
+    public async Task AddAccount_WhenBankListIsUnavailable_DoesNotInventSelection()
+    {
+        var controller = Attach(new AccountController(SenderWithoutBankList(), Localizer(), Errors()));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetAddPartial());
+
+        var account = Assert.IsType<AccountFormModel>(result.Model);
+        Assert.Empty(account.Banks);
+        Assert.Equal(Guid.Empty, account.BankId);
+    }
+
+    [Fact]
+    public async Task AddAccount_WhenBanksAreUnsorted_PreselectsFirstDisplayedBank()
+    {
+        var sender = Substitute.For<ISender>();
+        var first = Guid.NewGuid();
+        sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken).Returns(new[]
+        {
+            new BudgetManager.Application.Features.Bank.GetAll.BankDto(Guid.NewGuid(), "Beta", "BBBBBBBB", 1),
+            new BudgetManager.Application.Features.Bank.GetAll.BankDto(first, "Alpha", "AAAAAAAA", 0)
+        });
+        var controller = Attach(new AccountController(sender, Localizer(), Errors()));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetAddPartial());
+
+        var account = Assert.IsType<AccountFormModel>(result.Model);
+        Assert.Equal(first, account.BankId);
+        Assert.Equal(first.ToString(), account.Banks.First().Value);
+    }
+
+    [Fact]
+    public async Task EditAccount_WhenBankListIsUnavailable_KeepsExistingBank()
+    {
+        var sender = SenderWithoutBankList();
+        var id = Guid.NewGuid();
+        var bank = new AccountBankDto(Guid.NewGuid(), "Bank", "ABCDEFGH");
+        sender.Send(Arg.Any<GetAccountByIdQuery>(), TestContext.Current.CancellationToken)
+            .Returns(new AccountByIdDto(id, "Checking", false, "FR761", bank,
+                Guid.NewGuid(), "Creator", DateTimeOffset.UtcNow, Guid.NewGuid(), "Updater", DateTimeOffset.UtcNow));
+        var controller = Attach(new AccountController(sender, Localizer(), Errors()));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetEditPartial(id));
+
+        var account = Assert.IsType<AccountFormModel>(result.Model);
+        Assert.Empty(account.Banks);
+        Assert.Equal(bank.Id, account.BankId);
+        Assert.Equal(id, account.Id);
+    }
+
+    private static ISender SenderWithoutBankList()
+    {
+        var sender = Substitute.For<ISender>();
+        sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken)
+            .Returns(Task.FromResult<IReadOnlyCollection<BudgetManager.Application.Features.Bank.GetAll.BankDto>>(null!));
+        return sender;
+    }
+
+    [Fact]
+    public async Task AccountEdit_WhenAuditNamesAreBlank_DisplaysSystemForBothActors()
+    {
+        var sender = Substitute.For<ISender>();
+        var localizer = Localizer();
+        localizer["Value.User.System"].Returns(new LocalizedString("Value.User.System", "System"));
+        var id = Guid.NewGuid();
+        var bank = new AccountBankDto(Guid.NewGuid(), "Bank", "ABCDEFGH");
+        sender.Send(Arg.Any<GetAccountByIdQuery>(), TestContext.Current.CancellationToken)
+            .Returns(new AccountByIdDto(id, "Checking", false, "FR761", bank,
+                Guid.Empty, "", DateTimeOffset.UtcNow, Guid.Empty, " ", DateTimeOffset.UtcNow));
+        sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken)
+            .Returns(Array.Empty<BudgetManager.Application.Features.Bank.GetAll.BankDto>());
+        var controller = Attach(new AccountController(sender, localizer, Errors()));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetEditPartial(id));
+
+        var account = Assert.IsType<AccountFormModel>(result.Model);
+        Assert.Equal("System", account.CreatedBy);
+        Assert.Equal("System", account.UpdatedBy);
+        Assert.Equal(bank.Id, account.BankId);
+    }
+
+    [Fact]
+    public async Task AccountGetAddPartial_WhenNoBanksExist_DoesNotPreselectABank()
+    {
+        var sender = Substitute.For<ISender>();
+        sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken)
+            .Returns(Array.Empty<BudgetManager.Application.Features.Bank.GetAll.BankDto>());
+        var controller = Attach(new AccountController(sender, Localizer(), Errors()));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetAddPartial());
+
+        var account = Assert.IsType<AccountFormModel>(result.Model);
+        Assert.Empty(account.Banks);
+        Assert.Equal(Guid.Empty, account.BankId);
+        Assert.False(Assert.IsType<bool>(controller.ViewData["Edit"]));
+    }
+
+    [Theory]
+    [InlineData("", "Updater", "System", "Updater")]
+    [InlineData("Creator", " ", "Creator", "System")]
+    public async Task BankGetEditPartial_MapsDtoAndAuditFields(
+        string creator, string updater, string expectedCreator, string expectedUpdater)
     {
         var sender = Substitute.For<ISender>();
         var localizer = Localizer();
@@ -33,7 +170,7 @@ public sealed class EditPartialControllerTests
         var createdOn = DateTimeOffset.UtcNow.AddDays(-2);
         var updatedOn = DateTimeOffset.UtcNow.AddDays(-1);
         sender.Send(Arg.Any<GetBankByIdQuery>(), TestContext.Current.CancellationToken)
-            .Returns(new BankByIdDto(id, "Bank", "ABCDEFGH", 2, Guid.NewGuid(), "", createdOn, Guid.NewGuid(), "Updater", updatedOn));
+            .Returns(new BankByIdDto(id, "Bank", "ABCDEFGH", 2, Guid.NewGuid(), creator, createdOn, Guid.NewGuid(), updater, updatedOn));
         var controller = Attach(new BankController(sender, localizer, Errors()));
 
         var result = Assert.IsType<PartialViewResult>(await controller.GetEditPartial(id));
@@ -44,21 +181,26 @@ public sealed class EditPartialControllerTests
         Assert.Equal(id, model.Id);
         Assert.Equal("Bank", model.Name);
         Assert.Equal("ABCDEFGH", model.Bic);
-        Assert.Equal("System", model.CreatedBy);
-        Assert.Equal("Updater", model.UpdatedBy);
+        Assert.Equal(expectedCreator, model.CreatedBy);
+        Assert.Equal(expectedUpdater, model.UpdatedBy);
         Assert.Equal(createdOn, model.CreatedOn);
         Assert.Equal(updatedOn, model.UpdatedOn);
         await sender.Received(1).Send(Arg.Is<GetBankByIdQuery>(x => x.Id == id), TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public async Task BudgetCategoryGetEditPartial_MapsDto()
+    [Theory]
+    [InlineData("Creator", "Updater", "Creator", "Updater")]
+    [InlineData(" ", "", "System", "System")]
+    public async Task BudgetCategoryGetEditPartial_MapsDto(
+        string creator, string updater, string expectedCreator, string expectedUpdater)
     {
         var sender = Substitute.For<ISender>();
+        var localizer = Localizer();
+        localizer["Value.User.System"].Returns(new LocalizedString("Value.User.System", "System"));
         var id = Guid.NewGuid();
         sender.Send(Arg.Any<GetBudgetCategoryByIdQuery>(), TestContext.Current.CancellationToken)
-            .Returns(new CategoryByIdDto(id, "Food", "Groceries", 3, Guid.NewGuid(), "Creator", DateTimeOffset.UtcNow, Guid.NewGuid(), "Updater", DateTimeOffset.UtcNow));
-        var controller = Attach(new BudgetCategoryController(sender, Localizer(), Errors()));
+            .Returns(new CategoryByIdDto(id, "Food", "Groceries", 3, Guid.NewGuid(), creator, DateTimeOffset.UtcNow, Guid.NewGuid(), updater, DateTimeOffset.UtcNow));
+        var controller = Attach(new BudgetCategoryController(sender, localizer, Errors()));
 
         var result = Assert.IsType<PartialViewResult>(await controller.GetEditPartial(id));
         var model = Assert.IsType<BudgetCategoryFormModel>(result.Model);
@@ -69,6 +211,8 @@ public sealed class EditPartialControllerTests
         Assert.Equal("Food", model.Name);
         Assert.Equal("Groceries", model.Description);
         Assert.Equal(3, model.BudgetsCount);
+        Assert.Equal(expectedCreator, model.CreatedBy);
+        Assert.Equal(expectedUpdater, model.UpdatedBy);
     }
 
     [Fact]

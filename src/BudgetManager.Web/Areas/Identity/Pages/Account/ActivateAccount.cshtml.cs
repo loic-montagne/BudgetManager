@@ -144,7 +144,12 @@ namespace BudgetManager.Web.Areas.Identity.Pages.Account
                 ModelState.AddModelError(string.Empty, result.Error);
 
             foreach (var error in result.InvalidControls)
-                ModelState.AddModelError(error.Name, error.Text);
+            {
+                var field = error.Name == nameof(ActivateUserCommand.Password)
+                    ? $"{nameof(Input)}.{nameof(Input.Password)}"
+                    : string.Empty;
+                ModelState.AddModelError(field, error.Text);
+            }
 
             return Page();
         }

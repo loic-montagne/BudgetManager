@@ -328,6 +328,12 @@ Les parcours Playwright utilisent le démarrage ASP.NET Core réel, les ressourc
 
 Sous Windows, depuis la racine du dépôt avec Docker démarré :
 
+```bat
+tools\test_solution.bat --with-browser --no-open
+```
+
+Pour exécuter uniquement les tests du dossier Web d’Infrastructure sans générer le rapport consolidé :
+
 ```powershell
 Push-Location src/BudgetManager.Web
 libman restore
@@ -340,6 +346,6 @@ dotnet test --project tests/BudgetManager.Infrastructure.Tests/BudgetManager.Inf
 
 ## Contrats HTTP du budget
 
-Les tests Infrastructure vérifient la création et la gestion des budgets, l’antiforgery et l’encodage HTML avec l’application ASP.NET Core et une base SQL Server de test. Le banc fournit l’identité de la requête pour ces scénarios. Les parcours Identity utilisent le vrai formulaire de connexion et son cookie, ainsi qu’un lien de réinitialisation expiré.
+Les tests Infrastructure vérifient la création et la gestion des budgets, l’antiforgery et l’encodage HTML avec l’application ASP.NET Core et une base SQL Server de test. Le banc fournit l’identité de la requête pour ces scénarios. Les parcours Identity couvrent la connexion par mot de passe, le refus d’un lien de réinitialisation expiré, l’activation d’un compte, la connexion avec un code de récupération à usage unique et la mise à jour de la photo de profil.
 
 Les contrôles HTTP vérifient aussi la confidentialité d’un budget sur sa page et ses vues partielles, ainsi que l’accès réservé aux administrateurs à la liste des comptes et à leur clôture. Les tests antiforgery couvrent la création d’une banque, la clôture d’un compte, la suppression d’une catégorie et le renvoi d’un e-mail d’activation. Un parcours Chromium vérifie la création d’une banque et la clôture d’un compte depuis les modales.

@@ -14,6 +14,29 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
     : InfrastructureTestBase(fixture)
 {
     [Fact]
+    public async Task SearchAsync_MultipleTerms_MatchesEitherLiteralTermOnlyWithinAccessibleBudgets()
+    {
+        var owner = await TestData.AddUserAsync(Context);
+        var other = await TestData.AddUserAsync(Context);
+        var first = BudgetManager.Domain.Entities.Budget.Create("Save 10%", owner.Id);
+        var second = BudgetManager.Domain.Entities.Budget.Create("Travel allowance", owner.Id);
+        Context.AddRange(first, second,
+            BudgetManager.Domain.Entities.Budget.Create("Save 100", owner.Id),
+            BudgetManager.Domain.Entities.Budget.Create("Private travel", other.Id));
+        var token = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(token);
+        var criteria = new BudgetManager.Application.Features.Budget.Search.PagedSearchCriteria(
+            null, "10% travel", null, null, null);
+        var queries = new BudgetQueries(Context, NullLogger<BudgetQueries>.Instance);
+
+        var page = await queries.SearchAsync(criteria, owner.Id, Permission.View, token);
+
+        Assert.Equal(3, page.TotalCount);
+        Assert.Equal(2, page.FilteredCount);
+        Assert.Equal(new[] { first.Id, second.Id }.Order(), page.Results.Select(x => x.Id).Order());
+    }
+
+    [Fact]
     public async Task GetAllAsync_WhenUserIsOwner_ReturnsBudget()
     {
         // Arrange

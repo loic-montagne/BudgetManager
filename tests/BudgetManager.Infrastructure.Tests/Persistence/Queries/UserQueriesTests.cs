@@ -14,6 +14,35 @@ public sealed class UserQueriesTests(SqlServerFixture fixture)
     : InfrastructureTestBase(fixture)
 {
     [Fact]
+    public async Task GetCompleteByIdAsync_WhenUserWasDeleted_ReturnsNull()
+    {
+        var queries = new UserQueries(Context, NullLogger<UserQueries>.Instance);
+
+        Assert.Null(await queries.GetCompleteByIdAsync(Guid.NewGuid(), TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task GetCompleteByIdAsync_WhenIdentityFieldsAreAbsent_PreservesProfileWithoutInventingContactDetails()
+    {
+        var user = TestData.User();
+        user.UserName = user.NormalizedUserName = null;
+        user.Email = user.NormalizedEmail = null;
+        Context.Add(user);
+        var token = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(token);
+        var queries = new UserQueries(Context, NullLogger<UserQueries>.Instance);
+
+        var profile = await queries.GetCompleteByIdAsync(user.Id, token);
+
+        Assert.NotNull(profile);
+        Assert.Empty(profile.UserName);
+        Assert.Empty(profile.Email);
+        Assert.Equal(user.FirstName, profile.FirstName);
+        Assert.Empty(profile.Roles);
+        Assert.Null(profile.ProfilePicture);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_WhenUserExists_ReturnsProjectedUser()
     {
         // Arrange

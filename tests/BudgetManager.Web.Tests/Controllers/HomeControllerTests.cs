@@ -14,10 +14,34 @@ namespace BudgetManager.Web.Tests.Controllers;
 public sealed class HomeControllerTests
 {
     [Fact]
+    public void Error_WithinActivity_UsesDistributedTraceIdentifier()
+    {
+        using var activity = new System.Diagnostics.Activity("request").Start();
+        var controller = Create();
+
+        var result = Assert.IsType<ViewResult>(controller.Error());
+
+        Assert.Equal(activity.Id, Assert.IsType<ErrorModel>(result.Model).RequestId);
+    }
+
+    [Fact]
     public void Index_ReturnsView() => Assert.IsType<ViewResult>(Create().Index());
 
     [Fact]
-    public void Error_WithoutException_Returns500() => AssertStatus(new Exception("error"), 500);
+    public void Error_WithUnexpectedException_Returns500() => AssertStatus(new Exception("error"), 500);
+
+    [Fact]
+    public void Error_WithoutExceptionFeature_UsesRequestIdentifier()
+    {
+        var controller = Create();
+        controller.HttpContext.TraceIdentifier = "request-id";
+
+        var result = Assert.IsType<ViewResult>(controller.Error());
+
+        var model = Assert.IsType<ErrorModel>(result.Model);
+        Assert.Equal(500, controller.Response.StatusCode);
+        Assert.Equal(System.Diagnostics.Activity.Current?.Id ?? "request-id", model.RequestId);
+    }
 
     [Fact]
     public void Error_WithBadRequest_Returns400() => AssertStatus(new BadRequestException("error"), 400);

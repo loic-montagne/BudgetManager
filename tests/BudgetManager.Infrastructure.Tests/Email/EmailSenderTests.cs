@@ -21,6 +21,36 @@ namespace BudgetManager.Infrastructure.Tests.Email;
 public sealed class EmailSenderTests
 {
     [Fact]
+    public async Task TextOnlyTemplate_SendsPlainTextWithoutInlineImages()
+    {
+        var renderer = Substitute.For<IEmailTemplateRenderer>();
+        var sender = Substitute.For<IEmailSender>();
+        var culture = CultureInfo.InvariantCulture;
+        var token = TestContext.Current.CancellationToken;
+        var message = new TemplatedEmailMessage { Subject = "Notice", TemplateName = "Plain" };
+        message.To.Add(new EmailAddress("recipient@example.test"));
+        renderer.RenderAsync("Plain", "Alice", culture, token).Returns(new RenderedEmailTemplate("Hello Alice", null));
+
+        await new TemplatedEmailSender(renderer, sender).SendAsync(message, "Alice", culture, token);
+
+        await sender.Received(1).SendAsync(Arg.Is<EmailMessage>(mail =>
+            mail.TextBody == "Hello Alice" && mail.HtmlBody == null && !mail.InlineImages.Any()), token);
+    }
+
+    [Fact]
+    public async Task SmtpServerWithoutAuthentication_DoesNotReceiveMessageWhenCredentialsAreRequired()
+    {
+        await using var server = new TestSmtpServer();
+        var token = TestContext.Current.CancellationToken;
+        await server.StartAsync(token);
+        var sender = CreateSmtpEmailSender(server.Port, SecureSocketOptions.None, "test-user");
+
+        await Assert.ThrowsAsync<NotSupportedException>(() => sender.SendAsync(CreateValidMessage(), token));
+
+        Assert.False(server.ReceivedEnvelope);
+    }
+
+    [Fact]
     public async Task TemplatedEmailSender_WhenMessageIsNull_Throws()
     {
         var renderer =
@@ -531,7 +561,8 @@ public sealed class EmailSenderTests
 
     private static SmtpEmailSender CreateSmtpEmailSender(
         int port = 587,
-        SecureSocketOptions secureOptions = SecureSocketOptions.StartTls)
+        SecureSocketOptions secureOptions = SecureSocketOptions.StartTls,
+        string userName = "")
     {
         var options =
             Options.Create(
@@ -543,7 +574,7 @@ public sealed class EmailSenderTests
                     Port = port,
                     SecureOptions = secureOptions,
                     Timeout = 1000,
-                    UserName = string.Empty,
+                    UserName = userName,
                     Password = string.Empty,
                     FromAddress = "noreply@example.test",
                     FromName = "Budget Manager"
@@ -603,6 +634,8 @@ public sealed class EmailSenderTests
                 TaskCreationOptions.RunContinuationsAsynchronously);
 
         private Task? _serverTask;
+
+        public bool ReceivedEnvelope { get; private set; }
 
         public int Port =>
             ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -735,6 +768,7 @@ public sealed class EmailSenderTests
                              "MAIL FROM:",
                              StringComparison.OrdinalIgnoreCase))
                 {
+                    ReceivedEnvelope = true;
                     await writer.WriteLineAsync(
                         "250 2.1.0 Sender accepted");
                 }

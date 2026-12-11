@@ -8,6 +8,10 @@ namespace BudgetManager.Domain.Tests.Entities;
 
 public sealed class AccountTests
 {
+    [Fact]
+    public void Create_WithoutBank_RejectsOtherwiseValidAccount()
+        => Assert.Throws<ArgumentException>("bankId", () => Account.Create("Checking", Guid.Empty, ValidIban));
+
     private static readonly Iban ValidIban = Iban.Create("FR7630006000011234567890189");
 
     [Fact]

@@ -19,6 +19,20 @@ namespace BudgetManager.Infrastructure.Tests.Identity;
 public sealed class UserManagerTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
 {
     [Fact]
+    public async Task UpdateUiPreferencesAsync_WhenAccountNoLongerExists_RejectsUpdate()
+    {
+        await using var provider = CreateProvider();
+        await using var scope = provider.CreateAsyncScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUserManager>();
+        var id = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            manager.UpdateUiPreferencesAsync(id, SupportedCultures.English, SupportedThemes.Dark, TestContext.Current.CancellationToken));
+
+        Assert.Contains(id.ToString(), error.Message);
+    }
+
+    [Fact]
     public async Task RoleExistsAsync_WhenRoleExists_ReturnsTrue()
     {
         await using var provider = CreateProvider();
