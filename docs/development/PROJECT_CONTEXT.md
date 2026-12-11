@@ -297,6 +297,7 @@ Les scripts suivants sont présents dans le dépôt :
 - `tools/clean_solution.bat`
 - `tools/compress_solution.bat`
 - `tools/test_solution.bat`
+- `tools/mutation_test_solution.bat` pour les [tests de mutation du Domain](../testing.md#tests-de-mutation-du-domain) avec Stryker.NET, exécutés séparément.
 
 Exemples de commandes :
 
@@ -309,7 +310,7 @@ tools\test_solution.bat --js --no-open
 tools\test_solution.bat --web --js --no-open
 ```
 
-Sans sélecteur de groupe, le script exécute l'ensemble des groupes de tests.
+Sans sélecteur de groupe, `test_solution.bat` exécute l'ensemble des groupes de tests, hors analyse de mutation.
 
 Consulter la documentation et les scripts eux-mêmes pour vérifier les options disponibles.
 

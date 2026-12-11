@@ -33,6 +33,31 @@ Les projets de tests utilisent xUnit v3. La couverture de code est collectée av
 
 La sélection de Microsoft.Testing.Platform comme runner est définie dans le fichier `global.json` à la racine de la solution.
 
+## Tests de mutation du Domain
+
+[Stryker.NET](https://stryker-mutator.io/docs/stryker-net/introduction/) introduit temporairement des modifications dans le code compilé du Domain et vérifie si les tests les détectent. Par exemple, remplacer `>` par `>=` dans une limite de longueur doit faire échouer le test qui accepte la longueur maximale.
+
+Depuis la racine du dépôt, lancez cette analyse séparément de la couverture Coverlet.
+
+```bat
+tools\mutation_test_solution.bat --domain
+```
+
+Seuls les tests de `BudgetManager.Domain.Tests` sont utilisés. La [configuration](../tests/BudgetManager.Domain.Tests/stryker-config.json) cible `BudgetManager.Domain.csproj` et sélectionne le lanceur `mtp` pour xUnit v3. Ce lanceur est [en préversion](https://stryker-mutator.io/docs/stryker-net/configuration/#test-runner-string) dans la version installée. Après une mise à jour, comparez le nombre de tests détectés à celui de `tools\test_solution.bat --domain --no-open`.
+
+Ouvrez `mutation_results/domain/reports/mutation-report.html` pour examiner les mutations par fichier et par ligne. Le rapport `mutation-report.json` contient les résultats exploitables par un script.
+
+Les rapports sont conservés lorsque vous lancez `test_solution.bat`. Pour comparer deux analyses, sauvegardez-les avant de relancer Stryker.NET ou d’exécuter [`clean_solution.bat`](tools.md#clean_solutionbat).
+
+- **Killed** indique qu'au moins un test a détecté la modification.
+- **Survived** indique que les tests ont réussi malgré la modification. Vérifiez si elle change un comportement attendu avant d'ajouter un test.
+- **NoCoverage** signale une mutation que les tests Domain n'atteignent pas.
+- **Timeout** signale un dépassement de délai, comptabilisé comme une détection. Examinez ces cas séparément.
+
+Le [score de mutation](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) inclut les mutations non couvertes dans son dénominateur. Les mutations ignorées ou impossibles à compiler en sont exclues. Aucun seuil bloquant n'est configuré. Un code de sortie nul ne garantit donc pas que tous les mutants ont été détectés.
+
+Voir aussi les [options du script](tools.md#mutation_test_solutionbat).
+
 ---
 
 # Philosophie

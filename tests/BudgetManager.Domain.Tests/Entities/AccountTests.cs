@@ -9,8 +9,26 @@ namespace BudgetManager.Domain.Tests.Entities;
 public sealed class AccountTests
 {
     [Fact]
+    public void Create_RejectsBlankName()
+        => Assert.Throws<ArgumentException>("name", () => Account.Create("  ", Guid.NewGuid(), ValidIban));
+
+    [Fact]
+    public void Rename_RejectsBlankNameAndPreservesOriginal()
+    {
+        var entity = Account.Create("Original", Guid.NewGuid(), ValidIban);
+
+        Assert.Throws<ArgumentException>("name", () => entity.Rename("  "));
+
+        Assert.Equal("Original", entity.Name);
+    }
+
+    [Fact]
+    public void Create_RequiresIban()
+        => Assert.Throws<ArgumentNullException>("iban", () => Account.Create("Checking", Guid.NewGuid(), null!));
+
+    [Fact]
     public void Create_WithoutBank_RejectsOtherwiseValidAccount()
-        => Assert.Throws<ArgumentException>("bankId", () => Account.Create("Checking", Guid.Empty, ValidIban));
+        => GuardAssert.Empty("bankId", () => Account.Create("Checking", Guid.Empty, ValidIban));
 
     private static readonly Iban ValidIban = Iban.Create("FR7630006000011234567890189");
 
@@ -82,13 +100,8 @@ public sealed class AccountTests
 
         // Assert
 
-        var exception =
-            Assert.Throws<ArgumentException>(
-                action);
-
-        Assert.Equal(
-            "name",
-            exception.ParamName);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
     [Fact]
@@ -137,12 +150,7 @@ public sealed class AccountTests
 
         // Assert
 
-        var exception =
-            Assert.Throws<ArgumentException>(
-                action);
-
-        Assert.Equal(
-            "name",
-            exception.ParamName);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 }

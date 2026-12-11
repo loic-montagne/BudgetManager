@@ -27,6 +27,7 @@ coverage*.xml
 coverage*.info
 TestResults/
 tests_results/
+/mutation_results/
 
 # NuGet
 *.nupkg

@@ -6,6 +6,31 @@ namespace BudgetManager.Domain.Tests.Entities;
 
 public sealed class BudgetCategoryTests
 {
+    [Fact]
+    public void Create_RejectsBlankName()
+        => Assert.Throws<ArgumentException>("name", () => BudgetCategory.Create("  ", null));
+
+    [Fact]
+    public void Rename_RejectsBlankNameAndPreservesOriginal()
+    {
+        var entity = BudgetCategory.Create("Original", null);
+
+        Assert.Throws<ArgumentException>("name", () => entity.Rename("  "));
+
+        Assert.Equal("Original", entity.Name);
+    }
+
+    [Fact]
+    public void Rename_AcceptsMaximumLengthAfterTrimming()
+    {
+        var category = BudgetCategory.Create("Original", null);
+        var name = new string('A', StringPropertyLengths.NameLength);
+
+        category.Rename($" {name} ");
+
+        Assert.Equal(name, category.Name);
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("  ")]
@@ -71,8 +96,8 @@ public sealed class BudgetCategoryTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
     [Fact]
@@ -115,13 +140,8 @@ public sealed class BudgetCategoryTests
 
         // Assert
 
-        var exception =
-            Assert.Throws<ArgumentException>(
-                action);
-
-        Assert.Equal(
-            "description",
-            exception.ParamName);
+        var exception = Assert.Throws<ArgumentException>("description", action);
+        Assert.Contains($"{StringPropertyLengths.DescriptionLength}", exception.Message);
     }
 
     [Fact]
@@ -144,8 +164,8 @@ public sealed class BudgetCategoryTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
     [Fact]
@@ -194,7 +214,7 @@ public sealed class BudgetCategoryTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("description", action);
+        Assert.Contains($"{StringPropertyLengths.DescriptionLength}", exception.Message);
     }
 }

@@ -6,7 +6,12 @@ namespace BudgetManager.Domain.Tests.ValueObjects;
 
 public sealed class BicTests
 {
+    [Fact]
+    public void Create_RejectsBlankBic()
+        => Assert.Throws<ArgumentException>("bic", () => Bic.Create("  "));
+
     [Theory]
+    [InlineData("BNPA\u00A0FRPP", "BNPAFRPP")]
     [InlineData("BNPAFRPP", "BNPAFRPP")]
     [InlineData("bnpa fr pp xxx", "BNPAFRPPXXX")]
     public void Create_WithValidFrenchBic_NormalizesValue(string input, string expected)

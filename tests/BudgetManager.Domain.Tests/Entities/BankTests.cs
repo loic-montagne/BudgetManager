@@ -8,6 +8,46 @@ namespace BudgetManager.Domain.Tests.Entities;
 public sealed class BankTests
 {
     [Fact]
+    public void Create_RejectsBlankName()
+        => Assert.Throws<ArgumentException>("name", () => Bank.Create("  ", Bic.Create("BNPAFRPP")));
+
+    [Fact]
+    public void Rename_RejectsBlankNameAndPreservesOriginal()
+    {
+        var bank = Bank.Create("Original", Bic.Create("BNPAFRPP"));
+
+        Assert.Throws<ArgumentException>("name", () => bank.Rename("  "));
+
+        Assert.Equal("Original", bank.Name);
+    }
+
+    [Fact]
+    public void Rename_AcceptsMaximumLengthAfterTrimming()
+    {
+        var bank = Bank.Create("Original", Bic.Create("BNPAFRPP"));
+        var name = new string('A', StringPropertyLengths.NameLength);
+
+        bank.Rename($" {name} ");
+
+        Assert.Equal(name, bank.Name);
+    }
+
+    [Fact]
+    public void Create_RequiresBic()
+        => Assert.Throws<ArgumentNullException>("bic", () => Bank.Create("Bank", null!));
+
+    [Fact]
+    public void ChangeBic_RejectsNullAndPreservesOriginal()
+    {
+        var bic = Bic.Create("BNPAFRPP");
+        var bank = Bank.Create("Bank", bic);
+
+        Assert.Throws<ArgumentNullException>("bic", () => bank.ChangeBic(null!));
+
+        Assert.Equal(bic, bank.Bic);
+    }
+
+    [Fact]
     public void Bank_CanBeRenamedAndChangeBic()
     {
         var bank = Bank.Create(" Banque ", Bic.Create("BNPAFRPP"));
@@ -66,13 +106,8 @@ public sealed class BankTests
 
         // Assert
 
-        var exception =
-            Assert.Throws<ArgumentException>(
-                action);
-
-        Assert.Equal(
-            "name",
-            exception.ParamName);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
     [Fact]
@@ -95,7 +130,7 @@ public sealed class BankTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 }

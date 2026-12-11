@@ -13,6 +13,7 @@ rem   - SDK .NET 10
 rem   - dotnet-ef (outil global, branche 10.x)
 rem   - LibMan (outil global)
 rem   - ReportGenerator (outil global)
+rem   - Stryker.NET (outil local du depot)
 rem   - Node.js LTS et npm
 rem   - Dependances du projet de tests JavaScript
 rem   - WSL 2
@@ -85,7 +86,7 @@ rem ---------------------------------------------------------------------------
 rem WinGet
 rem ---------------------------------------------------------------------------
 
-echo [1/11] Verification de WinGet...
+echo [1/12] Verification de WinGet...
 
 where winget.exe >nul 2>&1
 if errorlevel 1 (
@@ -102,7 +103,7 @@ rem ---------------------------------------------------------------------------
 rem Git
 rem ---------------------------------------------------------------------------
 
-echo [2/11] Verification de Git...
+echo [2/12] Verification de Git...
 
 where git.exe >nul 2>&1
 if not errorlevel 1 (
@@ -138,7 +139,7 @@ rem ---------------------------------------------------------------------------
 rem SDK .NET 10
 rem ---------------------------------------------------------------------------
 
-echo [3/11] Verification du SDK .NET 10...
+echo [3/12] Verification du SDK .NET 10...
 
 set "HAS_DOTNET10=0"
 
@@ -195,7 +196,7 @@ rem ---------------------------------------------------------------------------
 rem dotnet-ef
 rem ---------------------------------------------------------------------------
 
-echo [4/11] Verification de dotnet-ef...
+echo [4/12] Verification de dotnet-ef...
 
 set "HAS_DOTNET_EF=0"
 "%DOTNET_EXE%" tool list --global 2>nul | findstr /I /B "dotnet-ef " >nul
@@ -229,7 +230,7 @@ rem ---------------------------------------------------------------------------
 rem LibMan
 rem ---------------------------------------------------------------------------
 
-echo [5/11] Verification de LibMan...
+echo [5/12] Verification de LibMan...
 
 set "HAS_LIBMAN=0"
 "%DOTNET_EXE%" tool list --global 2>nul | findstr /I /B "microsoft.web.librarymanager.cli " >nul
@@ -262,7 +263,7 @@ rem ---------------------------------------------------------------------------
 rem ReportGenerator
 rem ---------------------------------------------------------------------------
 
-echo [6/11] Verification de ReportGenerator...
+echo [6/12] Verification de ReportGenerator...
 
 set "HAS_REPORTGENERATOR=0"
 "%DOTNET_EXE%" tool list --global 2>nul | findstr /I /B "dotnet-reportgenerator-globaltool " >nul
@@ -293,10 +294,24 @@ echo.
 
 
 rem ---------------------------------------------------------------------------
+rem Stryker.NET
+rem ---------------------------------------------------------------------------
+
+echo [7/12] Restauration de Stryker.NET...
+set "PATH=%DOTNET_DIR%;%PATH%"
+call "%~dp0mutation_test_solution.bat" --check
+if errorlevel 1 (
+    echo [ERREUR] La verification de Stryker.NET a echoue.
+    set "FAILED=1"
+    goto :summary
+)
+echo.
+
+rem ---------------------------------------------------------------------------
 rem Node.js LTS / npm
 rem ---------------------------------------------------------------------------
 
-echo [7/11] Verification de Node.js LTS et npm...
+echo [8/12] Verification de Node.js LTS et npm...
 
 set "HAS_NODE=0"
 
@@ -352,7 +367,7 @@ rem ---------------------------------------------------------------------------
 rem Dependances des tests JavaScript
 rem ---------------------------------------------------------------------------
 
-echo [8/11] Restauration des dependances des tests JavaScript...
+echo [9/12] Restauration des dependances des tests JavaScript...
 
 if not exist "%JS_TEST_PROJECT%\package.json" (
     echo [ERREUR] Le projet de tests JavaScript est introuvable :
@@ -386,7 +401,7 @@ rem ---------------------------------------------------------------------------
 rem WSL 2
 rem ---------------------------------------------------------------------------
 
-echo [9/11] Verification de WSL 2...
+echo [10/12] Verification de WSL 2...
 
 where wsl.exe >nul 2>&1
 if errorlevel 1 (
@@ -429,7 +444,7 @@ rem ---------------------------------------------------------------------------
 rem Docker Desktop
 rem ---------------------------------------------------------------------------
 
-echo [10/11] Verification de Docker Desktop...
+echo [11/12] Verification de Docker Desktop...
 
 set "HAS_DOCKER=0"
 
@@ -496,7 +511,7 @@ rem ---------------------------------------------------------------------------
 rem Visual Studio : detection seulement
 rem ---------------------------------------------------------------------------
 
-echo [11/11] Verification de Visual Studio...
+echo [12/12] Verification de Visual Studio...
 
 set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
 
@@ -569,6 +584,7 @@ echo [OK] SDK .NET 10
 echo [OK] dotnet-ef
 echo [OK] LibMan
 echo [OK] ReportGenerator
+echo [OK] Stryker.NET (outil local)
 echo [OK] Node.js LTS / npm
 echo [OK] Dependances des tests JavaScript
 echo [OK] WSL 2 / activation demandee
@@ -590,6 +606,7 @@ if "%REBOOT_REQUIRED%"=="1" (
     echo   dotnet format --version
     echo   libman --version
     echo   reportgenerator --version
+    echo   tools\mutation_test_solution.bat --check
     echo   node --version
     echo   npm --version
     echo   docker version

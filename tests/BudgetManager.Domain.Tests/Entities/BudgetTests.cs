@@ -8,6 +8,166 @@ namespace BudgetManager.Domain.Tests.Entities;
 
 public sealed class BudgetTests
 {
+    private const Permission UnknownPermission = (Permission)(1 << 8);
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Create_RejectsBlankName(string name)
+        => Assert.Throws<ArgumentException>("name", () => Budget.Create(name, Guid.NewGuid()));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void Rename_RejectsBlankNameWithoutLosingOriginal(string name)
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        Assert.Throws<ArgumentException>("name", () => budget.Rename(name, owner));
+
+        Assert.Equal("Household", budget.Name);
+    }
+
+    [Fact]
+    public void Rename_AcceptsMaximumLengthAfterTrimming()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        var name = new string('B', StringPropertyLengths.NameLength);
+
+        budget.Rename($"  {name}  ", owner);
+
+        Assert.Equal(name, budget.Name);
+    }
+
+    [Fact]
+    public void MemberWithoutShare_CannotInspectAnotherMembersPermissions()
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.SetPermissions(member, Permission.View | Permission.Edit, owner);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.HasNoPermissions(owner, member));
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.HasPermission(owner, Permission.View, member));
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.HasAnyPermission(owner, Permission.View | Permission.Lock, member));
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.HasAllPermissions(owner, Permission.View | Permission.Lock, member));
+    }
+
+    [Fact]
+    public void RevokeAccess_WithoutShare_CannotRemoveAnotherMembersLastPermission()
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var target = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.GrantAccess(member, Permission.Edit, owner);
+        budget.GrantAccess(target, Permission.View, owner);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.RevokeAccess(target, Permission.View, member));
+
+        Assert.Equal([Permission.View], budget.GetPermissions(target, owner));
+    }
+
+    [Theory]
+    [InlineData(Permission.None, "None")]
+    [InlineData(Permission.Edit | Permission.View, "single")]
+    [InlineData(UnknownPermission, "Invalid")]
+    public void GrantAccess_InvalidSinglePermission_DoesNotCreateMember(Permission permission, string diagnostic)
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        var error = Assert.Throws<ArgumentException>(() => budget.GrantAccess(Guid.NewGuid(), permission, owner));
+        Assert.Contains(diagnostic, error.Message, StringComparison.OrdinalIgnoreCase);
+
+        Assert.Equal(owner, Assert.Single(budget.Accesses).UserId);
+    }
+
+    [Theory]
+    [InlineData(Permission.None, "None")]
+    [InlineData(Permission.Edit | Permission.View, "single")]
+    [InlineData(UnknownPermission, "Invalid")]
+    public void RevokeAccess_InvalidSinglePermission_PreservesMemberRights(Permission permission, string diagnostic)
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.SetPermissions(member, Permission.View | Permission.Edit, owner);
+
+        var error = Assert.Throws<ArgumentException>(() => budget.RevokeAccess(member, permission, owner));
+        Assert.Contains(diagnostic, error.Message, StringComparison.OrdinalIgnoreCase);
+
+        Assert.True(budget.HasAllPermissions(member, Permission.View | Permission.Edit, owner));
+    }
+
+    [Fact]
+    public void GrantAccess_UnknownFlagCannotBeAddedToExistingMember()
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.GrantAccess(member, Permission.View, owner);
+
+        Assert.Throws<ArgumentException>(() => budget.GrantAccess(member, UnknownPermission, owner));
+
+        Assert.Equal([Permission.View], budget.GetPermissions(member, owner));
+    }
+
+    [Fact]
+    public void RevokeAccess_CombinedFlagsAreInvalidEvenWhenTargetIsNotAMember()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        Assert.Throws<ArgumentException>(() =>
+            budget.RevokeAccess(Guid.NewGuid(), Permission.View | Permission.Edit, owner));
+
+        Assert.Equal(owner, Assert.Single(budget.Accesses).UserId);
+    }
+
+    [Fact]
+    public void EnsurePermission_RejectsCombinedFlagsBeforeCheckingMembership()
+    {
+        var budget = Budget.Create("Household", Guid.NewGuid());
+
+        Assert.Throws<ArgumentException>("permission", () =>
+            budget.EnsurePermission(Guid.NewGuid(), Permission.View | Permission.Edit));
+    }
+
+    [Fact]
+    public void DissociateCategory_LockedBudget_PreservesUnusedCategory()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        var category = Guid.NewGuid();
+        budget.AssociateCategory(category, owner);
+        budget.Lock(owner);
+
+        Assert.Throws<BudgetLockedException>(() => budget.DissociateCategory(category, owner));
+
+        Assert.Equal(category, Assert.Single(budget.AssociatedCategories).CategoryId);
+    }
+
+    [Fact]
+    public void ReorderCategories_RejectsNullSelection()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        Assert.Throws<ArgumentNullException>("categoriesIds", () => budget.ReorderCategories(null!, owner));
+    }
+
+    [Fact]
+    public void ReorderCategories_RejectsEmptySelectionEvenWhenNoCategoriesAreAssociated()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+
+        GuardAssert.Empty("categoriesIds", () => budget.ReorderCategories([], owner));
+    }
+
     [Fact]
     public void Create_MakesCurrentUserOwnerWithAllPermissions()
     {
@@ -341,10 +501,8 @@ public sealed class BudgetTests
         var ownerId = Guid.NewGuid();
         var userId = Guid.NewGuid();
         var budget = Budget.Create("Budget", ownerId);
-        var invalid = (Permission)(1 << 8);
-
         Assert.Throws<ArgumentException>(() =>
-            budget.SetPermissions(userId, invalid, ownerId));
+            budget.SetPermissions(userId, UnknownPermission, ownerId));
     }
 
     [Fact]
@@ -353,7 +511,7 @@ public sealed class BudgetTests
         var ownerId = Guid.NewGuid();
         var budget = Budget.Create("Budget", ownerId);
 
-        Assert.Throws<ArgumentException>(() =>
+        GuardAssert.Empty("userId", () =>
             budget.SetPermissions(
                 Guid.Empty,
                 Permission.View,
@@ -365,7 +523,7 @@ public sealed class BudgetTests
     {
         var budget = Budget.Create("Budget", Guid.NewGuid());
 
-        Assert.Throws<ArgumentException>(() =>
+        GuardAssert.Empty("currentUserId", () =>
             budget.SetPermissions(
                 Guid.NewGuid(),
                 Permission.View,
@@ -648,8 +806,8 @@ public sealed class BudgetTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
     [Fact]
@@ -676,8 +834,8 @@ public sealed class BudgetTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
 
@@ -763,8 +921,9 @@ public sealed class BudgetTests
         budget.AssociateCategory(firstCategoryId, ownerId);
         budget.AssociateCategory(secondCategoryId, ownerId);
 
-        Assert.Throws<ArgumentException>(
+        var error = Assert.Throws<ArgumentException>("categoriesIds",
             () => budget.ReorderCategories([firstCategoryId, firstCategoryId], ownerId));
+        Assert.Contains("unique", error.Message);
     }
 
     [Fact]
@@ -777,8 +936,9 @@ public sealed class BudgetTests
         budget.AssociateCategory(firstCategoryId, ownerId);
         budget.AssociateCategory(secondCategoryId, ownerId);
 
-        Assert.Throws<ArgumentException>(
+        var error = Assert.Throws<ArgumentException>("categoriesIds",
             () => budget.ReorderCategories([firstCategoryId], ownerId));
+        Assert.Contains("same number", error.Message);
     }
 
     [Fact]

@@ -13,7 +13,7 @@ public sealed class RegressionGuardTests
         var owner = Guid.NewGuid();
         var budget = Budget.Create("Household", owner);
 
-        Assert.Throws<ArgumentException>("userId", () => budget.GetPermissions(Guid.Empty, owner));
+        GuardAssert.Empty("userId", () => budget.GetPermissions(Guid.Empty, owner));
     }
 
     [Fact]
@@ -41,14 +41,14 @@ public sealed class RegressionGuardTests
 
     [Fact]
     public void CreateBudget_RejectsMissingOwner()
-        => Assert.Throws<ArgumentException>("currentUserId", () => Budget.Create("Household", Guid.Empty));
+        => GuardAssert.Empty("currentUserId", () => Budget.Create("Household", Guid.Empty));
 
     [Theory]
     [InlineData(true, "budgetId")]
     [InlineData(false, "userId")]
     public void CreateAccess_RequiresBothIdentifiers(bool missingBudget, string parameter)
     {
-        Assert.Throws<ArgumentException>(parameter, () => BudgetAccess.Create(
+        GuardAssert.Empty(parameter, () => BudgetAccess.Create(
             missingBudget ? Guid.Empty : Guid.NewGuid(), missingBudget ? Guid.NewGuid() : Guid.Empty, false, Permission.View));
     }
 
@@ -57,7 +57,7 @@ public sealed class RegressionGuardTests
     [InlineData(false, "categoryId")]
     public void CreateCategoryAssociation_RequiresBothIdentifiers(bool missingBudget, string parameter)
     {
-        Assert.Throws<ArgumentException>(parameter, () => BudgetCategoryAssociation.Create(
+        GuardAssert.Empty(parameter, () => BudgetCategoryAssociation.Create(
             missingBudget ? Guid.Empty : Guid.NewGuid(), missingBudget ? Guid.NewGuid() : Guid.Empty, 0));
     }
 
@@ -80,7 +80,7 @@ public sealed class RegressionGuardTests
     [InlineData("accountId")]
     public void CreateTransaction_RequiresAllReferences(string missing)
     {
-        Assert.Throws<ArgumentException>(missing, () => Transaction.Create(
+        GuardAssert.Empty(missing, () => Transaction.Create(
             missing == "budgetId" ? Guid.Empty : Guid.NewGuid(),
             missing == "categoryId" ? Guid.Empty : Guid.NewGuid(),
             missing == "accountId" ? Guid.Empty : Guid.NewGuid(),
@@ -123,9 +123,10 @@ public sealed class RegressionGuardTests
         var actor = missingActor ? Guid.Empty : owner;
         var target = missingActor ? member : Guid.Empty;
 
-        Assert.Throws<ArgumentException>(() => budget.GrantAccess(target, Permission.Edit, actor));
-        Assert.Throws<ArgumentException>(() => budget.RevokeAccess(target, Permission.View, actor));
-        Assert.Throws<ArgumentException>(() => budget.TransferOwnership(target, actor));
+        var parameter = missingActor ? "currentUserId" : "userId";
+        GuardAssert.Empty(parameter, () => budget.GrantAccess(target, Permission.Edit, actor));
+        GuardAssert.Empty(parameter, () => budget.RevokeAccess(target, Permission.View, actor));
+        GuardAssert.Empty(parameter, () => budget.TransferOwnership(target, actor));
 
         Assert.Equal(owner, Assert.Single(budget.Accesses, access => access.IsOwner).UserId);
         Assert.Equal([Permission.View], budget.GetPermissions(member, owner));
@@ -153,11 +154,11 @@ public sealed class RegressionGuardTests
         budget.AssociateCategory(first, owner);
         budget.AssociateCategory(second, owner);
 
-        Assert.Throws<ArgumentException>(() => budget.AssociateCategory(Guid.Empty, owner));
-        Assert.Throws<ArgumentException>(() => budget.DissociateCategory(Guid.Empty, owner));
-        Assert.Throws<ArgumentException>(() => budget.DissociateCategory(first, Guid.Empty));
+        GuardAssert.Empty("categoryId", () => budget.AssociateCategory(Guid.Empty, owner));
+        GuardAssert.Empty("categoryId", () => budget.DissociateCategory(Guid.Empty, owner));
+        GuardAssert.Empty("currentUserId", () => budget.DissociateCategory(first, Guid.Empty));
         Assert.Throws<ArgumentException>(() => budget.ReorderCategories([], owner));
-        Assert.Throws<ArgumentException>(() => budget.ReorderCategories([second, first], Guid.Empty));
+        GuardAssert.Empty("currentUserId", () => budget.ReorderCategories([second, first], Guid.Empty));
 
         Assert.Equal([first, second], budget.AssociatedCategories.OrderBy(x => x.Order).Select(x => x.CategoryId));
     }

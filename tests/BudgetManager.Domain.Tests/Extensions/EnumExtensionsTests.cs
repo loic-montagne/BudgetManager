@@ -62,5 +62,6 @@ public sealed class EnumExtensionsTests
         Assert.Equal(
             "value",
             exception.ParamName);
+        Assert.Contains("Invalid enum", exception.Message);
     }
 }

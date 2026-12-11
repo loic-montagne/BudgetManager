@@ -7,33 +7,37 @@ namespace BudgetManager.Domain.Tests.ValueObjects;
 public sealed class ValueObjectBranchCoverageTests
 {
     [Theory]
-    [InlineData("FR76-30006000011234567890189", BudgetManager.Domain.Common.ErrorCodes.IbanInvalidChars)]
-    [InlineData("DE89370400440532013000", BudgetManager.Domain.Common.ErrorCodes.IbanFrenchOnly)]
-    [InlineData("FR761234", BudgetManager.Domain.Common.ErrorCodes.IbanInvalidCharsCount)]
-    [InlineData("FR7630006000011234567890188", BudgetManager.Domain.Common.ErrorCodes.IbanInvalidChecksum)]
+    [InlineData("FR76-30006000011234567890189", BudgetManager.Domain.Common.ErrorCodes.IbanInvalidChars, "invalid characters")]
+    [InlineData("DE89370400440532013000", BudgetManager.Domain.Common.ErrorCodes.IbanFrenchOnly, "French")]
+    [InlineData("FR761234", BudgetManager.Domain.Common.ErrorCodes.IbanInvalidCharsCount, "27")]
+    [InlineData("FR7630006000011234567890188", BudgetManager.Domain.Common.ErrorCodes.IbanInvalidChecksum, "checksum")]
     public void Iban_Create_ForEachInvalidInputClass_ReturnsExpectedErrorCode(
         string value,
-        string expectedErrorCode)
+        string expectedErrorCode,
+        string diagnostic)
     {
         var exception = Assert.Throws<InvalidIbanException>(
             () => Iban.Create(value));
 
         Assert.Equal(expectedErrorCode, exception.ErrorCode);
+        Assert.Contains(diagnostic, exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
-    [InlineData("BNPAFRP!", BudgetManager.Domain.Common.ErrorCodes.BicInvalidChars)]
-    [InlineData("BNPAFRP", BudgetManager.Domain.Common.ErrorCodes.BicInvalidCharsCount)]
-    [InlineData("B1PAFRPP", BudgetManager.Domain.Common.ErrorCodes.BicBankCodeInvalidChars)]
-    [InlineData("BNPADEPP", BudgetManager.Domain.Common.ErrorCodes.BicFrenchOnly)]
+    [InlineData("BNPAFRP!", BudgetManager.Domain.Common.ErrorCodes.BicInvalidChars, "invalid characters")]
+    [InlineData("BNPAFRP", BudgetManager.Domain.Common.ErrorCodes.BicInvalidCharsCount, "8 or 11")]
+    [InlineData("B1PAFRPP", BudgetManager.Domain.Common.ErrorCodes.BicBankCodeInvalidChars, "letters")]
+    [InlineData("BNPADEPP", BudgetManager.Domain.Common.ErrorCodes.BicFrenchOnly, "French")]
     public void Bic_Create_ForEachInvalidInputClass_ReturnsExpectedErrorCode(
         string value,
-        string expectedErrorCode)
+        string expectedErrorCode,
+        string diagnostic)
     {
         var exception = Assert.Throws<InvalidBicException>(
             () => Bic.Create(value));
 
         Assert.Equal(expectedErrorCode, exception.ErrorCode);
+        Assert.Contains(diagnostic, exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -9,9 +9,9 @@ Les scripts sont conçus pour être lancés depuis la racine de la solution.
 ```text
 tools
 ├── clean_solution.bat
-├── commands.txt
 ├── compress_solution.bat
 ├── configure_desktop.bat
+├── mutation_test_solution.bat
 ├── restore_solution.bat
 └── test_solution.bat
 ```
@@ -33,6 +33,7 @@ Il vérifie et installe si nécessaire :
 - l'outil global `dotnet-ef` compatible .NET 10 ;
 - LibMan (`Microsoft.Web.LibraryManager.Cli`) ;
 - ReportGenerator (`dotnet-reportgenerator-globaltool`) ;
+- Stryker.NET (`dotnet-stryker`), restauré et vérifié comme outil local à partir de `dotnet-tools.json` ;
 - Node.js LTS et npm ;
 - WSL 2 ;
 - Docker Desktop.
@@ -65,7 +66,7 @@ Si WSL vient d'être activé, un redémarrage de Windows peut être nécessaire 
 
 ## `restore_solution.bat`
 
-Le script `tools/restore_solution.bat` restaure l'ensemble des dépendances nécessaires à la solution.
+Le script `tools/restore_solution.bat` restaure les dépendances NuGet et LibMan. La restauration de Stryker.NET relève de `mutation_test_solution.bat`, celle des dépendances npm de `configure_desktop.bat` ou de `test_solution.bat` avec le groupe JavaScript.
 
 Il :
 
@@ -109,6 +110,10 @@ packages
 TestResults
 tests_results
 ```
+
+Il supprime aussi le dossier `mutation_results` à la racine du dépôt, y compris les rapports HTML et JSON de Stryker.NET. Copiez les rapports à conserver hors des dossiers nettoyés avant de lancer la commande.
+
+Le script utilise Windows PowerShell et vérifie la présence de `BudgetManager.sln` avant toute suppression. Pendant la recherche, il ignore `.git`, `node_modules` et les points de réanalyse, notamment les jonctions. Le rapport Vitest dans `tests\BudgetManager.Web.JsTests\coverage` est conservé. Un échec de suppression entraîne un code de sortie non nul.
 
 Utilisation :
 
@@ -170,18 +175,10 @@ Ce script est notamment utilisé pour produire une archive destinée à une revu
 
 ## `test_solution.bat`
 
-Le script `tools/test_solution.bat` exécute la chaîne complète de tests et de couverture.
+Le script `tools/test_solution.bat` accepte les sélecteurs combinables `--domain`, `--application`, `--infrastructure`, `--web` et `--js`. Sans sélecteur ou avec `--all`, il exécute les cinq groupes. L'analyse Stryker.NET se lance séparément.
 
-Il :
-
-1. restaure les dépendances NuGet et LibMan via `restore_solution.bat` ;
-2. restaure les dépendances de `BudgetManager.Web.JsTests` avec `npm ci` ;
-3. compile et exécute les groupes de tests .NET sélectionnés ;
-4. exécute les tests JavaScript avec Vitest, collecte leur couverture V8 et vérifie que des lignes de production ont réellement été instrumentées ;
-5. génère les résultats .NET au format TRX et la couverture Cobertura ;
-6. installe `ReportGenerator` s'il n'est pas disponible ;
-7. génère le rapport HTML consolidé de couverture .NET ;
-8. ouvre le rapport .NET dans le navigateur.
+- Pour les groupes .NET, il remplace `tests_results`, restaure NuGet et LibMan, compile et exécute les tests sélectionnés puis consolide la couverture Cobertura avec ReportGenerator. Il installe cet outil si nécessaire et ouvre le rapport HTML sauf avec `--no-open`.
+- Pour le groupe JavaScript, il remplace le rapport Vitest, restaure les dépendances avec `npm ci`, exécute les tests et vérifie la couverture V8.
 
 Utilisation :
 
@@ -234,6 +231,23 @@ dotnet test --solution BudgetManager.sln --results-directory .\tmp -- --report-x
 ```
 
 Cette commande utilise Microsoft.Testing.Platform et génère, pour chaque projet de tests, un fichier TRX et un rapport de couverture Cobertura dans `tmp`.
+
+---
+
+## `mutation_test_solution.bat`
+
+Le script restaure la version de Stryker.NET fixée dans le manifeste à la racine du dépôt. Il nécessite le SDK .NET 10 ou un SDK compatible avec la cible `net10.0`, le runtime .NET 10 et un accès à NuGet lors de la première restauration. Il ne nécessite ni Docker ni Node.js.
+
+```bat
+tools\mutation_test_solution.bat --check
+tools\mutation_test_solution.bat --domain
+```
+
+`--check` vérifie la restauration et le lancement de l'outil sans effectuer de mutations. C'est l'étape appelée par `configure_desktop.bat`. Sans argument, le script lance la même analyse qu'avec `--domain`. `--help` affiche les options disponibles.
+
+Le script renvoie le code de sortie de Stryker. Les rapports de la dernière analyse sont disponibles dans `mutation_results\domain\reports\`. Git ignore ce dossier. `test_solution.bat` le conserve et [`clean_solution.bat`](#clean_solutionbat) le supprime.
+
+Voir [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-du-domain).
 
 ---
 

@@ -1,0 +1,7 @@
+{
+  "stryker-config": {
+    "project": "BudgetManager.Domain.csproj",
+    "test-runner": "mtp",
+    "reporters": ["progress", "html", "json"]
+  }
+}

@@ -20,8 +20,9 @@ public sealed class AuditableEntityTests
         Assert.Equal(timestamp, account.CreatedOn);
         Assert.Equal(userId, account.UpdatedBy);
         Assert.Equal(timestamp, account.UpdatedOn);
-        Assert.Throws<InvalidOperationException>(() =>
+        var error = Assert.Throws<InvalidOperationException>(() =>
             account.MarkCreated(timestamp, userId));
+        Assert.Contains("already", error.Message);
     }
 
     [Fact]
@@ -46,10 +47,11 @@ public sealed class AuditableEntityTests
             Guid.NewGuid(),
             Iban.Create("FR7630006000011234567890189"));
 
-        Assert.Throws<InvalidOperationException>(() =>
+        var error = Assert.Throws<InvalidOperationException>(() =>
             account.MarkUpdated(
                 DateTimeOffset.UtcNow,
                 Guid.NewGuid()));
+        Assert.Contains("not been created", error.Message);
     }
 
     [Fact]

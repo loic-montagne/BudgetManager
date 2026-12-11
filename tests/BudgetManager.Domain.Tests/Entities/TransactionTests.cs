@@ -9,6 +9,85 @@ namespace BudgetManager.Domain.Tests.Entities;
 public sealed class TransactionTests
 {
     [Fact]
+    public void AddTransaction_RejectsBlankNameWithoutRecordingExpense()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+
+        Assert.Throws<ArgumentException>("name", () => budget.AddTransaction(category.Id,
+            Guid.NewGuid(), "  ", TransactionType.Expense, 10m, PaymentMethod.Cash, null, owner));
+
+        Assert.Empty(budget.Transactions);
+        Assert.Equal(0m, budget.Balance);
+    }
+
+    [Fact]
+    public void RenameTransaction_RejectsBlankNameAndPreservesOriginal()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var transaction = budget.AddTransaction(category.Id, Guid.NewGuid(), "Rent",
+            TransactionType.Expense, 10m, PaymentMethod.Cash, null, owner);
+
+        Assert.Throws<ArgumentException>("name", () => budget.RenameTransaction(transaction.Id, "  ", owner));
+
+        Assert.Equal("Rent", transaction.Name);
+    }
+
+    [Fact]
+    public void ChangeTransactionAmount_RejectsZeroAndPreservesBalance()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var transaction = budget.AddTransaction(category.Id, Guid.NewGuid(), "Rent",
+            TransactionType.Expense, 10m, PaymentMethod.Cash, null, owner);
+
+        var error = Assert.Throws<ArgumentException>("amount", () =>
+            budget.ChangeTransactionAmount(transaction.Id, 0m, owner));
+
+        Assert.Contains("greater than 0", error.Message);
+        Assert.Equal(-10m, budget.Balance);
+    }
+
+    [Fact]
+    public void RemoveTransaction_RemovesOnlyRequestedEntryAndRecalculatesTotals()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var account = Guid.NewGuid();
+        var income = budget.AddTransaction(category.Id, account, "Salary", TransactionType.Income,
+            500m, PaymentMethod.Cash, null, owner);
+        var expense = budget.AddTransaction(category.Id, account, "Rent", TransactionType.Expense,
+            250m, PaymentMethod.Cash, null, owner);
+
+        budget.RemoveTransaction(expense.Id, owner);
+
+        Assert.Same(income, Assert.Single(budget.Transactions));
+        Assert.Equal(0m, budget.Expenses);
+        Assert.Equal(500m, budget.Incomes);
+        Assert.Equal(500m, budget.Balance);
+        Assert.Throws<BudgetTransactionNotAssociatedException>(() => budget.RemoveTransaction(expense.Id, owner));
+    }
+
+    [Fact]
+    public void LockedBudget_RejectsTransactionWritesAndPreservesBalance()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var account = Guid.NewGuid();
+        var rent = budget.AddTransaction(category.Id, account, "Rent", TransactionType.Expense,
+            250m, PaymentMethod.Cash, null, owner);
+        budget.Lock(owner);
+
+        Assert.Throws<BudgetLockedException>(() => budget.AddTransaction(category.Id, account, "Bonus",
+            TransactionType.Income, 50m, PaymentMethod.Cash, null, owner));
+        Assert.Throws<BudgetLockedException>(() => budget.RenameTransaction(rent.Id, "Other", owner));
+        Assert.Throws<BudgetLockedException>(() => budget.ChangeTransactionAmount(rent.Id, 10m, owner));
+        Assert.Throws<BudgetLockedException>(() => budget.ChangeTransactionMethod(rent.Id, PaymentMethod.CreditCard, null, owner));
+        Assert.Throws<BudgetLockedException>(() => budget.RemoveTransaction(rent.Id, owner));
+
+        Assert.Same(rent, Assert.Single(budget.Transactions));
+        Assert.Equal("Rent", rent.Name);
+        Assert.Equal(PaymentMethod.Cash, rent.Method);
+        Assert.Equal(-250m, budget.Balance);
+    }
+
+    [Fact]
     public void AddTransaction_WhenRequiredValuesAreMissing_DoesNotChangeTotals()
     {
         var (budget, owner, category) = CreateEditableBudget();
@@ -18,10 +97,11 @@ public sealed class TransactionTests
             budget.AddTransaction(categoryId, accountId, "Rent", TransactionType.Expense,
                 amount, PaymentMethod.Cash, null, actor);
 
-        Assert.Throws<ArgumentException>(() => Add(Guid.Empty, account, 10m, owner));
+        GuardAssert.Empty("categoryId", () => Add(Guid.Empty, account, 10m, owner));
         Assert.Throws<ArgumentException>(() => Add(category.Id, Guid.Empty, 10m, owner));
-        Assert.Throws<ArgumentException>(() => Add(category.Id, account, 0m, owner));
-        Assert.Throws<ArgumentException>(() => Add(category.Id, account, 10m, Guid.Empty));
+        var error = Assert.Throws<ArgumentException>("amount", () => Add(category.Id, account, 0m, owner));
+        Assert.Contains("greater than 0", error.Message);
+        GuardAssert.Empty("currentUserId", () => Add(category.Id, account, 10m, Guid.Empty));
 
         Assert.Empty(budget.Transactions);
         Assert.Equal(0m, budget.Balance);
@@ -34,11 +114,12 @@ public sealed class TransactionTests
         var transaction = budget.AddTransaction(category.Id, Guid.NewGuid(), "Rent",
             TransactionType.Expense, 250m, PaymentMethod.Cash, null, owner);
 
-        Assert.Throws<ArgumentException>(() => budget.RenameTransaction(transaction.Id, "Other", Guid.Empty));
-        Assert.Throws<ArgumentException>(() => budget.ChangeTransactionAmount(transaction.Id, 10m, Guid.Empty));
-        Assert.Throws<ArgumentException>(() => budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.CreditCard, null, Guid.Empty));
-        Assert.Throws<ArgumentException>(() => budget.RemoveTransaction(transaction.Id, Guid.Empty));
-        Assert.Throws<ArgumentException>(() => budget.RemoveTransaction(Guid.Empty, owner));
+        GuardAssert.Empty("currentUserId", () => budget.RenameTransaction(transaction.Id, "Other", Guid.Empty));
+        GuardAssert.Empty("currentUserId", () => budget.ChangeTransactionAmount(transaction.Id, 10m, Guid.Empty));
+        GuardAssert.Empty("currentUserId", () =>
+            budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.CreditCard, null, Guid.Empty));
+        GuardAssert.Empty("currentUserId", () => budget.RemoveTransaction(transaction.Id, Guid.Empty));
+        GuardAssert.Empty("transactionId", () => budget.RemoveTransaction(Guid.Empty, owner));
 
         Assert.Same(transaction, Assert.Single(budget.Transactions));
         Assert.Equal("Rent", transaction.Name);
@@ -55,7 +136,7 @@ public sealed class TransactionTests
         var transaction = budget.AddTransaction(category.Id, source, "Savings", TransactionType.Expense,
             120m, PaymentMethod.BankTransfer, destination, owner);
 
-        Assert.Throws<ArgumentException>(() =>
+        GuardAssert.Empty("transferAccountId", () =>
             budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.BankTransfer, Guid.Empty, owner));
         Assert.Throws<CannotTransferToSameAccountException>(() =>
             budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.BankTransfer, source, owner));
@@ -215,8 +296,8 @@ public sealed class TransactionTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 
     [Fact]
@@ -289,7 +370,7 @@ public sealed class TransactionTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(
-            action);
+        var exception = Assert.Throws<ArgumentException>("name", action);
+        Assert.Contains($"{StringPropertyLengths.NameLength}", exception.Message);
     }
 }

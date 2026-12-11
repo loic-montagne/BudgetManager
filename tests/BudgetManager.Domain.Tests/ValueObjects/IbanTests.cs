@@ -6,6 +6,18 @@ namespace BudgetManager.Domain.Tests.ValueObjects;
 
 public sealed class IbanTests
 {
+    [Fact]
+    public void Create_RejectsBlankIban()
+        => Assert.Throws<ArgumentException>("iban", () => Iban.Create("  "));
+
+    [Fact]
+    public void Create_ValidatesChecksumWithLettersAtBothEndsOfAlphabet()
+    {
+        var iban = Iban.Create("FR62\u00A03000600001AZ34567890189");
+
+        Assert.Equal("FR623000600001AZ34567890189", iban.ToString());
+    }
+
     [Theory]
     [InlineData("FR76 3000 6000 0112 3456 7890 189", "FR7630006000011234567890189")]
     [InlineData("fr7630006000011234567890189", "FR7630006000011234567890189")]

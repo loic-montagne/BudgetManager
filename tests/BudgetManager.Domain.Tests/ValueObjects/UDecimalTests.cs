@@ -6,6 +6,25 @@ namespace BudgetManager.Domain.Tests.ValueObjects;
 
 public sealed class UDecimalTests
 {
+    [Fact]
+    public void Comparisons_EqualAmountsWithDifferentScales_AreNeitherLessNorGreater()
+    {
+        UDecimal left = 1.0m;
+        UDecimal right = 1.00m;
+
+        Assert.False(left < right);
+        Assert.False(left > right);
+        Assert.True(left >= right);
+        Assert.True(left <= right);
+    }
+
+    [Fact]
+    public void TryParse_StringAcceptsZero()
+    {
+        Assert.True(UDecimal.TryParse("0.00", InvariantCulture, out var value));
+        Assert.Equal(UDecimal.Zero, value);
+    }
+
     private static readonly CultureInfo InvariantCulture = CultureInfo.InvariantCulture;
     private static readonly CultureInfo FrenchCulture = CultureInfo.GetCultureInfo("fr-FR");
 
