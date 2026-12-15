@@ -1,5 +1,11 @@
 # Conventions de développement
 
+🌐 [English](../en/conventions.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
+
 Ce document décrit les conventions utilisées dans le projet.
 
 L'objectif est de conserver un code homogène, lisible et facile à maintenir.

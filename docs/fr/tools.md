@@ -1,5 +1,11 @@
 # Outils et commandes
 
+🌐 [English](../en/tools.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
+
 ## Objectif
 
 Le répertoire `tools` regroupe les scripts et commandes utilisés pour préparer le poste de développement, maintenir la solution, exécuter les tests et générer des archives de revue.

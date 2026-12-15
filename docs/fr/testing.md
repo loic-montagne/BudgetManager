@@ -1,5 +1,11 @@
 # Tests
 
+🌐 [English](../en/testing.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
+
 ## Objectif
 
 Les tests ont pour objectif de détecter rapidement les régressions fonctionnelles tout en conservant une suite de tests lisible, maintenable et suffisamment indépendante des détails d'implémentation.
@@ -49,9 +55,9 @@ Chaque commande utilise uniquement les tests de la couche choisie.
 
 | Option | Projet ciblé | Configuration des tests |
 | --- | --- | --- |
-| `--domain` | `BudgetManager.Domain.csproj` | [BudgetManager.Domain.Tests](../tests/BudgetManager.Domain.Tests/stryker-config.json) |
-| `--application` | `BudgetManager.Application.csproj` | [BudgetManager.Application.Tests](../tests/BudgetManager.Application.Tests/stryker-config.json) |
-| `--infrastructure` | `BudgetManager.Infrastructure.csproj` | [Configuration Stryker](../src/BudgetManager.Infrastructure/stryker-config.json) et [mode rapide de BudgetManager.Infrastructure.Tests](../tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj) |
+| `--domain` | `BudgetManager.Domain.csproj` | [BudgetManager.Domain.Tests](../../tests/BudgetManager.Domain.Tests/stryker-config.json) |
+| `--application` | `BudgetManager.Application.csproj` | [BudgetManager.Application.Tests](../../tests/BudgetManager.Application.Tests/stryker-config.json) |
+| `--infrastructure` | `BudgetManager.Infrastructure.csproj` | [Configuration Stryker](../../src/BudgetManager.Infrastructure/stryker-config.json) et [mode rapide de BudgetManager.Infrastructure.Tests](../../tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj) |
 
 Les configurations utilisent le lanceur `mtp` pour xUnit v3. Ce lanceur est [en préversion](https://stryker-mutator.io/docs/stryker-net/configuration/#test-runner-string) dans la version installée. Pour Infrastructure, le script local et le workflow GitHub Actions définissent `InfrastructureMutationTests=true` dans l’environnement de Stryker. MSBuild compile alors `BudgetManager.Infrastructure.Tests` en mode rapide, sans les scénarios SQL Server et Web ni leurs dépendances. Les sorties de compilation et les fichiers de restauration de ce mode sont isolés dans `bin/mutation` et `obj/mutation`.
 
@@ -84,9 +90,9 @@ Voir aussi les [options du script](tools.md#mutation_test_solutionbat).
 
 ### Stryker.NET dans GitHub Actions
 
-Le workflow [Mutation tests](../.github/workflows/mutation-tests.yml) exécute systématiquement les analyses des trois couches pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
+Le workflow [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute systématiquement les analyses des trois couches pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
 
-À chaque push sur `main`, le job `cadence` consulte l'historique des exécutions GitHub Actions en lecture seule. Le [script de comptage](../.github/scripts/mutation-cadence.sh) lance une première analyse de référence, puis attend au moins cinq nouveaux commits depuis la dernière analyse automatique de cette branche. Les analyses manuelles, les pull requests et les jobs ignorés ne remettent pas le compteur à zéro. Une analyse terminée en échec compte comme une exécution.
+À chaque push sur `main`, le job `cadence` consulte l'historique des exécutions GitHub Actions en lecture seule. Le [script de comptage](../../.github/scripts/mutation-cadence.sh) lance une première analyse de référence, puis attend au moins cinq nouveaux commits depuis la dernière analyse automatique de cette branche. Les analyses manuelles, les pull requests et les jobs ignorés ne remettent pas le compteur à zéro. Une analyse terminée en échec compte comme une exécution.
 
 Le calcul inclut les commits introduits par une fusion. Si un push fait passer le compteur de quatre à sept, Stryker analyse une seule fois le dernier commit du push. Le décompte suivant repart de ce commit. Si aucune référence récente n'est disponible, le workflow relance les analyses. La CI classique continue de s'exécuter à chaque push sur `main`.
 
@@ -340,11 +346,11 @@ La suite couvre notamment :
 - les contrôleurs MVC, leurs résultats, la propagation des paramètres vers MediatR et le contrat JSON DataTables ;
 - les conventions et comportements simples des Razor PageModels Identity.
 
-Les fichiers Razor `.cshtml` et CSS ne sont pas testés directement par xUnit. Le JavaScript applicatif dispose désormais de tests unitaires dédiés dans `BudgetManager.Web.JsTests`. Les scénarios nécessitant un navigateur ou le pipeline HTTP complet relèvent de futurs tests end-to-end/intégration dédiés si leur valeur justifie leur coût.
+Les fichiers Razor `.cshtml` et CSS ne sont pas testés directement par xUnit. Le JavaScript applicatif dispose désormais de tests unitaires dédiés dans `BudgetManager.Web.JsTests`. Les tests d’intégration et les parcours navigateur dédiés vérifient le pipeline HTTP complet.
 
 ## Tests JavaScript
 
-Les tests unitaires du JavaScript applicatif se trouvent dans
+Les [tests unitaires du JavaScript applicatif](../../tests/BudgetManager.Web.JsTests/README.fr.md) se trouvent dans
 `tests/BudgetManager.Web.JsTests`.
 
 Ils utilisent Vitest avec jsdom. Les scripts de production sont chargés comme modules par Vite depuis `src/BudgetManager.Web/wwwroot/js`, sans copie du code applicatif. Ce chargement permet à Vitest/V8 d'instrumenter réellement les fichiers de production et de mesurer leur couverture.
@@ -368,11 +374,7 @@ Exécution avec couverture JavaScript :
 npm run test:coverage
 ```
 
-La première suite couvre `phone-number.js`, `password-requirements.js`,
-`password-visibility.js`, `user-profile-menu.js` et `manage-profile.js`.
-Les scripts plus fortement couplés à jQuery/DataTables (`sidebar.js`,
-`entity-manager.js` et les managers d'entités) feront l'objet des passes
-suivantes.
+La suite couvre `phone-number.js`, `password-requirements.js`, `password-visibility.js`, `user-profile-menu.js`, `manage-profile.js` et les scripts liés à jQuery ou DataTables, notamment `sidebar.js`, `entity-manager.js` et les managers d'entités.
 
 ### Exécution globale
 

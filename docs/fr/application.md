@@ -1,4 +1,10 @@
-﻿# Application
+# Application
+
+🌐 [English](../en/application.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
 
 ## Objectif
 

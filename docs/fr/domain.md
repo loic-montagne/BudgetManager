@@ -1,4 +1,10 @@
-﻿# Domaine
+# Domaine
+
+🌐 [English](../en/domain.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
 
 ## Objectif
 

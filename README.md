@@ -1,47 +1,43 @@
 # BudgetManager
 
-Projet personnel de gestion de budget.  
-  
-Le but de ce projet est de me permettre de monter en compétences sur la Clean Architecture et les principes du Domain-Driven Design.  
-  
-Certains choix techniques ne suivent pas strictement l’ensemble des recommandations associées à ces approches. J’ai privilégié un équilibre entre simplicité, lisibilité du code et respect des principes architecturaux, dans le contexte d’une application de taille limitée.
+🌐 **English** | [Français](README.fr.md)
 
-## État du projet
+---
 
-La solution contient actuellement les couches suivantes :
+A personal budget management application.
 
-- Domain ;
-- Application ;
-- Infrastructure ;
-- Web MVC / Razor Pages ;
-- tests unitaires et d'intégration associés.
+I started this project to deepen my understanding of Clean Architecture and Domain-Driven Design. For an application of this size, I've balanced architectural guidance with simplicity and readability. Some technical choices therefore depart from strict interpretations of these approaches.
 
-La couche Web utilise ASP.NET Core Identity pour l'authentification, la gestion du profil, la confirmation d'adresse e-mail, la récupération de mot de passe et la double authentification.
+## Project status
+
+The solution includes Domain, Application, Infrastructure and Web (MVC / Razor Pages), along with unit and integration tests.
+
+The Web layer uses ASP.NET Core Identity for authentication, profile management, email confirmation, password recovery and two-factor authentication.
 
 ## Documentation
 
-- [Architecture](docs/architecture.md)
-- [Domaine](docs/domain.md)
-- [Application](docs/application.md)
-- [Infrastructure](docs/infrastructure.md)
-- [Web](docs/web.md)
-- [Tests](docs/testing.md)
-- [Couverture des tests](docs/tests_coverage.md)
-- [Décisions d’architecture](docs/decisions.md)
-- [Conventions de développement](docs/conventions.md)
-- [Outils et commandes](docs/tools.md)
+- [Architecture](docs/en/architecture.md)
+- [Domain](docs/en/domain.md)
+- [Application](docs/en/application.md)
+- [Infrastructure](docs/en/infrastructure.md)
+- [Web](docs/en/web.md)
+- [Testing](docs/en/testing.md)
+- [Test coverage](docs/en/tests_coverage.md)
+- [Architectural decisions](docs/en/decisions.md)
+- [Development conventions](docs/en/conventions.md)
+- [Tools and commands](docs/en/tools.md)
 
-## Prérequis
+## Prerequisites
 
-- SDK .NET 10 ;
-- Docker pour `BudgetManager.Infrastructure.Tests` par défaut, ou une instance SQL Server indiquée par `BUDGETMANAGER_SQLSERVER_CONNECTION` ;
-- Node.js LTS et npm pour `BudgetManager.Web.JsTests`.
+- .NET 10 SDK
+- Docker for `BudgetManager.Infrastructure.Tests` by default, or a SQL Server instance specified through `BUDGETMANAGER_SQLSERVER_CONNECTION`
+- Node.js LTS and npm for `BudgetManager.Web.JsTests`
 
-Sous Windows, Docker Desktop avec le backend WSL 2 est recommandé. Les instructions d'installation et de vérification sont détaillées dans [Tests](docs/testing.md).
+On Windows, we recommend Docker Desktop with the WSL 2 backend. See [Testing](docs/en/testing.md) for installation and verification instructions.
 
-Le poste de développement peut être préparé automatiquement avec `tools\configure_desktop.bat`. Les scripts et commandes disponibles sont décrits dans [Outils et commandes](docs/tools.md).
+Run `tools\configure_desktop.bat` to set up a development workstation automatically. See [Tools and commands](docs/en/tools.md) for the available scripts and commands.
 
-## Construire et tester
+## Build and test
 
 ```bash
 dotnet restore BudgetManager.sln
@@ -49,34 +45,29 @@ dotnet build BudgetManager.sln --configuration Release --no-restore
 dotnet test --solution BudgetManager.sln --configuration Release --no-build
 ```
 
-Les tests du domaine se trouvent dans `tests/BudgetManager.Domain.Tests`.  
-Les tests de l'application se trouvent dans `tests/BudgetManager.Application.Tests`.  
-Les tests de l'infrastructure se trouvent dans `tests/BudgetManager.Infrastructure.Tests` et utilisent Testcontainers par défaut ; `BUDGETMANAGER_SQLSERVER_CONNECTION` permet de réutiliser une instance SQL Server existante.
-Les tests C# de la couche Web se trouvent dans `tests/BudgetManager.Web.Tests` et ne nécessitent pas Docker.  
-Les tests JavaScript se trouvent dans `tests/BudgetManager.Web.JsTests` et utilisent Vitest avec jsdom.
+- Domain tests live in `tests/BudgetManager.Domain.Tests`.
+- Application tests live in `tests/BudgetManager.Application.Tests`.
+- Infrastructure tests in `tests/BudgetManager.Infrastructure.Tests` use Testcontainers by default. Set `BUDGETMANAGER_SQLSERVER_CONNECTION` to reuse an existing SQL Server instance.
+- C# Web tests in `tests/BudgetManager.Web.Tests` run without Docker.
+- [JavaScript tests](tests/BudgetManager.Web.JsTests/README.md) in `tests/BudgetManager.Web.JsTests` use Vitest with jsdom.
 
-## Intégration continue
+## Continuous integration
 
-Le workflow `.github/workflows/ci.yml` restaure les dépendances .NET et npm, compile la solution et exécute les tests .NET **et JavaScript** à chaque push sur les branches `main` ou `master`, ainsi que pour chaque pull request.  
-  
-Les résultats .NET générés dans `TestResults` et le rapport de couverture JavaScript généré par Vitest sont publiés comme artefacts GitHub Actions.
+On every push to `main` or `master` and every pull request, `.github/workflows/ci.yml` restores .NET and npm dependencies, builds the solution and runs both .NET **and JavaScript** tests.
 
-Le workflow [Mutation tests](.github/workflows/mutation-tests.yml) exécute Stryker.NET en parallèle sur Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` ou sur déclenchement manuel. Chaque couche doit atteindre **95 %**. Pour Infrastructure, Stryker utilise des projets de tests dédiés aux tests rapides et aux tests SQL avec Docker. Consultez les [règles de déclenchement et les rapports](docs/testing.md#strykernet-dans-github-actions).
+GitHub Actions publishes the .NET results from `TestResults` and the Vitest coverage report as artifacts.
 
+The [Mutation tests](.github/workflows/mutation-tests.yml) workflow runs Stryker.NET in parallel for Domain, Application and Infrastructure on pull requests targeting `main`, every five commits on `main` and on manual runs. Domain and Application each require **95%**. Infrastructure reports a score from fast tests without SQL Server. See [triggers and reports](docs/en/testing.md#strykernet-in-github-actions).
 
-### Tests ciblés
+### Targeted tests
 
-`tools\test_solution.bat` permet d'exécuter uniquement les groupes utiles avec
-`--domain`, `--application`, `--infrastructure`, `--web` et `--js`. Les
-sélecteurs sont combinables. Par exemple :
+Use `tools\test_solution.bat` with any combination of `--domain`, `--application`, `--infrastructure`, `--web` and `--js` to select test groups.
 
 ```bat
 tools\test_solution.bat --js
 tools\test_solution.bat --web --js --no-open
 ```
 
-Sans sélecteur, tous les groupes de tests sont exécutés.
+Without selectors, the script runs every group.
 
-Pour évaluer la capacité des tests Domain, Application et Infrastructure à détecter des modifications du code, lancez séparément
-`tools\mutation_test_solution.bat --domain`, `tools\mutation_test_solution.bat --application` ou `tools\mutation_test_solution.bat --infrastructure`. Voir les [tests de mutation avec Stryker.NET](docs/testing.md#tests-de-mutation-avec-strykernet).
-Stryker utilise les tests rapides d'Infrastructure sans Docker. Les tests SQL Server font partie de la suite .NET classique.
+To measure how well tests detect code changes, run `tools\mutation_test_solution.bat --domain`, `tools\mutation_test_solution.bat --application` or `tools\mutation_test_solution.bat --infrastructure` separately. See [mutation testing with Stryker.NET](docs/en/testing.md#mutation-testing-with-strykernet). Stryker runs fast Infrastructure tests without Docker. SQL Server tests run in the regular .NET suite.

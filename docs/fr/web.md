@@ -1,4 +1,10 @@
-﻿# Web
+# Web
+
+🌐 [English](../en/web.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
 
 ## Objectif
 

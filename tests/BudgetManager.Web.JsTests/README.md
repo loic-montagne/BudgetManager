@@ -1,8 +1,14 @@
 # BudgetManager.Web.JsTests
 
-Tests unitaires du JavaScript applicatif de `BudgetManager.Web`.
+🌐 **English** | [Français](README.fr.md)
 
-## Prérequis
+[← Back to README](../../README.md)
+
+---
+
+Unit tests for the JavaScript code in `BudgetManager.Web`.
+
+## Prerequisites
 
 - Node.js
 - npm
@@ -14,63 +20,52 @@ cd tests\BudgetManager.Web.JsTests
 npm ci
 ```
 
-## Exécution
+## Running tests
 
 ```bat
 npm test
 ```
 
-Mode interactif :
+For interactive watch mode, run the following command.
 
 ```bat
 npm run test:watch
 ```
 
-Avec couverture JavaScript :
+To include JavaScript coverage, run the coverage script.
 
 ```bat
 npm run test:coverage
 ```
 
-Les tests chargent les scripts de production depuis `src/BudgetManager.Web/wwwroot/js` au moyen de `import.meta.glob`, fourni par Vite. Ces fichiers se trouvent hors de la racine du projet de tests ; `coverage.allowExternal` est donc activé dans `vitest.config.mjs` pour que Vitest/V8 collecte leur couverture. Le motif `coverage.include` est résolu en chemin absolu normalisé depuis `vitest.config.mjs`, afin de correspondre sans ambiguïté aux fichiers exécutés. Les tests ne contiennent aucune copie du code de production.
+Tests load production scripts from `src/BudgetManager.Web/wwwroot/js` using Vite's `import.meta.glob`. Because these files live outside the test project root, `vitest.config.mjs` enables `coverage.allowExternal` so Vitest/V8 can collect coverage. The configuration resolves `coverage.include` to a normalized absolute path relative to `vitest.config.mjs` to match the executed files unambiguously. Tests contain no copies of production code.
 
-## Intégration à la solution
+## Solution integration
 
-Le dossier de tests est référencé dans `BudgetManager.sln` sous le dossier de
-solution `tests`, afin que ses fichiers soient accessibles directement dans
-Visual Studio.
+`BudgetManager.sln` lists the test directory under the `tests` solution folder so the files are accessible in Visual Studio.
 
-`tools\test_solution.bat` exécute automatiquement ces tests avec couverture
-après les tests .NET.
+`tools\test_solution.bat` runs these tests with coverage after the .NET tests.
 
 ## GitHub Actions
 
-Le workflow `.github/workflows/ci.yml` installe Node.js LTS, exécute `npm ci`
-puis `npm run test:coverage`. Le rapport de couverture est publié comme artefact
-`javascript-coverage`.
+The `.github/workflows/ci.yml` workflow installs Node.js LTS, runs `npm ci` followed by `npm run test:coverage` and publishes the report as the `javascript-coverage` artifact.
 
+## Running from the repository root
 
-## Exécution depuis la racine du dépôt
-
-Pour exécuter uniquement cette suite, avec sa couverture :
+Run just this suite with coverage to skip longer suites such as `BudgetManager.Infrastructure.Tests`.
 
 ```bat
 tools\test_solution.bat --js
 ```
 
-Cela évite notamment d'exécuter `BudgetManager.Infrastructure.Tests`, qui est
-nettement plus long que la suite JavaScript.
+By default, `tools\test_solution.bat --js` opens `coverage\index.html` after a successful run. Add `--no-open` to suppress this behavior.
 
-Par défaut, `tools\test_solution.bat --js` ouvre `coverage\index.html` à la fin d'une exécution réussie. Ajoutez `--no-open` pour empêcher cette ouverture automatique.
+> **Vitest 5 configuration** uses explicit ESM (`.mjs`). Coverage settings belong under `test.coverage` in `vitest.config.mjs`.
 
+Vitest enforces a minimum of `0.01` for statements, branches, functions and lines. This catches runs that cover no production code without setting a substantive coverage target yet.
 
-> **Configuration Vitest 5 :** les options de couverture sont placées dans `test.coverage` dans `vitest.config.mjs`. La configuration utilise le format ESM explicite (`.mjs`) et place les options de couverture dans `test.coverage`.
+## Coverage scope
 
+The suite covers application scripts under `wwwroot/js`, including `budget-actions.js`, `sidebar.js`, `site.js`, `entity-manager.js` and the Bank, BudgetCategory, Account and User managers. Tests load jQuery 3.8.0, matching `src/BudgetManager.Web/libman.json`. They selectively mock third-party components outside the test scope, including DataTables, Bootstrap Multiselect and Bootstrap modals.
 
-La couverture JavaScript est validée directement par Vitest avec des seuils minimaux de `0.01` pour les instructions, branches, fonctions et lignes. Le but n'est pas d'imposer encore un objectif de couverture, mais de faire échouer l'exécution si aucun code de production n'est réellement couvert.
-
-## Périmètre couvert
-
-La suite couvre désormais les 12 scripts applicatifs de `wwwroot/js`, y compris `sidebar.js`, `site.js`, `entity-manager.js` et les managers Bank, BudgetCategory, Account et User. Les tests chargent jQuery 3.7.1, la même version que celle déclarée dans `src/BudgetManager.Web/libman.json`. Les bibliothèques tierces qui ne font pas l'objet des tests (DataTables, Bootstrap Multiselect, modales Bootstrap) restent simulées de façon ciblée.
-
-Les tests couvrent également les branches de comportement des managers et de la sidebar (erreurs, validations, confirmations, préférences système, raccourcis clavier), les changements de barres de défilement et le positionnement des tableaux à en-tête fixe. Les fonctions utilitaires globales de `site.js` (`textToHtml`, `validateForm` et `applyMultiSelectWidth`) sont exécutées depuis le source de production chargé en mode `?raw`, afin de tester le code exact sans le recopier dans les tests.
+Tests exercise manager and sidebar behavior, including errors, validation, confirmations, system preferences and keyboard shortcuts. They also check scrollbar changes and fixed-header table positioning. Tests execute the global `site.js` helpers `textToHtml`, `validateForm` and `applyMultiSelectWidth` through exports added by the `expose-site-utilities-for-tests` Vite plugin without copying production code.

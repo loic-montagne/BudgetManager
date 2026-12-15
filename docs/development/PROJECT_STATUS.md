@@ -317,29 +317,7 @@ Aucun test n'a été exécuté lors de la rédaction initiale de ce document de 
 
 ## 12. Documentation
 
-La documentation présente sur la branche GitHub inspectée comprend :
-
-- `README.md`
-- `docs/architecture.md`
-- `docs/application.md`
-- `docs/domain.md`
-- `docs/infrastructure.md`
-- `docs/web.md`
-- `docs/conventions.md`
-- `docs/decisions.md`
-- `docs/testing.md`
-- `docs/tests_coverage.md`
-- `docs/tools.md`
-
-Une réorganisation bilingue a été demandée ultérieurement :
-
-- README principal en anglais ;
-- documentation anglaise dans `docs/en` ;
-- documentation française dans `docs/fr`.
-
-Cette organisation n'est pas présente dans le commit GitHub inspecté.
-
-Son éventuelle présence dans les modifications locales doit être vérifiée avant toute nouvelle intervention sur la documentation.
+La documentation publique s’ouvre en anglais dans [README.md](../../README.md). Sa version française commence dans [README.fr.md](../../README.fr.md). Les pages techniques de `docs/en` et `docs/fr` portent les mêmes noms. Chaque page, y compris le [README des tests JavaScript](../../tests/BudgetManager.Web.JsTests/README.fr.md), propose un lien vers sa traduction. Les documents internes `AGENTS.md`, `PROJECT_CONTEXT.md` et `PROJECT_STATUS.md` restent en français.
 
 ## 13. Points d'attention connus
 
@@ -353,7 +331,7 @@ L'affichage des catégories dans `Views/Budget/Index.cshtml` utilise l'encodage 
 
 L'audit initial du 9 décembre 2026 a été effectué sur `main` au commit `5338c0ef29a3c4d90e50afcaefe6ccd2afff6c64` (`Add Codex agent instructions and project context documentation`). L'espace de travail était propre et `main` était à égalité avec la référence locale `origin/main`. Le seul commit depuis la référence fonctionnelle `0e014c39` ajoutait les trois fichiers de migration. La comparaison reposait sur les références Git locales.
 
-La documentation bilingue n'était pas présente lors de l'audit. Depuis, [architecture.md](../architecture.md) et [conventions.md](../conventions.md) ont été mis en cohérence avec la solution pour l'arborescence des tests, et les conventions reflètent la signature de `BudgetContext` et l'usage de SQL Server dans les tests d'intégration Infrastructure.
+La documentation bilingue n'était pas présente lors de l'audit. Depuis, [architecture.md](../fr/architecture.md) et [conventions.md](../fr/conventions.md) ont été mis en cohérence avec la solution pour l'arborescence des tests, et les conventions reflètent la signature de `BudgetContext` et l'usage de SQL Server dans les tests d'intégration Infrastructure.
 
 ### Environnement lors de l'audit initial
 
@@ -373,8 +351,7 @@ Les évolutions suivantes restent à traiter, sans ordre de priorité imposé :
 - intégrer la gestion des transactions ;
 - présenter les recettes, les dépenses et les soldes ;
 - poursuivre la localisation et les tests associés ;
-- maintenir la documentation technique ;
-- finaliser ou vérifier la réorganisation bilingue de la documentation.
+- maintenir les deux versions de la documentation technique.
 
 L'utilisateur décidera de l'ordre de réalisation.
 

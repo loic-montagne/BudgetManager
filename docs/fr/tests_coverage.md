@@ -1,5 +1,11 @@
 # Couverture des tests
 
+🌐 [English](../en/tests_coverage.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
+
 Ce document décrit la couverture fonctionnelle actuelle de la solution.
 
 Il ne constitue pas une mesure de couverture de code, mais une vue d'ensemble des comportements vérifiés par les tests.
@@ -190,9 +196,7 @@ Cette couverture vise les responsabilités de présentation. Elle ne duplique pa
 
 # Limites
 
-Les tests Web C# ne remplacent pas de futurs tests de bout en bout exécutés dans un navigateur.
-
-Les tests Infrastructure couvrent la persistence et les interactions avec SQL Server, mais ne valident pas encore le comportement HTTP de l'application.
+Les tests Web C# se concentrent sur la présentation. Les tests Infrastructure couvrent aussi des [parcours navigateur](testing.md#parcours-navigateur) et des [contrats HTTP](testing.md#contrats-http-du-budget) ciblés.
 
 ---
 
@@ -319,14 +323,14 @@ Les tests asynchrones utilisent `TestContext.Current.CancellationToken` pour res
 
 ## Tests JavaScript Web
 
-`BudgetManager.Web.JsTests` couvre désormais les 12 scripts applicatifs de `wwwroot/js` :
+`BudgetManager.Web.JsTests` couvre désormais les scripts applicatifs de `wwwroot/js` :
 
 - les scripts de profil, mot de passe et téléphone ;
-- `sidebar.js` et `site.js` ;
+- `sidebar.js`, `site.js` et `budget-actions.js` ;
 - `entity-manager.js` ;
 - les managers Bank, BudgetCategory, Account et User.
 
-Les tests des scripts fortement couplés à jQuery utilisent réellement jQuery 3.7.1. DataTables, Bootstrap Multiselect et les modales Bootstrap restent simulés de façon ciblée afin de vérifier les interactions, le rendu des colonnes, les filtres, les confirmations, les préférences et les principaux flux AJAX sans tester ces bibliothèques tierces elles-mêmes.
+Les tests des scripts fortement couplés à jQuery utilisent réellement jQuery 3.8.0. DataTables, Bootstrap Multiselect et les modales Bootstrap restent simulés de façon ciblée afin de vérifier les interactions, le rendu des colonnes, les filtres, les confirmations, les préférences et les principaux flux AJAX sans tester ces bibliothèques tierces elles-mêmes.
 
 Les tests utilisent Vitest avec jsdom et chargent les scripts de production depuis `src/BudgetManager.Web/wwwroot/js` via le pipeline Vite, afin que les fichiers exécutés soient instrumentés par le provider V8.
 
@@ -357,4 +361,4 @@ couverture aux chemins absolus des modules réellement exécutés.
 
 La couverture JavaScript est validée directement par Vitest avec des seuils minimaux de `0.01` pour les instructions, branches, fonctions et lignes. Le but n'est pas d'imposer encore un objectif de couverture, mais de faire échouer l'exécution si aucun code de production n'est réellement couvert.
 
-Les scénarios couvrent également les branches de comportement significatives des managers génériques et spécialisés, de la sidebar et de `site.js` : succès/erreurs AJAX, validations, confirmations, saisie clavier, préférences système, changements de barres de défilement et positionnement des en-têtes fixes. Les fonctions globales de `site.js` utilisées par les managers (`textToHtml`, `validateForm` et `applyMultiSelectWidth`) sont exercées au travers des scénarios des managers concernés ; elles ne sont pas rechargées séparément avec un import Vite `?raw`, car les sources de production se trouvent hors de la racine du projet Vitest.
+Les scénarios couvrent également les branches de comportement significatives des managers génériques et spécialisés, de la sidebar et de `site.js` : succès/erreurs AJAX, validations, confirmations, saisie clavier, préférences système, changements de barres de défilement et positionnement des en-têtes fixes. Les fonctions globales de `site.js` utilisées par les managers (`textToHtml`, `validateForm` et `applyMultiSelectWidth`) sont testées directement grâce aux exports ajoutés par le plugin Vite `expose-site-utilities-for-tests`.

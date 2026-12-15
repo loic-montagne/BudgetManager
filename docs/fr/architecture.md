@@ -1,5 +1,11 @@
 # Architecture
 
+🌐 [English](../en/architecture.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
+
 ## Présentation
 
 BudgetManager est une application de gestion de budget développée selon les principes de la Clean Architecture.

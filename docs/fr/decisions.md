@@ -1,5 +1,11 @@
 # Décisions d'architecture
 
+🌐 [English](../en/decisions.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
+
 Ce document recense les principaux choix de conception du projet ainsi que leur justification.
 
 ---

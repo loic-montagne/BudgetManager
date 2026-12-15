@@ -1,4 +1,10 @@
-﻿# Infrastructure
+# Infrastructure
+
+🌐 [English](../en/infrastructure.md) | **Français**
+
+[← Retour au README](../../README.fr.md)
+
+---
 
 ## Objectif
 
@@ -374,4 +380,3 @@ L'identifiant est résolu avec `TimeZoneInfo.FindSystemTimeZoneById(...)` et val
 `IDateTimeLocalizer` / `DateTimeLocalizer` centralise la conversion d'un `DateTimeOffset` UTC vers le fuseau de l'instance. La conversion n'est effectuée qu'au moment de l'affichage ou de la construction d'un contenu destiné à l'utilisateur ; la valeur persistée n'est pas transformée.
 
 Cette conversion s'appuie sur les règles du fuseau et gère automatiquement les changements heure d'été / heure d'hiver.
-

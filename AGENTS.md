@@ -33,7 +33,7 @@ Avant toute intervention :
 
 Lire également les fichiers `docs/development/PROJECT_CONTEXT.md` et `docs/development/PROJECT_STATUS.md`.
 
-Consulter les [conventions de développement](docs/conventions.md), les [décisions d'architecture](docs/decisions.md) et la [documentation des outils](docs/tools.md) selon le périmètre de l'intervention.
+Consulter les [conventions de développement](docs/fr/conventions.md), les [décisions d'architecture](docs/fr/decisions.md) et la [documentation des outils](docs/fr/tools.md) selon le périmètre de l'intervention.
 
 En cas de contradiction entre la documentation et le code, identifier et signaler explicitement cette contradiction.
 
@@ -273,7 +273,7 @@ Lorsqu'une évolution rend une documentation obsolète, identifier les documents
 
 Ne pas réorganiser la documentation sans accord de l'utilisateur.
 
-Lorsque des versions française et anglaise coexistent, préserver leur cohérence.
+Mettre à jour simultanément les deux versions de chaque page publique (`docs/en` et `docs/fr`, `README.md` et `README.fr.md` à la racine et dans `tests/BudgetManager.Web.JsTests`). Conserver le sélecteur de langue réciproque et vérifier les liens et ancres dans chaque langue. `AGENTS.md` et les documents de `docs/development` restent en français.
 
 ## 13. Sécurité
 

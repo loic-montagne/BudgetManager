@@ -282,7 +282,7 @@ Les tests JavaScript utilisent Vitest avec jsdom.
 
 Le workflow `.github/workflows/ci.yml` prend en charge la restauration des dépendances, la compilation et l'exécution des tests .NET et JavaScript.
 
-Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Domain et Application ont un seuil bloquant de 95 %. Infrastructure publie le [score obtenu avec les tests rapides sans SQL Server](../testing.md#strykernet-dans-github-actions).
+Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Domain et Application ont un seuil bloquant de 95 %. Infrastructure publie le [score obtenu avec les tests rapides sans SQL Server](../fr/testing.md#strykernet-dans-github-actions).
 
 Les rapports de tests et de couverture sont utilisés pour identifier les comportements insuffisamment testés et prévenir les régressions.
 
@@ -290,7 +290,7 @@ L'objectif est une couverture élevée et pertinente, et non l'obtention artific
 
 ## 13. Outils de développement
 
-Le [README](../../README.md#prérequis) indique le SDK .NET 10 pour la compilation. Les tests JavaScript nécessitent Node.js et npm. Les [tests Infrastructure](../testing.md#prérequis-docker) utilisent un moteur Docker opérationnel et démarrent leur propre SQL Server via Testcontainers. Pour exécuter l'application Web localement, configurer la connexion à SQL Server et les paramètres de développement décrits dans la [documentation Web](../web.md#user-secrets) et la [documentation Infrastructure](../infrastructure.md). La [restauration des bibliothèques Web](../tools.md#restore_solutionbat) utilise LibMan.
+Le [README](../../README.fr.md#prérequis) indique le SDK .NET 10 pour la compilation. Les tests JavaScript nécessitent Node.js et npm. Les [tests Infrastructure](../fr/testing.md#prérequis-docker) utilisent un moteur Docker opérationnel et démarrent leur propre SQL Server via Testcontainers. Pour exécuter l'application Web localement, configurer la connexion à SQL Server et les paramètres de développement décrits dans la [documentation Web](../fr/web.md#user-secrets) et la [documentation Infrastructure](../fr/infrastructure.md). La [restauration des bibliothèques Web](../fr/tools.md#restore_solutionbat) utilise LibMan.
 
 Les scripts suivants sont présents dans le dépôt :
 
@@ -299,7 +299,7 @@ Les scripts suivants sont présents dans le dépôt :
 - `tools/clean_solution.bat`
 - `tools/compress_solution.bat`
 - `tools/test_solution.bat`
-- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain, Application et Infrastructure](../testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément. Pour Infrastructure, le script active le mode rapide de `BudgetManager.Infrastructure.Tests`.
+- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain, Application et Infrastructure](../fr/testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément. Pour Infrastructure, le script active le mode rapide de `BudgetManager.Infrastructure.Tests`.
 
 Exemples de commandes :
 
@@ -333,13 +333,7 @@ Les documents de référence couvrent notamment :
 - la couverture ;
 - les outils et commandes.
 
-Le README et la documentation technique sont actuellement en français, avec les documents techniques directement sous `docs`. La réorganisation bilingue reste à réaliser, avec :
-
-- un README principal en anglais ;
-- une documentation anglaise dans `docs/en` ;
-- une documentation française dans `docs/fr`.
-
-Vérifier l'organisation réelle des fichiers dans l'espace de travail avant de consulter ou modifier la documentation.
+La documentation publique s’ouvre en anglais dans [README.md](../../README.md). Sa version française commence dans [README.fr.md](../../README.fr.md). Les pages techniques de `docs/en` et `docs/fr` portent les mêmes noms. Chaque page, y compris le [README des tests JavaScript](../../tests/BudgetManager.Web.JsTests/README.fr.md), propose un lien vers sa traduction. Les documents internes `AGENTS.md`, `PROJECT_CONTEXT.md` et `PROJECT_STATUS.md` restent en français.
 
 ## 15. Organisation du travail
 
