@@ -1,6 +1,8 @@
-# Web
+<p align="right">
+  🌐 <a href="../en/web.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/web.md) | **Français**
+# Web
 
 [← Retour au README](../../README.fr.md)
 

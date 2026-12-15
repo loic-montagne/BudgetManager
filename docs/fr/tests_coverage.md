@@ -1,6 +1,8 @@
-# Couverture des tests
+<p align="right">
+  🌐 <a href="../en/tests_coverage.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/tests_coverage.md) | **Français**
+# Couverture des tests
 
 [← Retour au README](../../README.fr.md)
 

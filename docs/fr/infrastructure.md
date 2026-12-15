@@ -1,6 +1,8 @@
-# Infrastructure
+<p align="right">
+  🌐 <a href="../en/infrastructure.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/infrastructure.md) | **Français**
+# Infrastructure
 
 [← Retour au README](../../README.fr.md)
 

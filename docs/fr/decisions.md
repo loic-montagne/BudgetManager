@@ -1,6 +1,8 @@
-# Décisions d'architecture
+<p align="right">
+  🌐 <a href="../en/decisions.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/decisions.md) | **Français**
+# Décisions d'architecture
 
 [← Retour au README](../../README.fr.md)
 

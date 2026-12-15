@@ -1,6 +1,8 @@
-# Architecture
+<p align="right">
+  🌐 <strong>English</strong> | <a href="../fr/architecture.md">Français</a>
+</p>
 
-🌐 **English** | [Français](../fr/architecture.md)
+# Architecture
 
 [← Back to README](../../README.md)
 

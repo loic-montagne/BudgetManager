@@ -1,6 +1,8 @@
-# BudgetManager.Web.JsTests
+<p align="right">
+  🌐 <a href="README.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](README.md) | **Français**
+# BudgetManager.Web.JsTests
 
 [← Retour au README](../../README.fr.md)
 

@@ -1,6 +1,8 @@
-# Development conventions
+<p align="right">
+  🌐 <strong>English</strong> | <a href="../fr/conventions.md">Français</a>
+</p>
 
-🌐 **English** | [Français](../fr/conventions.md)
+# Development conventions
 
 [← Back to README](../../README.md)
 

@@ -1,6 +1,8 @@
-# Domain
+<p align="right">
+  🌐 <strong>English</strong> | <a href="../fr/domain.md">Français</a>
+</p>
 
-🌐 **English** | [Français](../fr/domain.md)
+# Domain
 
 [← Back to README](../../README.md)
 

@@ -1,6 +1,8 @@
-# Outils et commandes
+<p align="right">
+  🌐 <a href="../en/tools.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/tools.md) | **Français**
+# Outils et commandes
 
 [← Retour au README](../../README.fr.md)
 

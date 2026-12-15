@@ -1,6 +1,8 @@
-# Conventions de développement
+<p align="right">
+  🌐 <a href="../en/conventions.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/conventions.md) | **Français**
+# Conventions de développement
 
 [← Retour au README](../../README.fr.md)
 

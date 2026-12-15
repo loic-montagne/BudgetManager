@@ -1,8 +1,8 @@
+<p align="right">
+  🌐 <strong>English</strong> | <a href="README.fr.md">Français</a>
+</p>
+
 # BudgetManager
-
-🌐 **English** | [Français](README.fr.md)
-
----
 
 A personal budget management application.
 

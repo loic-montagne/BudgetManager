@@ -1,6 +1,8 @@
-# Tests
+<p align="right">
+  🌐 <a href="../en/testing.md">English</a> | <strong>Français</strong>
+</p>
 
-🌐 [English](../en/testing.md) | **Français**
+# Tests
 
 [← Retour au README](../../README.fr.md)
 

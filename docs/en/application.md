@@ -1,6 +1,8 @@
-# Application
+<p align="right">
+  🌐 <strong>English</strong> | <a href="../fr/application.md">Français</a>
+</p>
 
-🌐 **English** | [Français](../fr/application.md)
+# Application
 
 [← Back to README](../../README.md)
 

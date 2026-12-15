@@ -1,8 +1,8 @@
+<p align="right">
+  🌐 <a href="README.md">English</a> | <strong>Français</strong>
+</p>
+
 # BudgetManager
-
-🌐 [English](README.md) | **Français**
-
----
 
 Projet personnel de gestion de budget.
 
