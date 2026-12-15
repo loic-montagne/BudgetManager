@@ -9,18 +9,9 @@ internal sealed class BudgetAccessConfiguration : IEntityTypeConfiguration<Budge
 {
     public void Configure(EntityTypeBuilder<BudgetAccess> builder)
     {
-        builder.ConfigureAuditable();
-
         builder.HasKey(x => new { x.UserId, x.BudgetId });
 
-        builder.Property(x => x.UserId)
-               .IsRequired();
-        builder.Property(x => x.BudgetId)
-               .IsRequired();
-        builder.Property(x => x.IsOwner)
-               .IsRequired();
-        builder.Property(BudgetAccess.PermissionsPropertyName)
-               .IsRequired();
+        builder.Property(BudgetAccess.PermissionsPropertyName);
 
         builder.HasIndex(x => x.BudgetId)
                .IsUnique()

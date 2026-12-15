@@ -1,19 +1,26 @@
 using BudgetManager.Infrastructure;
+using BudgetManager.Application.Abstractions.Api;
 using BudgetManager.Application.Abstractions.Authentication;
 using BudgetManager.Application.Abstractions.Identity;
 using BudgetManager.Application.Abstractions.Localization;
 using BudgetManager.Application.Abstractions.Email;
 using BudgetManager.Application.Abstractions.Persistence;
+using BudgetManager.Application.Common;
+using BudgetManager.Infrastructure.Api;
 using BudgetManager.Infrastructure.Persistence.Queries;
 using BudgetManager.Infrastructure.Identity;
 using BudgetManager.Infrastructure.Localization;
 using BudgetManager.Infrastructure.Email;
 using BudgetManager.Infrastructure.Email.Smtp;
+using BudgetManager.Infrastructure.Persistence;
+using BudgetManager.Infrastructure.Persistence.Interceptors;
 using BudgetManager.Infrastructure.Persistence.Repositories;
 using BudgetManager.Infrastructure.Persistence.Seed;
 using BudgetManager.Infrastructure.Tests.Fixtures;
 using MailKit.Security;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -47,8 +54,7 @@ public sealed class DependencyInjectionTests
 
         // Assert
 
-        Assert.Throws<ArgumentNullException>(
-            action);
+        Assert.Equal("services", Assert.Throws<ArgumentNullException>(action).ParamName);
     }
 
     [Fact]
@@ -95,8 +101,7 @@ public sealed class DependencyInjectionTests
 
         // Assert
 
-        Assert.Throws<InvalidOperationException>(
-            action);
+        Assert.Contains("DefaultConnection", Assert.Throws<InvalidOperationException>(action).Message);
     }
 
     [Fact]
@@ -177,6 +182,14 @@ public sealed class DependencyInjectionTests
         Assert.IsType<BudgetQueries>(
             scope.ServiceProvider.GetRequiredService<IBudgetQueries>());
 
+        Assert.IsType<BankQueries>(scope.ServiceProvider.GetRequiredService<IBankQueries>());
+        Assert.IsType<BudgetAccessQueries>(scope.ServiceProvider.GetRequiredService<IBudgetAccessQueries>());
+        Assert.IsType<BudgetCategoryQueries>(scope.ServiceProvider.GetRequiredService<IBudgetCategoryQueries>());
+        Assert.IsType<TransactionQueries>(scope.ServiceProvider.GetRequiredService<ITransactionQueries>());
+        Assert.IsType<UserQueries>(scope.ServiceProvider.GetRequiredService<IUserQueries>());
+        Assert.IsType<AuditableInterceptor>(scope.ServiceProvider.GetRequiredService<IInterceptor>());
+        Assert.IsType<DatabaseInitializer>(scope.ServiceProvider.GetRequiredService<DatabaseInitializer>());
+
         Assert.Equal(
             2,
             scope.ServiceProvider.GetServices<IDataSeeder>().Count());
@@ -218,8 +231,8 @@ public sealed class DependencyInjectionTests
 
         // Assert
 
-        Assert.Throws<OptionsValidationException>(
-            action);
+        var error = Assert.Throws<OptionsValidationException>(action);
+        Assert.Contains(error.Failures, failure => failure.Contains("enabled seed users", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -253,8 +266,115 @@ public sealed class DependencyInjectionTests
 
         // Assert
 
-        Assert.Throws<OptionsValidationException>(
-            action);
+        var error = Assert.Throws<OptionsValidationException>(action);
+        Assert.Contains(error.Failures, failure => failure.Contains("At least one seed user", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AddInfrastructure_WhenOnlyTheEnabledSeedUserIsComplete_AcceptsSeedOptions()
+    {
+        var values = CreateSeedUserConfiguration("Admin");
+        values["Seed:Users:Users:Disabled:Enabled"] = "false";
+
+        var services = CreateServices();
+        services.AddInfrastructure(CreateConfiguration(values), isDevelopment: true);
+        using var provider = services.BuildServiceProvider();
+
+        var options = provider.GetRequiredService<IOptions<UsersSeedOptions>>().Value;
+
+        Assert.True(options.Users["Admin"].Enabled);
+        Assert.False(options.Users["Disabled"].Enabled);
+    }
+
+    [Theory]
+    [InlineData("Role", " ")]
+    [InlineData("Email", null)]
+    [InlineData("Email", " ")]
+    [InlineData("Password", null)]
+    [InlineData("Password", " ")]
+    [InlineData("LastName", null)]
+    [InlineData("LastName", " ")]
+    [InlineData("FirstName", null)]
+    [InlineData("FirstName", " ")]
+    public void AddInfrastructure_WhenAnyEnabledSeedUserIsIncomplete_RejectsSeedOptions(
+        string field, string? value)
+    {
+        var values = CreateSeedUserConfiguration("Admin");
+        foreach (var setting in CreateSeedUserConfiguration("Other"))
+            values[setting.Key] = setting.Value;
+        values[$"Seed:Users:Users:Other:{field}"] = value;
+
+        var services = CreateServices();
+        services.AddInfrastructure(CreateConfiguration(values), isDevelopment: true);
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Throws<OptionsValidationException>(() =>
+            provider.GetRequiredService<IOptions<UsersSeedOptions>>().Value);
+    }
+
+    [Theory]
+    [InlineData(null, "absolute URI")]
+    [InlineData("/budget", "absolute URI")]
+    [InlineData("http://budget.example.test/", "must use HTTPS")]
+    public void AddInfrastructure_WhenProductionPublicUrlIsInvalid_RejectsApplicationOptions(string? url, string reason)
+    {
+        var services = CreateServices();
+        var configuration = CreateConfiguration(new Dictionary<string, string?> { ["Application:PublicUrl"] = url });
+        services.AddSingleton(configuration);
+        services.AddInfrastructure(configuration, isDevelopment: false);
+        using var provider = services.BuildServiceProvider();
+
+        var error = Assert.Throws<OptionsValidationException>(() =>
+            provider.GetRequiredService<IOptions<ApplicationOptions>>().Value);
+        Assert.Contains(error.Failures, failure => failure.Contains(reason, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AddInfrastructure_WhenProductionPublicUrlUsesHttps_ConfiguresPublicUrlBuilder()
+    {
+        const string url = "https://budget.example.test/budget";
+        var services = CreateServices();
+        services.AddRouting();
+        var configuration = CreateConfiguration(new Dictionary<string, string?> { ["Application:PublicUrl"] = url });
+        services.AddSingleton(configuration);
+        services.AddInfrastructure(configuration, isDevelopment: false);
+        using var provider = services.BuildServiceProvider();
+
+        Assert.Equal(new Uri(url), provider.GetRequiredService<IOptions<ApplicationOptions>>().Value.PublicUrl);
+        Assert.IsType<ApplicationUrlBuilder>(provider.GetRequiredService<IApplicationUrlBuilder>());
+    }
+
+    [Theory]
+    [InlineData(null, 120)]
+    [InlineData("42", 42)]
+    public void AddInfrastructure_UsesExpectedSqlCommandTimeout(string? timeout, int expected)
+    {
+        var values = new Dictionary<string, string?>();
+        if (timeout is not null)
+            values["Database:CommandTimeout"] = timeout;
+
+        var services = CreateServices();
+        services.AddInfrastructure(CreateConfiguration(values), isDevelopment: true);
+        using var provider = services.BuildServiceProvider();
+        using var scope = provider.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+
+        Assert.Equal(expected, context.Database.GetCommandTimeout());
+    }
+
+    private static Dictionary<string, string?> CreateSeedUserConfiguration(string code)
+    {
+        var prefix = $"Seed:Users:Users:{code}:";
+        return new Dictionary<string, string?>
+        {
+            ["Seed:Users:Enabled"] = "true",
+            [prefix + "Enabled"] = "true",
+            [prefix + "Role"] = ApplicationRoles.Administrator,
+            [prefix + "Email"] = $"{code}@example.test",
+            [prefix + "Password"] = "ValidPassword!123",
+            [prefix + "FirstName"] = "Seed",
+            [prefix + "LastName"] = "User"
+        };
     }
 
     [Fact]
@@ -377,8 +497,8 @@ public sealed class DependencyInjectionTests
         var action = () =>
             provider.GetRequiredService<IOptions<SmtpOptions>>().Value;
 
-        Assert.Throws<OptionsValidationException>(
-            action);
+        var error = Assert.Throws<OptionsValidationException>(action);
+        Assert.Contains(error.Failures, failure => failure.Contains("Email configuration", StringComparison.Ordinal));
     }
 
     [Theory]
@@ -522,6 +642,8 @@ public sealed class DependencyInjectionTests
             5,
             options.Lockout.MaxFailedAccessAttempts);
 
+        Assert.True(options.Lockout.AllowedForNewUsers);
+
         Assert.Equal(
             TimeSpan.FromMinutes(15),
             options.Lockout.DefaultLockoutTimeSpan);
@@ -541,9 +663,9 @@ public sealed class DependencyInjectionTests
                 new Dictionary<string, string?>
                 {
                     ["Seed:Users:Enabled"] = "false",
-                    ["IdentityTokens:AccountActivationLifetime"] = "7.00:00:00",
-                    ["IdentityTokens:EmailChangeLifetime"] = "1.00:00:00",
-                    ["IdentityTokens:PasswordResetLifetime"] = "01:00:00"
+                    ["IdentityTokens:AccountActivationLifetime"] = "2.00:00:00",
+                    ["IdentityTokens:EmailChangeLifetime"] = "05:00:00",
+                    ["IdentityTokens:PasswordResetLifetime"] = "00:45:00"
                 });
 
         services.AddInfrastructure(
@@ -583,35 +705,42 @@ public sealed class DependencyInjectionTests
             identityOptions.Tokens.PasswordResetTokenProvider);
 
         Assert.Equal(
-            TimeSpan.FromDays(7),
+            TimeSpan.FromDays(2),
             activationOptions.TokenLifespan);
 
         Assert.Equal(
-            TimeSpan.FromHours(24),
+            TimeSpan.FromHours(5),
             emailChangeOptions.TokenLifespan);
 
         Assert.Equal(
-            TimeSpan.FromHours(1),
+            TimeSpan.FromMinutes(45),
             passwordResetOptions.TokenLifespan);
     }
 
-    [Fact]
-    public void AddInfrastructure_WhenIdentityTokenLifetimeIsNotPositive_OptionsValidationFails()
+    [Theory]
+    [InlineData("AccountActivationLifetime", "00:00:00")]
+    [InlineData("AccountActivationLifetime", "-00:00:01")]
+    [InlineData("EmailChangeLifetime", "00:00:00")]
+    [InlineData("EmailChangeLifetime", "-00:00:01")]
+    [InlineData("PasswordResetLifetime", "00:00:00")]
+    [InlineData("PasswordResetLifetime", "-00:00:01")]
+    public void AddInfrastructure_WhenIdentityTokenLifetimeIsNotPositive_OptionsValidationFails(
+        string option, string lifetime)
     {
         // Arrange
 
         var services =
             CreateServices();
 
-        var configuration =
-            CreateConfiguration(
-                new Dictionary<string, string?>
-                {
-                    ["Seed:Users:Enabled"] = "false",
-                    ["IdentityTokens:AccountActivationLifetime"] = "00:00:00",
-                    ["IdentityTokens:EmailChangeLifetime"] = "1.00:00:00",
-                    ["IdentityTokens:PasswordResetLifetime"] = "01:00:00"
-                });
+        var values = new Dictionary<string, string?>
+        {
+            ["Seed:Users:Enabled"] = "false",
+            ["IdentityTokens:AccountActivationLifetime"] = "7.00:00:00",
+            ["IdentityTokens:EmailChangeLifetime"] = "1.00:00:00",
+            ["IdentityTokens:PasswordResetLifetime"] = "01:00:00"
+        };
+        values[$"IdentityTokens:{option}"] = lifetime;
+        var configuration = CreateConfiguration(values);
 
         services.AddInfrastructure(
             configuration,
@@ -627,8 +756,8 @@ public sealed class DependencyInjectionTests
 
         // Assert
 
-        Assert.Throws<OptionsValidationException>(
-            action);
+        var error = Assert.Throws<OptionsValidationException>(action);
+        Assert.Contains(error.Failures, failure => failure.Contains("Identity token lifetime", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -661,8 +790,8 @@ public sealed class DependencyInjectionTests
 
         // Assert
 
-        Assert.Throws<OptionsValidationException>(
-            action);
+        var error = Assert.Throws<OptionsValidationException>(action);
+        Assert.Contains(error.Failures, failure => failure.Contains("time zone", StringComparison.Ordinal));
     }
 
     [Fact]

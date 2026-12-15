@@ -10,13 +10,6 @@ internal sealed class BudgetCategoryAssociationConfiguration : IEntityTypeConfig
     {
         builder.HasKey(x => new { x.BudgetId, x.CategoryId });
 
-        builder.Property(x => x.BudgetId)
-               .IsRequired();
-        builder.Property(x => x.CategoryId)
-               .IsRequired();
-        builder.Property(x => x.Order)
-               .IsRequired();
-
         builder.HasOne(x => x.Budget)
                .WithMany(x => x.AssociatedCategories)
                .HasForeignKey(x => x.BudgetId)

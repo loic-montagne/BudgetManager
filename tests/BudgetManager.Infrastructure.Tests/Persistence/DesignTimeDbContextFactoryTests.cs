@@ -1,4 +1,5 @@
 using BudgetManager.Infrastructure.Persistence.Design;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Xunit;
 
@@ -24,5 +25,9 @@ public sealed class DesignTimeDbContextFactoryTests
         Assert.Equal(
             "Microsoft.EntityFrameworkCore.SqlServer",
             context.Database.ProviderName);
+        var connection = new SqlConnectionStringBuilder(context.Database.GetConnectionString());
+        Assert.Equal("localhost", connection.DataSource);
+        Assert.Equal("BudgetManager", connection.InitialCatalog);
+        Assert.True(connection.IntegratedSecurity);
     }
 }

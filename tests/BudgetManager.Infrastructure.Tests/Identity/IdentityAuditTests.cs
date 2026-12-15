@@ -29,12 +29,12 @@ public sealed class IdentityAuditTests
         var actor = Guid.NewGuid();
         var created = DateTimeOffset.UnixEpoch;
         var updated = created.AddHours(2);
-        Assert.Throws<InvalidOperationException>(() => entity.MarkUpdated(created, actor));
+        Assert.Contains("has not been created", Assert.Throws<InvalidOperationException>(() => entity.MarkUpdated(created, actor)).Message);
         entity.MarkCreated(created, null);
         entity.MarkUpdated(updated, actor);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => entity.MarkUpdated(created, Guid.NewGuid()));
-        Assert.Throws<InvalidOperationException>(() => entity.MarkCreated(updated, actor));
+        Assert.Contains("already marked as created", Assert.Throws<InvalidOperationException>(() => entity.MarkCreated(updated, actor)).Message);
 
         Assert.Equal(Guid.Empty, entity.CreatedBy);
         Assert.Equal(created, entity.CreatedOn);
@@ -51,6 +51,7 @@ public sealed class IdentityAuditTests
         var actor = Guid.NewGuid();
         var created = DateTimeOffset.UnixEpoch;
         entity.MarkCreated(created, actor);
+        Assert.Equal((actor, actor), (entity.CreatedBy, entity.UpdatedBy));
 
         entity.MarkUpdated(created.AddHours(1), null);
 

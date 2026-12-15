@@ -140,7 +140,8 @@ public static class DependencyInjection
                     "Application:PublicUrl must be an absolute URI.")
                 .Validate(
                     options =>
-                        options.PublicUrl.Scheme == Uri.UriSchemeHttps,
+                        options.PublicUrl is not { IsAbsoluteUri: true } publicUrl ||
+                        publicUrl.Scheme == Uri.UriSchemeHttps,
                     "Application:PublicUrl must use HTTPS.")
                 .ValidateOnStart();
 

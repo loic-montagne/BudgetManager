@@ -5,20 +5,37 @@ namespace BudgetManager.Infrastructure.Tests.Fixtures;
 
 public sealed class SqlServerFixture : IAsyncLifetime
 {
-    private readonly MsSqlContainer _container =
-        new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04")
-            .Build();
+    private MsSqlContainer? _container;
 
-    public string ConnectionString => _container.GetConnectionString();
+    public string ConnectionString { get; private set; } = string.Empty;
 
     public async ValueTask InitializeAsync()
     {
-        await _container.StartAsync(TestContext.Current.CancellationToken);
+        var configuredConnectionString =
+            Environment.GetEnvironmentVariable(
+                "BUDGETMANAGER_SQLSERVER_CONNECTION");
+
+        if (!string.IsNullOrWhiteSpace(configuredConnectionString))
+        {
+            ConnectionString = configuredConnectionString;
+            return;
+        }
+
+        _container =
+            new MsSqlBuilder(
+                "mcr.microsoft.com/mssql/server:2022-CU14-ubuntu-22.04")
+                .Build();
+
+        await _container.StartAsync(
+            TestContext.Current.CancellationToken);
+
+        ConnectionString = _container.GetConnectionString();
     }
 
     public async ValueTask DisposeAsync()
     {
-        await _container.DisposeAsync();
+        if (_container is not null)
+            await _container.DisposeAsync();
     }
 }
 

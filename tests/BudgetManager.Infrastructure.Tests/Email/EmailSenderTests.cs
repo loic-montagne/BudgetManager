@@ -8,6 +8,7 @@ using BudgetManager.Application.Email;
 using BudgetManager.Infrastructure.Configuration;
 using BudgetManager.Infrastructure.Email;
 using BudgetManager.Infrastructure.Email.Smtp;
+using BudgetManager.Infrastructure.Tests.Fixtures;
 using MailKit.Security;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -150,6 +151,7 @@ public sealed class EmailSenderTests
         Assert.Equal(
             "<p>HTML</p>",
             captured.HtmlBody);
+        Assert.Empty(captured.InlineImages);
 
         Assert.Single(
             captured.To,
@@ -324,10 +326,11 @@ public sealed class EmailSenderTests
                 TextBody = "Body"
             };
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        var error = await Assert.ThrowsAsync<ArgumentException>(
             () => sender.SendAsync(
                 message,
                 TestContext.Current.CancellationToken));
+        Assert.Contains("at least one recipient", error.Message);
     }
 
     [Fact]
@@ -347,10 +350,11 @@ public sealed class EmailSenderTests
                 To = [.. message.To]
             };
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        var error = await Assert.ThrowsAsync<ArgumentException>(
             () => sender.SendAsync(
                 message,
                 TestContext.Current.CancellationToken));
+        Assert.Contains("subject is required", error.Message);
     }
 
     [Fact]
@@ -369,10 +373,11 @@ public sealed class EmailSenderTests
             new EmailAddress(
                 "to@example.test"));
 
-        await Assert.ThrowsAsync<ArgumentException>(
+        var error = await Assert.ThrowsAsync<ArgumentException>(
             () => sender.SendAsync(
                 message,
                 TestContext.Current.CancellationToken));
+        Assert.Contains("text or HTML body", error.Message);
     }
 
     [Fact]
@@ -386,10 +391,8 @@ public sealed class EmailSenderTests
         await server.StartAsync(
             TestContext.Current.CancellationToken);
 
-        var sender =
-            CreateSmtpEmailSender(
-                server.Port,
-                SecureSocketOptions.None);
+        var logger = new RecordingLogger<SmtpEmailSender>();
+        var sender = CreateSmtpEmailSender(server.Port, SecureSocketOptions.None, logger: logger);
 
         using var attachmentStream =
             new MemoryStream(
@@ -413,6 +416,8 @@ public sealed class EmailSenderTests
                 "attachment.txt",
                 attachmentStream,
                 "text/plain"));
+        message.Cc.Add(new EmailAddress("copy@example.test"));
+        message.Bcc.Add(new EmailAddress("private@example.test"));
 
         // Act
 
@@ -436,6 +441,102 @@ public sealed class EmailSenderTests
 
         Assert.True(
             attachmentStream.CanRead);
+
+        using var disconnectTimeout =
+            new CancellationTokenSource(
+                TimeSpan.FromSeconds(2));
+
+        await server.WaitForDisconnectAsync(
+            disconnectTimeout.Token);
+
+        Assert.True(
+            server.ReceivedQuit);
+        var diagnostic = Assert.Single(logger.Entries);
+        Assert.Equal(LogLevel.Information, diagnostic.Level);
+        Assert.Contains("SMTP integration test sent to 3 recipient(s)", diagnostic.Message);
+        Assert.DoesNotContain("private@example.test", diagnostic.Message);
+    }
+
+    [Fact]
+    public async Task SmtpEmailSender_WhenConnectionIsCancelled_PropagatesCancellation()
+    {
+        await using var server =
+            new TestSmtpServer(
+                waitForGreeting: true);
+
+        await server.StartAsync(
+            TestContext.Current.CancellationToken);
+
+        using var cancellation =
+            new CancellationTokenSource();
+
+        var sender =
+            CreateSmtpEmailSender(
+                server.Port,
+                SecureSocketOptions.None);
+
+        var sendTask =
+            sender.SendAsync(
+                CreateValidMessage(),
+                cancellation.Token);
+
+        await server.WaitForConnectionAsync(
+            TestContext.Current.CancellationToken);
+
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => sendTask);
+    }
+
+    [Fact]
+    public async Task SmtpEmailSender_WhenSmtpGreetingExceedsTimeout_StopsWaitingForServer()
+    {
+        await using var server =
+            new TestSmtpServer(
+                waitForGreeting: true);
+
+        await server.StartAsync(
+            TestContext.Current.CancellationToken);
+
+        using var cancellation =
+            new CancellationTokenSource();
+
+        var sender =
+            CreateSmtpEmailSender(
+                server.Port,
+                SecureSocketOptions.None,
+                timeout: 100);
+
+        var sendTask =
+            sender.SendAsync(
+                CreateValidMessage(),
+                cancellation.Token);
+
+        await server.WaitForConnectionAsync(
+            TestContext.Current.CancellationToken);
+
+        var completedTask =
+            await Task.WhenAny(
+                sendTask,
+                Task.Delay(
+                    TimeSpan.FromSeconds(2),
+                    TestContext.Current.CancellationToken));
+
+        if (completedTask != sendTask)
+        {
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(
+                () => sendTask);
+            Assert.Fail("The SMTP client did not apply its configured timeout.");
+        }
+
+        var exception =
+            await Record.ExceptionAsync(
+                () => sendTask);
+
+        Assert.NotNull(exception);
+        Assert.False(cancellation.IsCancellationRequested);
     }
 
     [Fact]
@@ -450,20 +551,21 @@ public sealed class EmailSenderTests
         await server.StartAsync(
             TestContext.Current.CancellationToken);
 
-        var sender =
-            CreateSmtpEmailSender(
-                server.Port,
-                SecureSocketOptions.None);
+        var logger = new RecordingLogger<SmtpEmailSender>();
+        var sender = CreateSmtpEmailSender(server.Port, SecureSocketOptions.None, logger: logger);
 
         var message =
             CreateValidMessage();
 
         // Act / Assert
 
-        await Assert.ThrowsAsync<MailKit.Net.Smtp.SmtpCommandException>(
+        var error = await Assert.ThrowsAsync<MailKit.Net.Smtp.SmtpCommandException>(
             () => sender.SendAsync(
                 message,
                 TestContext.Current.CancellationToken));
+        var failure = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Same(error, failure.Cause);
+        Assert.Contains($"Unable to send email {message.Subject}", failure.Message);
     }
 
     [Fact]
@@ -562,7 +664,8 @@ public sealed class EmailSenderTests
     private static SmtpEmailSender CreateSmtpEmailSender(
         int port = 587,
         SecureSocketOptions secureOptions = SecureSocketOptions.StartTls,
-        string userName = "")
+        string userName = "",
+        int timeout = 1000, ILogger<SmtpEmailSender>? logger = null)
     {
         var options =
             Options.Create(
@@ -573,7 +676,7 @@ public sealed class EmailSenderTests
                         : IPAddress.Loopback.ToString(),
                     Port = port,
                     SecureOptions = secureOptions,
-                    Timeout = 1000,
+                    Timeout = timeout,
                     UserName = userName,
                     Password = string.Empty,
                     FromAddress = "noreply@example.test",
@@ -582,7 +685,7 @@ public sealed class EmailSenderTests
 
         return new SmtpEmailSender(
             options,
-            NullLogger<SmtpEmailSender>.Instance);
+            logger ?? NullLogger<SmtpEmailSender>.Instance);
     }
 
     private static EmailMessage CreateValidMessage()
@@ -621,7 +724,8 @@ public sealed class EmailSenderTests
     }
 
     private sealed class TestSmtpServer(
-        bool rejectRecipient = false)
+        bool rejectRecipient = false,
+        bool waitForGreeting = false)
         : IAsyncDisposable
     {
         private readonly TcpListener _listener =
@@ -633,9 +737,23 @@ public sealed class EmailSenderTests
             new(
                 TaskCreationOptions.RunContinuationsAsynchronously);
 
+        private readonly TaskCompletionSource _connectionAccepted =
+            new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource _sendGreeting =
+            new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
+        private readonly TaskCompletionSource _disconnected =
+            new(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+
         private Task? _serverTask;
 
         public bool ReceivedEnvelope { get; private set; }
+
+        public bool ReceivedQuit { get; private set; }
 
         public int Port =>
             ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -659,8 +777,23 @@ public sealed class EmailSenderTests
                 cancellationToken);
         }
 
+        public Task WaitForConnectionAsync(
+            CancellationToken cancellationToken)
+        {
+            return _connectionAccepted.Task.WaitAsync(
+                cancellationToken);
+        }
+
+        public Task WaitForDisconnectAsync(
+            CancellationToken cancellationToken)
+        {
+            return _disconnected.Task.WaitAsync(
+                cancellationToken);
+        }
+
         public async ValueTask DisposeAsync()
         {
+            _sendGreeting.TrySetResult();
             _listener.Stop();
 
             if (_serverTask is not null)
@@ -675,6 +808,9 @@ public sealed class EmailSenderTests
                 catch (SocketException)
                 {
                 }
+                catch (IOException)
+                {
+                }
                 catch (ObjectDisposedException)
                 {
                 }
@@ -687,6 +823,8 @@ public sealed class EmailSenderTests
             using var client =
                 await _listener.AcceptTcpClientAsync(
                     cancellationToken);
+
+            _connectionAccepted.TrySetResult();
 
             await using var stream =
                 client.GetStream();
@@ -709,6 +847,12 @@ public sealed class EmailSenderTests
                     NewLine = "\r\n",
                     AutoFlush = true
                 };
+
+            if (waitForGreeting)
+            {
+                await _sendGreeting.Task.WaitAsync(
+                    cancellationToken);
+            }
 
             await writer.WriteLineAsync(
                 "220 localhost BudgetManager test SMTP");
@@ -795,6 +939,9 @@ public sealed class EmailSenderTests
                              "QUIT",
                              StringComparison.OrdinalIgnoreCase))
                 {
+                    ReceivedQuit = true;
+                    _disconnected.TrySetResult();
+
                     await writer.WriteLineAsync(
                         "221 2.0.0 Bye");
 

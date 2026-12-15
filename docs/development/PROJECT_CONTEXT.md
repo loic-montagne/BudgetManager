@@ -274,7 +274,7 @@ Le projet accorde une importance particulière aux tests et à la couverture du 
 
 Les tests couvrent les différentes couches de l'application ainsi que les comportements JavaScript.
 
-Les tests d'infrastructure nécessitent Docker.
+Les tests d'infrastructure utilisent Testcontainers et nécessitent Docker par défaut. `BUDGETMANAGER_SQLSERVER_CONNECTION` permet de réutiliser une instance SQL Server existante.
 
 Les tests C# de la couche Web ne nécessitent pas Docker.
 
@@ -282,7 +282,7 @@ Les tests JavaScript utilisent Vitest avec jsdom.
 
 Le workflow `.github/workflows/ci.yml` prend en charge la restauration des dépendances, la compilation et l'exécution des tests .NET et JavaScript.
 
-Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) vérifie le [score Stryker.NET de chaque couche](../testing.md#strykernet-dans-github-actions) à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel.
+Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Domain et Application ont un seuil bloquant de 95 %. Infrastructure publie le [score obtenu avec les tests rapides sans SQL Server](../testing.md#strykernet-dans-github-actions).
 
 Les rapports de tests et de couverture sont utilisés pour identifier les comportements insuffisamment testés et prévenir les régressions.
 
@@ -299,7 +299,7 @@ Les scripts suivants sont présents dans le dépôt :
 - `tools/clean_solution.bat`
 - `tools/compress_solution.bat`
 - `tools/test_solution.bat`
-- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain et Application](../testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément.
+- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain, Application et Infrastructure](../testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément. Pour Infrastructure, le script active le mode rapide de `BudgetManager.Infrastructure.Tests`.
 
 Exemples de commandes :
 

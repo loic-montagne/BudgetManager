@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup Condition="'$(InfrastructureMutationTests)' == 'true'">
+    <!-- Isolate instrumented assemblies and NuGet assets from the standard test run. -->
+    <BaseOutputPath>bin/mutation/</BaseOutputPath>
+    <BaseIntermediateOutputPath>obj/mutation/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

@@ -8,25 +8,11 @@ internal sealed class TransactionConfiguration : IEntityTypeConfiguration<Transa
 {
     public void Configure(EntityTypeBuilder<Transaction> builder)
     {
-        builder.ConfigureAuditableEntity();
-        
-        builder.Ignore(x => x.SignedAmount);
+        builder.ConfigureEntity();
 
         builder.Property(x => x.Name)
                .UseCollation(ApplicationDbContext.StringComparisonCollation)
                .HasMaxLength(Domain.Common.StringPropertyLengths.NameLength)
-               .IsRequired();
-        builder.Property(x => x.Type)
-               .IsRequired();
-        builder.Property(x => x.Amount)
-               .IsRequired();
-        builder.Property(x => x.Method)
-               .IsRequired();
-        builder.Property(x => x.BudgetId)
-               .IsRequired();
-        builder.Property(x => x.CategoryId)
-               .IsRequired();
-        builder.Property(x => x.AccountId)
                .IsRequired();
 
         builder.HasIndex(x => x.Name);

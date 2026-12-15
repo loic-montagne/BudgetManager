@@ -1,7 +1,10 @@
 using BudgetManager.Application.Exceptions;
 using BudgetManager.Infrastructure.Extensions;
+using BudgetManager.Infrastructure.Identity;
+using BudgetManager.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace BudgetManager.Infrastructure.Tests.Extensions;
@@ -18,6 +21,35 @@ public sealed class PersistenceErrorTests
     }
 
     [Fact]
+    public void DatabaseFailureWithTrackedEntries_ReportsEachEntityStateAndKey()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer().Options;
+        using var context = new ApplicationDbContext(options, [], NullLogger<ApplicationDbContext>.Instance);
+        var modified = new ApplicationUser { Id = Guid.NewGuid() };
+        var deleted = new ApplicationUser { Id = Guid.NewGuid() };
+        var modifiedEntry = context.Entry(modified);
+        var deletedEntry = context.Entry(deleted);
+        modifiedEntry.State = EntityState.Modified;
+        deletedEntry.State = EntityState.Deleted;
+        var error = new DbUpdateException("Write rejected", [modifiedEntry, deletedEntry]);
+
+        var details = error.ToErrorString().Split(Environment.NewLine);
+
+        Assert.Collection(details,
+            line =>
+            {
+                Assert.Contains(nameof(ApplicationUser), line);
+                Assert.Contains(nameof(EntityState.Modified), line);
+                Assert.Contains($"Id={modified.Id}", line);
+            },
+            line =>
+            {
+                Assert.Contains(nameof(EntityState.Deleted), line);
+                Assert.Contains($"Id={deleted.Id}", line);
+            });
+    }
+
+    [Fact]
     public void FailedIdentityOperation_PreservesAllCodesAndDescriptionsInOrder()
     {
         var failure = IdentityResult.Failed(
@@ -28,8 +60,20 @@ public sealed class PersistenceErrorTests
         var exception = Assert.Throws<UpdateException>(() => failure.EnsureSucceeded("Updating profile"));
 
         Assert.Equal([("First", "First failure"), ("Second", "Second failure")], result.Errors);
+        Assert.Equal("One or more errors occurred while saving user.", exception.Message);
         var cause = Assert.IsType<InvalidOperationException>(exception.InnerException);
         Assert.Contains("Updating profile", cause.Message);
         Assert.Contains($"First: First failure{Environment.NewLine}Second: Second failure", cause.Message);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SuccessfulOrAbsentIdentityResult_DoesNotReportAnError(bool hasResult)
+    {
+        IdentityResult? result = hasResult ? IdentityResult.Success : null;
+
+        Assert.Empty(result.GetResult().Errors);
+        result.EnsureSucceeded("Saving account preferences");
     }
 }

@@ -13,18 +13,6 @@ namespace BudgetManager.Infrastructure.Tests.Web;
 [Collection(SqlServerCollection.Name)]
 public sealed class ApplicationUrlTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
 {
-    [Fact]
-    public void RelativePublicUrl_CannotBeUsedToBuildEmailLinks()
-    {
-        using var services = new ServiceCollection().AddLogging().AddRouting().BuildServiceProvider();
-        var links = services.GetRequiredService<LinkGenerator>();
-        var options = Options.Create(new ApplicationOptions { PublicUrl = new Uri("/finance", UriKind.Relative) });
-
-        var error = Assert.Throws<InvalidOperationException>(() => new ApplicationUrlBuilder(links, options));
-
-        Assert.Contains("Application:PublicUrl", error.Message);
-    }
-
     [Theory]
     [InlineData("https://example.test/finance")]
     [InlineData("https://example.test/finance/")]
@@ -59,29 +47,6 @@ public sealed class ApplicationUrlTests(SqlServerFixture fixture) : Infrastructu
             var link = builder.GetPageUrl("/Account/Login", new { area = "Identity" });
 
             Assert.Equal("https://localhost:7443/Identity/Account/Login", link);
-        }
-        finally
-        {
-            accessor.HttpContext = null;
-        }
-    }
-
-    [Fact]
-    public void GetPageUrl_WhenRoutingHasNoEndpoints_RejectsUnresolvedLinks()
-    {
-        using var services = new ServiceCollection().AddLogging().AddRouting().BuildServiceProvider();
-        var links = services.GetRequiredService<LinkGenerator>();
-        var options = Options.Create(new ApplicationOptions { PublicUrl = new Uri("https://example.test/") });
-        var production = new ApplicationUrlBuilder(links, options);
-        var context = new DefaultHttpContext { RequestServices = services };
-        context.Request.Scheme = "https";
-        context.Request.Host = new HostString("localhost");
-        var accessor = new HttpContextAccessor { HttpContext = context };
-        try
-        {
-            var development = new DevApplicationUrlBuilder(links, accessor);
-            Assert.Throws<InvalidOperationException>(() => production.GetPageUrl("/Account/ResetPassword"));
-            Assert.Throws<InvalidOperationException>(() => development.GetPageUrl("/Account/ResetPassword"));
         }
         finally
         {

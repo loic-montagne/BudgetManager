@@ -42,6 +42,7 @@ Depuis la racine du dépôt, lancez cette analyse séparément de la couverture 
 ```bat
 tools\mutation_test_solution.bat --domain
 tools\mutation_test_solution.bat --application
+tools\mutation_test_solution.bat --infrastructure
 ```
 
 Chaque commande utilise uniquement les tests de la couche choisie.
@@ -50,10 +51,25 @@ Chaque commande utilise uniquement les tests de la couche choisie.
 | --- | --- | --- |
 | `--domain` | `BudgetManager.Domain.csproj` | [BudgetManager.Domain.Tests](../tests/BudgetManager.Domain.Tests/stryker-config.json) |
 | `--application` | `BudgetManager.Application.csproj` | [BudgetManager.Application.Tests](../tests/BudgetManager.Application.Tests/stryker-config.json) |
+| `--infrastructure` | `BudgetManager.Infrastructure.csproj` | [Configuration Stryker](../src/BudgetManager.Infrastructure/stryker-config.json) et [mode rapide de BudgetManager.Infrastructure.Tests](../tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj) |
 
-Les deux configurations utilisent le lanceur `mtp` pour xUnit v3. Ce lanceur est [en préversion](https://stryker-mutator.io/docs/stryker-net/configuration/#test-runner-string) dans la version installée. Après une mise à jour, comparez le nombre de tests détectés à celui de `tools\test_solution.bat --domain --no-open` ou de `tools\test_solution.bat --application --no-open` selon la couche.
+Les configurations utilisent le lanceur `mtp` pour xUnit v3. Ce lanceur est [en préversion](https://stryker-mutator.io/docs/stryker-net/configuration/#test-runner-string) dans la version installée. Pour Infrastructure, le script local et le workflow GitHub Actions définissent `InfrastructureMutationTests=true` dans l’environnement de Stryker. MSBuild compile alors `BudgetManager.Infrastructure.Tests` en mode rapide, sans les scénarios SQL Server et Web ni leurs dépendances. Les sorties de compilation et les fichiers de restauration de ce mode sont isolés dans `bin/mutation` et `obj/mutation`.
 
-Ouvrez `mutation_results/domain/reports/mutation-report.html` ou `mutation_results/application/reports/mutation-report.html` pour examiner les mutations par fichier et par ligne. Le rapport `mutation-report.json` contient les résultats exploitables par un script.
+Pour exécuter directement cette sélection sans lancer Stryker :
+
+```powershell
+dotnet test --project tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj -p:InfrastructureMutationTests=true
+```
+
+Stryker analyse tout le code Infrastructure avec les seuls tests rapides. Les mutations atteintes uniquement par les tests SQL peuvent donc apparaître comme `NoCoverage`. Le score décrit la capacité des tests rapides à détecter les mutations de l'ensemble de la couche.
+
+Les tests rapides vérifient en mémoire les opérations des migrations EF Core, notamment les contraintes du schéma, les index ajoutés manuellement et le transfert des associations de catégories. Les tests d'intégration SQL vérifient leur exécution sur une vraie base.
+
+Le profil rapide compare aussi le modèle relationnel au dernier instantané EF Core. Ce contrôle s'exécute en mémoire et détecte les écarts de schéma qui nécessiteraient une migration.
+
+Les tests de pagination interceptent les commandes SQL générées par EF Core et fournissent des résultats simulés sans ouvrir de connexion. Les tests du dépôt générique vérifient l'état des entités suivies par EF Core en interceptant la sauvegarde avant l'écriture.
+
+Ouvrez `mutation_results/domain/reports/mutation-report.html`, `mutation_results/application/reports/mutation-report.html` ou `mutation_results/infrastructure/reports/mutation-report.html` pour examiner les mutations par fichier et par ligne. Le rapport `mutation-report.json` contient les résultats exploitables par un script.
 
 Les rapports sont conservés lorsque vous lancez `test_solution.bat`. Pour comparer deux analyses, sauvegardez-les avant de relancer Stryker.NET ou d’exécuter [`clean_solution.bat`](tools.md#clean_solutionbat).
 
@@ -68,17 +84,17 @@ Voir aussi les [options du script](tools.md#mutation_test_solutionbat).
 
 ### Stryker.NET dans GitHub Actions
 
-Le workflow [Mutation tests](../.github/workflows/mutation-tests.yml) exécute systématiquement les deux analyses pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
+Le workflow [Mutation tests](../.github/workflows/mutation-tests.yml) exécute systématiquement les analyses des trois couches pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
 
 À chaque push sur `main`, le job `cadence` consulte l'historique des exécutions GitHub Actions en lecture seule. Le [script de comptage](../.github/scripts/mutation-cadence.sh) lance une première analyse de référence, puis attend au moins cinq nouveaux commits depuis la dernière analyse automatique de cette branche. Les analyses manuelles, les pull requests et les jobs ignorés ne remettent pas le compteur à zéro. Une analyse terminée en échec compte comme une exécution.
 
 Le calcul inclut les commits introduits par une fusion. Si un push fait passer le compteur de quatre à sept, Stryker analyse une seule fois le dernier commit du push. Le décompte suivant repart de ce commit. Si aucune référence récente n'est disponible, le workflow relance les analyses. La CI classique continue de s'exécuter à chaque push sur `main`.
 
-Domain et Application sont analysés en parallèle sur deux runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste et utilise le fichier `stryker-config.json` du projet de tests correspondant. Une erreur des tests initiaux ou un score **inférieur à 95 %** fait échouer le job. Le second job continue même si le premier échoue. Le seuil s'applique séparément à chaque couche.
+Domain, Application et Infrastructure sont analysés en parallèle sur trois runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste. Une erreur des tests initiaux fait échouer le job concerné. Domain et Application appliquent chacun un seuil bloquant de **95 %**. Infrastructure utilise les tests rapides sans service SQL, avec deux workers et une limite de 20 minutes. Son score est publié à titre informatif.
 
-Dans le résumé de l'exécution, ouvrez **Artifacts** et téléchargez `mutation-Domain` ou `mutation-Application`. Les rapports HTML et JSON sont conservés 14 jours, y compris si le score est insuffisant. Si l'analyse s'interrompt avant de produire un rapport, l'étape de publication signale son absence.
+Dans le résumé de l'exécution, ouvrez **Artifacts** et téléchargez `mutation-Domain`, `mutation-Application` ou `mutation-Infrastructure`. Les rapports HTML et JSON sont conservés 14 jours, y compris si le score est insuffisant. Si l'analyse s'interrompt avant de produire un rapport, l'étape de publication signale son absence.
 
-Pour bloquer la fusion en cas d'échec, configurez les deux vérifications `Stryker.NET (Domain)` et `Stryker.NET (Application)` comme obligatoires dans les règles de protection de `main`.
+Pour bloquer la fusion en cas d'échec, configurez les vérifications `Stryker.NET (Domain)`, `Stryker.NET (Application)` et `Stryker.NET (Infrastructure)` comme obligatoires dans les règles de protection de `main`.
 
 ---
 
@@ -201,7 +217,7 @@ Chaque test d'intégration utilise une base de données isolée.
 
 ## Prérequis Docker
 
-L'exécution de `BudgetManager.Infrastructure.Tests` nécessite un moteur Docker opérationnel.
+Par défaut, `BudgetManager.Infrastructure.Tests` démarre SQL Server avec Testcontainers et nécessite un moteur Docker. La variable `BUDGETMANAGER_SQLSERVER_CONNECTION` permet de viser une instance SQL Server existante.
 
 Sous Windows, l'environnement recommandé est Docker Desktop avec le backend WSL 2.
 
@@ -266,7 +282,7 @@ Les dépendances sont simulées avec NSubstitute lorsqu'un test unitaire ne néc
 
 Les tests Domain et Application ne dépendent pas d'une base de données.
 
-Les tests Infrastructure utilisent au contraire SQL Server lorsque le comportement à vérifier dépend réellement du moteur relationnel ou de la traduction EF Core.
+Les tests d'intégration Infrastructure utilisent SQL Server lorsque le comportement dépend de l'exécution par le moteur relationnel. Les tests rapides peuvent vérifier la traduction EF Core en inspectant le SQL généré avant son exécution.
 
 ---
 

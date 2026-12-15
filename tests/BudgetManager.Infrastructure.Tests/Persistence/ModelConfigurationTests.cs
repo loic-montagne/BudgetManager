@@ -1,28 +1,49 @@
+using BudgetManager.Domain.Common;
 using BudgetManager.Domain.Entities;
+using BudgetManager.Domain.Entities.Interfaces;
 using BudgetManager.Domain.ValueObjects;
 using BudgetManager.Infrastructure.Identity;
 using BudgetManager.Infrastructure.Persistence;
-using BudgetManager.Infrastructure.Tests.Fixtures;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
 namespace BudgetManager.Infrastructure.Tests.Persistence;
 
-[Collection(SqlServerCollection.Name)]
-public sealed class ModelConfigurationTests(SqlServerFixture fixture)
-    : InfrastructureTestBase(fixture)
+public sealed class ModelConfigurationTests
 {
+    [Fact]
+    public void RelationalModel_MatchesTheLastMigrationSnapshot()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer()
+            .EnableServiceProviderCaching(false)
+            .Options;
+        using var context = new ApplicationDbContext(options, [], NullLogger<ApplicationDbContext>.Instance);
+
+        Assert.False(context.Database.HasPendingModelChanges());
+    }
+
+    private static IModel GetModel()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseSqlServer()
+            // Stryker can change the active mutant while reusing the test process.
+            .EnableServiceProviderCaching(false)
+            .Options;
+
+        using var context = new ApplicationDbContext(options, [], NullLogger<ApplicationDbContext>.Instance);
+        return context.GetService<IDesignTimeModel>().Model;
+    }
+
     [Fact]
     public void Account_Iban_IsMappedAsComplexTypeWithExpectedColumnAndLength()
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -52,6 +73,8 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
             34,
             valueProperty.GetMaxLength());
 
+        Assert.False(valueProperty.IsNullable);
+
         Assert.Equal(
             ApplicationDbContext.StringComparisonCollation,
             valueProperty.GetCollation());
@@ -62,10 +85,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -95,6 +115,8 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
             11,
             valueProperty.GetMaxLength());
 
+        Assert.False(valueProperty.IsNullable);
+
         Assert.Equal(
             ApplicationDbContext.StringComparisonCollation,
             valueProperty.GetCollation());
@@ -118,10 +140,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var metadata =
             model.FindEntityType(
@@ -152,10 +171,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var metadata =
             model.FindEntityType(
@@ -184,10 +200,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -210,6 +223,11 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
         Assert.Equal(
             2,
             amount.GetScale());
+
+        var converter = amount.GetTypeMapping().Converter;
+        Assert.NotNull(converter);
+        Assert.Equal(42.15m, converter.ConvertToProvider(new UDecimal(42.15m)));
+        Assert.Equal(new UDecimal(42.15m), converter.ConvertFromProvider(42.15m));
     }
 
     [Fact]
@@ -217,10 +235,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -247,10 +262,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -276,10 +288,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -312,10 +321,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -341,10 +347,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     {
         // Arrange
 
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -368,10 +371,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     [Fact]
     public void ApplicationUser_Preferences_HaveExpectedLengthsAndRequiredness()
     {
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -400,10 +400,7 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
     [Fact]
     public void ApplicationUserProfilePicture_IsOneToOneWithUserAndUsesCascadeDelete()
     {
-        var model =
-            Context
-                .GetService<IDesignTimeModel>()
-                .Model;
+        var model = GetModel();
 
         var entityType =
             model.FindEntityType(
@@ -426,6 +423,11 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
         Assert.NotNull(contentType);
         Assert.Equal(50, contentType.GetMaxLength());
         Assert.False(contentType.IsNullable);
+        Assert.Equal(ApplicationDbContext.StringComparisonCollation, contentType.GetCollation());
+
+        var content = entityType.FindProperty(nameof(ApplicationUserProfilePicture.Content));
+        Assert.NotNull(content);
+        Assert.False(content.IsNullable);
 
         var foreignKey =
             Assert.Single(entityType.GetForeignKeys());
@@ -436,7 +438,151 @@ public sealed class ModelConfigurationTests(SqlServerFixture fixture)
 
         Assert.True(
             foreignKey.IsUnique);
+        Assert.Equal(typeof(ApplicationUser), foreignKey.PrincipalEntityType.ClrType);
+        Assert.Equal(nameof(ApplicationUserProfilePicture.UserId), Assert.Single(foreignKey.Properties).Name);
     }
 
+    [Theory]
+    [InlineData(typeof(Account), nameof(Account.Name))]
+    [InlineData(typeof(Bank), nameof(Bank.Name))]
+    [InlineData(typeof(Budget), nameof(Budget.Name))]
+    [InlineData(typeof(BudgetCategory), nameof(BudgetCategory.Name))]
+    public void EntityName_IsRequiredBoundedAndUnique(Type entityType, string propertyName)
+    {
+        var entity = GetModel().FindEntityType(entityType);
+        Assert.NotNull(entity);
+        var name = entity.FindProperty(propertyName);
+        Assert.NotNull(name);
 
+        Assert.False(name.IsNullable);
+        Assert.Equal(StringPropertyLengths.NameLength, name.GetMaxLength());
+        var index = Assert.Single(entity.GetIndexes(), candidate => candidate.Properties.SequenceEqual([name]));
+        Assert.True(index.IsUnique);
+    }
+
+    [Theory]
+    [InlineData(typeof(BudgetCategory), nameof(BudgetCategory.Description), StringPropertyLengths.DescriptionLength)]
+    [InlineData(typeof(Transaction), nameof(Transaction.Name), StringPropertyLengths.NameLength)]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.UserName), StringPropertyLengths.EmailLength)]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.Email), StringPropertyLengths.EmailLength)]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.PhoneNumber), StringPropertyLengths.PhoneNumberLength)]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.LastName), StringPropertyLengths.LastNameLength)]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.FirstName), StringPropertyLengths.FirstNameLength)]
+    public void TextColumn_UsesTheDomainLengthLimit(Type entityType, string propertyName, int length)
+    {
+        var entity = GetModel().FindEntityType(entityType);
+        Assert.NotNull(entity);
+        var property = entity.FindProperty(propertyName);
+        Assert.NotNull(property);
+
+        Assert.Equal(length, property.GetMaxLength());
+    }
+
+    [Theory]
+    [InlineData(typeof(Account))]
+    [InlineData(typeof(Bank))]
+    [InlineData(typeof(Budget))]
+    [InlineData(typeof(BudgetCategory))]
+    [InlineData(typeof(Transaction))]
+    public void DomainEntity_UsesTheIdAssignedByTheDomain(Type entityType)
+    {
+        var entity = GetModel().FindEntityType(entityType);
+        Assert.NotNull(entity);
+        var key = entity.FindPrimaryKey();
+        Assert.NotNull(key);
+        var id = Assert.Single(key.Properties);
+
+        Assert.Equal(nameof(IEntity.Id), id.Name);
+        Assert.Equal(ValueGenerated.Never, id.ValueGenerated);
+    }
+
+    [Theory]
+    [InlineData(typeof(BudgetAccess))]
+    [InlineData(typeof(Transaction))]
+    [InlineData(typeof(ApplicationUser))]
+    [InlineData(typeof(ApplicationUserProfilePicture))]
+    public void AuditableEntity_RequiresTheFourAuditColumns(Type entityType)
+    {
+        var entity = GetModel().FindEntityType(entityType);
+        Assert.NotNull(entity);
+
+        string[] columns = [nameof(IAuditable.CreatedOn), nameof(IAuditable.CreatedBy),
+            nameof(IAuditable.UpdatedOn), nameof(IAuditable.UpdatedBy)];
+        foreach (var column in columns)
+        {
+            var property = entity.FindProperty(column);
+            Assert.NotNull(property);
+            Assert.False(property.IsNullable);
+        }
+    }
+
+    [Fact]
+    public void BudgetAccess_KeyIdentifiesOneUserPerBudget()
+    {
+        var entity = GetModel().FindEntityType(typeof(BudgetAccess));
+        Assert.NotNull(entity);
+        var key = entity.FindPrimaryKey();
+        Assert.NotNull(key);
+
+        Assert.Equal([nameof(BudgetAccess.UserId), nameof(BudgetAccess.BudgetId)],
+            key.Properties.Select(property => property.Name));
+    }
+
+    [Fact]
+    public void CategoryAssociation_KeyIdentifiesOneCategoryPerBudget()
+    {
+        var entity = GetModel().FindEntityType(typeof(BudgetCategoryAssociation));
+        Assert.NotNull(entity);
+        var key = entity.FindPrimaryKey();
+        Assert.NotNull(key);
+
+        Assert.Equal([nameof(BudgetCategoryAssociation.BudgetId), nameof(BudgetCategoryAssociation.CategoryId)],
+            key.Properties.Select(property => property.Name));
+    }
+
+    [Theory]
+    [InlineData(typeof(Account), nameof(Account.BankId), typeof(Bank), DeleteBehavior.Restrict)]
+    [InlineData(typeof(BudgetCategoryAssociation), nameof(BudgetCategoryAssociation.BudgetId), typeof(Budget), DeleteBehavior.Cascade)]
+    [InlineData(typeof(BudgetCategoryAssociation), nameof(BudgetCategoryAssociation.CategoryId), typeof(BudgetCategory), DeleteBehavior.Restrict)]
+    public void RequiredRelationships_UseTheExpectedForeignKeyAndDeletionRule(
+        Type dependentType, string propertyName, Type principalType, DeleteBehavior deleteBehavior)
+    {
+        var entity = GetModel().FindEntityType(dependentType);
+        Assert.NotNull(entity);
+        var foreignKey = Assert.Single(entity.GetForeignKeys(),
+            key => key.Properties.Count == 1 && key.Properties[0].Name == propertyName);
+
+        Assert.Equal(principalType, foreignKey.PrincipalEntityType.ClrType);
+        Assert.True(foreignKey.IsRequired);
+        Assert.Equal(deleteBehavior, foreignKey.DeleteBehavior);
+    }
+
+    [Fact]
+    public void Transaction_NameIsUniqueWithinTheBudgetAndCategory()
+    {
+        var entity = GetModel().FindEntityType(typeof(Transaction));
+        Assert.NotNull(entity);
+        string[] columns = [nameof(Transaction.BudgetId), nameof(Transaction.CategoryId), nameof(Transaction.Name)];
+
+        var index = Assert.Single(entity.GetIndexes(),
+            candidate => candidate.Properties.Select(property => property.Name).SequenceEqual(columns));
+
+        Assert.True(index.IsUnique);
+    }
+
+    [Theory]
+    [InlineData(typeof(Transaction), nameof(Transaction.Name))]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.LastName))]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.LastName), nameof(ApplicationUser.FirstName))]
+    [InlineData(typeof(ApplicationUser), nameof(ApplicationUser.FirstName), nameof(ApplicationUser.LastName))]
+    public void SearchIndex_UsesTheExpectedColumnOrder(Type entityType, params string[] columns)
+    {
+        var entity = GetModel().FindEntityType(entityType);
+        Assert.NotNull(entity);
+
+        var index = Assert.Single(entity.GetIndexes(),
+            candidate => candidate.Properties.Select(property => property.Name).SequenceEqual(columns));
+
+        Assert.False(index.IsUnique);
+    }
 }

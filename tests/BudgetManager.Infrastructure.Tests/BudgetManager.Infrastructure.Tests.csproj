@@ -14,13 +14,10 @@
 
   <ItemGroup>
     <PackageReference Include="coverlet.MTP" />
-    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
-    <PackageReference Include="Microsoft.Playwright" />
 	<PackageReference Include="NSubstitute" />
     <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
-	<PackageReference Include="Testcontainers.MsSql" />
     <PackageReference Include="xunit.runner.visualstudio">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -30,7 +27,31 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\BudgetManager.Infrastructure\BudgetManager.Infrastructure.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(InfrastructureMutationTests)' != 'true'">
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <PackageReference Include="Microsoft.Playwright" />
+    <PackageReference Include="Testcontainers.MsSql" />
     <ProjectReference Include="..\..\src\BudgetManager.Web\BudgetManager.Web.csproj" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(InfrastructureMutationTests)' == 'true'">
+    <Compile Remove="Fixtures/BudgetManagerWebFactory.cs;
+                     Fixtures/InfrastructureTestBase.cs;
+                     Fixtures/MutableTimeProvider.cs;
+                     Fixtures/SqlServerFixture.cs;
+                     Fixtures/TestData.cs;
+                     Identity/ActivationUrlGeneratorTests.cs;
+                     Identity/UserManagerTests.cs;
+                     Persistence/ApplicationDbContextTests.cs;
+                     Persistence/DatabaseRegressionCoverageTests.cs;
+                     Persistence/Queries/**/*.cs;
+                     Persistence/RegressionCoverageTests.cs;
+                     Persistence/Repositories/RepositoryTests.cs;
+                     Seed/DatabaseInitializerTests.cs;
+                     Seed/SeedingIntegrationTests.cs;
+                     Web/**/*.cs" />
   </ItemGroup>
 
 </Project>

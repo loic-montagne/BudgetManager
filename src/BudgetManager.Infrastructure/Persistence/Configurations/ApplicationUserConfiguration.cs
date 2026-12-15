@@ -8,8 +8,6 @@ internal sealed class ApplicationUserConfiguration : IEntityTypeConfiguration<Ap
 {
     public void Configure(EntityTypeBuilder<ApplicationUser> builder)
     {
-        builder.ConfigureAuditable();
-
         builder.Property(x => x.UserName)
                .UseCollation(ApplicationDbContext.StringComparisonCollation)
                .HasMaxLength(Domain.Common.StringPropertyLengths.EmailLength);

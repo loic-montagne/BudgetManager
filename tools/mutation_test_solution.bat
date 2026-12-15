@@ -14,6 +14,11 @@ if /i "%~1"=="--application" (
     set "REPORT_DIR=application"
     goto :restore
 )
+if /i "%~1"=="--infrastructure" (
+    set "LAYER=Infrastructure"
+    set "REPORT_DIR=infrastructure"
+    goto :restore
+)
 if not "%~1"=="" goto :invalid
 
 :restore
@@ -28,9 +33,14 @@ if /i "%~1"=="--check" (
     exit /b 0
 )
 
-cd /d "tests\BudgetManager.%LAYER%.Tests" || goto :failure
+if /i "%LAYER%"=="Infrastructure" (
+    set "InfrastructureMutationTests=true"
+    cd /d "src\BudgetManager.Infrastructure" || goto :failure
+) else (
+    cd /d "tests\BudgetManager.%LAYER%.Tests" || goto :failure
+)
 echo [TEST] Mutations du projet BudgetManager.%LAYER%...
-dotnet tool run dotnet-stryker -- --output "../../mutation_results/%REPORT_DIR%" --skip-version-check
+dotnet tool run dotnet-stryker -- --output "../../mutation_results/%REPORT_DIR%" --skip-version-check --break-on-initial-test-failure
 set "RESULT=%ERRORLEVEL%"
 popd
 exit /b %RESULT%
@@ -46,7 +56,7 @@ call :help
 exit /b 2
 
 :help
-echo Usage : tools\mutation_test_solution.bat [--domain ^| --application ^| --check ^| --help]
+echo Usage : tools\mutation_test_solution.bat [--domain ^| --application ^| --infrastructure ^| --check ^| --help]
 echo Sans argument, analyse la couche Domain.
 echo --check restaure et verifie Stryker.NET sans lancer les mutations.
 exit /b 0

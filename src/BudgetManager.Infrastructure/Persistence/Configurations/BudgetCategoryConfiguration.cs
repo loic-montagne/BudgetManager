@@ -8,7 +8,7 @@ internal sealed class BudgetCategoryConfiguration : IEntityTypeConfiguration<Bud
 {
     public void Configure(EntityTypeBuilder<BudgetCategory> builder)
     {
-        builder.ConfigureAuditableEntity();
+        builder.ConfigureEntity();
         builder.ConfigureOptimisticConcurrencyToken();
 
         builder.Property(x => x.Name)

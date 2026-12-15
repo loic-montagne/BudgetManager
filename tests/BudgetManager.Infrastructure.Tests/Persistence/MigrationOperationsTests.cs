@@ -1,0 +1,154 @@
+using BudgetManager.Infrastructure.Persistence.Migrations;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Migrations.Operations;
+using Xunit;
+
+namespace BudgetManager.Infrastructure.Tests.Persistence;
+
+public sealed class MigrationOperationsTests
+{
+    private const string SqlServerProvider = "Microsoft.EntityFrameworkCore.SqlServer";
+
+    // The generated historical models provide an independent reference for the migration operations.
+    private static readonly Lazy<IReadOnlyList<MigrationOperation>> InitialSchema =
+        new(() => GetSchema(new InitialCreate { ActiveProvider = SqlServerProvider }));
+
+    private static readonly Lazy<IReadOnlyList<MigrationOperation>> OrderedCategoriesSchema =
+        new(() => GetSchema(new AddBudgetCategoryOrderInBudget { ActiveProvider = SqlServerProvider }));
+
+    [Fact]
+    public void InitialMigration_CreatesTablesAndIndexesFromTheHistoricalModel()
+    {
+        var operations = new InitialCreate { ActiveProvider = SqlServerProvider }.UpOperations;
+        var expectedTables = InitialSchema.Value.OfType<CreateTableOperation>().OrderBy(table => table.Name).ToArray();
+        var actualTables = operations.OfType<CreateTableOperation>().OrderBy(table => table.Name).ToArray();
+
+        Assert.Equal(expectedTables.Select(table => table.Name), actualTables.Select(table => table.Name));
+        foreach (var (expected, actual) in expectedTables.Zip(actualTables))
+            AssertTable(expected, actual);
+
+        var expectedIndexes = InitialSchema.Value.OfType<CreateIndexOperation>();
+        // EF Core 10 needs these two indexes on complex value objects to be created manually.
+        var actualIndexes = operations.OfType<CreateIndexOperation>()
+            .Where(index => index.Name is not ("IX_Accounts_Iban" or "IX_Banks_Bic"));
+        Assert.Equal(IndexShapes(expectedIndexes), IndexShapes(actualIndexes));
+    }
+
+    [Theory]
+    [InlineData("Accounts", "Iban", "IX_Accounts_Iban")]
+    [InlineData("Banks", "Bic", "IX_Banks_Bic")]
+    public void InitialMigration_CreatesTheManualUniqueIndexes(string table, string column, string name)
+    {
+        var operations = new InitialCreate { ActiveProvider = SqlServerProvider }.UpOperations;
+
+        var index = Assert.Single(operations.OfType<CreateIndexOperation>(), item => item.Name == name);
+        Assert.Equal(table, index.Table);
+        Assert.Equal(column, Assert.Single(index.Columns));
+        Assert.True(index.IsUnique);
+        Assert.Null(index.Filter);
+    }
+
+    [Fact]
+    public void InitialMigration_RollbackDropsDependentTablesBeforeTheirPrincipals()
+    {
+        var operations = new InitialCreate { ActiveProvider = SqlServerProvider }.DownOperations;
+        var tables = InitialSchema.Value.OfType<CreateTableOperation>().ToArray();
+
+        var dropped = operations.Select(operation => Assert.IsType<DropTableOperation>(operation).Name).ToArray();
+        Assert.Equal(tables.Select(table => table.Name).Order(), dropped.Order());
+        var order = dropped.Select((table, index) => (table, index)).ToDictionary(x => x.table, x => x.index);
+        foreach (var table in tables)
+        {
+            foreach (var foreignKey in table.ForeignKeys.Where(key => key.PrincipalTable != table.Name))
+                Assert.True(order[table.Name] < order[foreignKey.PrincipalTable], foreignKey.Name);
+        }
+    }
+
+    [Fact]
+    public void UserTokenValidityMigration_AddsAndRollsBackBothNullableTimestamps()
+    {
+        var migration = new AddUserTokenValidity { ActiveProvider = SqlServerProvider };
+        string[] names = ["ActivationEmailExpiresOn", "ActivationEmailSentOn"];
+
+        var added = migration.UpOperations.Select(operation => Assert.IsType<AddColumnOperation>(operation)).ToArray();
+        Assert.Equal(names, added.Select(column => column.Name).Order());
+        Assert.All(added, column =>
+        {
+            Assert.Equal("AspNetUsers", column.Table);
+            Assert.Equal("datetimeoffset", column.ColumnType);
+            Assert.Equal(typeof(DateTimeOffset), column.ClrType);
+            Assert.True(column.IsNullable);
+        });
+
+        var dropped = migration.DownOperations.Select(operation => Assert.IsType<DropColumnOperation>(operation)).ToArray();
+        Assert.Equal(names, dropped.Select(column => column.Name).Order());
+        Assert.All(dropped, column => Assert.Equal("AspNetUsers", column.Table));
+    }
+
+    [Theory]
+    [InlineData(false, "BudgetCategoryAssociation", "BudgetBudgetCategory")]
+    [InlineData(true, "BudgetBudgetCategory", "BudgetCategoryAssociation")]
+    public void CategoryOrderMigration_TransfersAssociationsBeforeDroppingTheOldTable(
+        bool rollback, string destination, string source)
+    {
+        var migration = new AddBudgetCategoryOrderInBudget { ActiveProvider = SqlServerProvider };
+        var operations = rollback ? migration.DownOperations : migration.UpOperations;
+        var expectedSchema = rollback ? InitialSchema.Value : OrderedCategoriesSchema.Value;
+        var expectedTable = Assert.Single(expectedSchema.OfType<CreateTableOperation>(), table => table.Name == destination);
+        var expectedIndexes = expectedSchema.OfType<CreateIndexOperation>().Where(index => index.Table == destination);
+
+        Assert.Collection(operations,
+            operation => AssertTable(expectedTable, Assert.IsType<CreateTableOperation>(operation)),
+            operation => Assert.Equal(IndexShapes(expectedIndexes), IndexShapes([Assert.IsType<CreateIndexOperation>(operation)])),
+            operation =>
+            {
+                var sql = Assert.IsType<SqlOperation>(operation).Sql;
+                Assert.Contains($"INSERT INTO {destination}", sql, StringComparison.OrdinalIgnoreCase);
+                Assert.Contains($"FROM {source}", sql, StringComparison.OrdinalIgnoreCase);
+                if (!rollback)
+                    Assert.Matches(@"ROW_NUMBER\s*\(\)\s+OVER\s*\(\s*PARTITION BY BudgetsId\s+ORDER BY CategoriesId\s*\)\s*-\s*1", sql);
+            },
+            operation => Assert.Equal(source, Assert.IsType<DropTableOperation>(operation).Name));
+    }
+
+    private static IReadOnlyList<MigrationOperation> GetSchema(Migration migration)
+    {
+        using var context = new DbContext(new DbContextOptionsBuilder().UseSqlServer().Options);
+        var model = context.GetService<IModelRuntimeInitializer>().Initialize(migration.TargetModel, designTime: true);
+        return context.GetService<IMigrationsModelDiffer>().GetDifferences(null, model.GetRelationalModel());
+    }
+
+    private static void AssertTable(CreateTableOperation expected, CreateTableOperation actual)
+    {
+        Assert.Equal(expected.Name, actual.Name);
+        Assert.Equal(expected.Schema, actual.Schema);
+        Assert.NotNull(expected.PrimaryKey);
+        Assert.NotNull(actual.PrimaryKey);
+        Assert.Equal(expected.PrimaryKey.Name, actual.PrimaryKey.Name);
+        Assert.Equal(expected.PrimaryKey.Columns, actual.PrimaryKey.Columns);
+        Assert.Equal(ColumnShapes(expected.Columns), ColumnShapes(actual.Columns));
+        Assert.Equal(ForeignKeyShapes(expected.ForeignKeys), ForeignKeyShapes(actual.ForeignKeys));
+    }
+
+    private static IEnumerable<ColumnShape> ColumnShapes(IEnumerable<AddColumnOperation> columns) =>
+        columns.OrderBy(column => column.Name).Select(column => new ColumnShape(
+            column.Name, column.ColumnType, column.ClrType, column.IsNullable, column.MaxLength, column.IsRowVersion,
+            column.Collation, column.FindAnnotation("SqlServer:Identity")?.Value));
+
+    private static IEnumerable<IndexShape> IndexShapes(IEnumerable<CreateIndexOperation> indexes) =>
+        indexes.OrderBy(index => index.Name).Select(index => new IndexShape(
+            index.Name, index.Table, string.Join(",", index.Columns), index.IsUnique, index.Filter));
+
+    private static IEnumerable<ForeignKeyShape> ForeignKeyShapes(IEnumerable<AddForeignKeyOperation> keys) =>
+        keys.OrderBy(key => key.Name).Select(key => new ForeignKeyShape(
+            key.Name, string.Join(",", key.Columns), key.PrincipalTable, string.Join(",", key.PrincipalColumns!), key.OnDelete));
+
+    private sealed record ColumnShape(string Name, string? SqlType, Type ClrType, bool Nullable, int? MaxLength,
+        bool RowVersion, string? Collation, object? Identity);
+    private sealed record IndexShape(string Name, string Table, string Columns, bool Unique, string? Filter);
+    private sealed record ForeignKeyShape(string Name, string Columns, string PrincipalTable, string PrincipalColumns,
+        ReferentialAction Deletion);
+}

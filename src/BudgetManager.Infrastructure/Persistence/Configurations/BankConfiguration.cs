@@ -8,7 +8,7 @@ internal sealed class BankConfiguration : IEntityTypeConfiguration<Bank>
 {
     public void Configure(EntityTypeBuilder<Bank> builder)
     {
-        builder.ConfigureAuditableEntity();
+        builder.ConfigureEntity();
         builder.ConfigureOptimisticConcurrencyToken();
 
         builder.Property(x => x.Name)

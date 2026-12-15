@@ -60,45 +60,11 @@ internal sealed class ApplicationDbContext(
     }
 
 
-    public override int SaveChanges()
-    {
-        try
-        {
-            return base.SaveChanges();
-        }
-        catch(DbUpdateConcurrencyException ex)
-        {
-            logger.LogWarning(ex, "Concurrency conflict while saving changes :\r\n{errors}", ex.ToErrorString());
-            throw new ConcurrencyException("The entity was modified by another operation.", ex);
-        }
-        catch (DbUpdateException ex)
-        {
-            logger.LogError(ex, "Error while saving changes :\r\n{errors}", ex.ToErrorString());
-            throw new UpdateException("The entity was not saved.", ex);
-        }
-    }
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         try
         {
             return base.SaveChanges(acceptAllChangesOnSuccess);
-        }
-        catch (DbUpdateConcurrencyException ex)
-        {
-            logger.LogWarning(ex, "Concurrency conflict while saving changes :\r\n{errors}", ex.ToErrorString());
-            throw new ConcurrencyException("The entity was modified by another operation.", ex);
-        }
-        catch (DbUpdateException ex)
-        {
-            logger.LogError(ex, "Error while saving changes :\r\n{errors}", ex.ToErrorString());
-            throw new UpdateException("The entity was not saved.", ex);
-        }
-    }
-    public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        try
-        {
-            return await base.SaveChangesAsync(cancellationToken);
         }
         catch (DbUpdateConcurrencyException ex)
         {

@@ -1,0 +1,12 @@
+{
+  "stryker-config": {
+    "project": "BudgetManager.Infrastructure.csproj",
+    "test-projects": [
+      "../../tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj"
+    ],
+    "test-runner": "mtp",
+    "coverage-analysis": "perTest",
+    "concurrency": 1,
+    "reporters": ["progress", "html", "json"]
+  }
+}

@@ -8,16 +8,12 @@ internal sealed class AccountConfiguration : IEntityTypeConfiguration<Account>
 {
     public void Configure(EntityTypeBuilder<Account> builder)
     {
-        builder.ConfigureAuditableEntity();
+        builder.ConfigureEntity();
         builder.ConfigureOptimisticConcurrencyToken();
 
         builder.Property(x => x.Name)
                .UseCollation(ApplicationDbContext.StringComparisonCollation)
                .HasMaxLength(Domain.Common.StringPropertyLengths.NameLength)
-               .IsRequired();
-        builder.Property(x => x.IsClosed)
-               .IsRequired();
-        builder.Property(x => x.BankId)
                .IsRequired();
 
         builder.ComplexProperty(

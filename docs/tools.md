@@ -222,7 +222,7 @@ tests\BudgetManager.Web.JsTests\coverage\index.html
 
 Les deux couvertures restent séparées : ReportGenerator consolide les rapports .NET, tandis que Vitest/V8 produit le rapport JavaScript. Le script contrôle `coverage-summary.json` et échoue si aucune ligne JavaScript de production n'a été instrumentée.
 
-Les tests Infrastructure utilisent Testcontainers et nécessitent donc un moteur Docker opérationnel.
+Les tests Infrastructure utilisent Testcontainers par défaut et nécessitent un moteur Docker. La variable `BUDGETMANAGER_SQLSERVER_CONNECTION` permet de les exécuter contre une instance SQL Server existante.
 
 Pour exécuter les tests directement, sans passer par le script `tools/test_solution.bat`, avec génération des résultats TRX et de la couverture Cobertura :
 
@@ -236,19 +236,20 @@ Cette commande utilise Microsoft.Testing.Platform et génère, pour chaque proje
 
 ## `mutation_test_solution.bat`
 
-Le script restaure la version de Stryker.NET fixée dans le manifeste à la racine du dépôt. Il nécessite le SDK .NET 10 ou un SDK compatible avec la cible `net10.0`, le runtime .NET 10 et un accès à NuGet lors de la première restauration. Il ne nécessite ni Docker ni Node.js.
+Le script restaure la version de Stryker.NET fixée dans le manifeste à la racine du dépôt. Il nécessite le SDK .NET 10 ou un SDK compatible avec la cible `net10.0`, le runtime .NET 10 et un accès à NuGet lors de la première restauration. Il ne nécessite ni Node.js ni Docker.
 
 ```bat
 tools\mutation_test_solution.bat --check
 tools\mutation_test_solution.bat --domain
 tools\mutation_test_solution.bat --application
+tools\mutation_test_solution.bat --infrastructure
 ```
 
 `--check` vérifie la restauration et le lancement de l'outil sans effectuer de mutations. C'est l'étape appelée par `configure_desktop.bat`. Sans argument, le script lance la même analyse qu'avec `--domain`. `--help` affiche les options disponibles.
 
-Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Chaque couche conserve ses derniers rapports dans `mutation_results\domain\reports\` ou `mutation_results\application\reports\`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime.
+Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Chaque couche conserve ses derniers rapports dans `mutation_results\domain\reports\`, `mutation_results\application\reports\` ou `mutation_results\infrastructure\reports\`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime. Pour Infrastructure, le script lance Stryker depuis le projet cible avec `InfrastructureMutationTests=true` pour activer le [mode rapide sans SQL Server](testing.md#tests-de-mutation-avec-strykernet).
 
-Le script local ne fixe aucun seuil bloquant. Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique le seuil de 95 % à chaque couche. Voir aussi [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
+Le script local ne fixe aucun seuil bloquant. Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique le seuil de 95 % à Domain et Application et publie le score Infrastructure à titre informatif. Les tests d'intégration SQL restent exécutés par `test_solution.bat --infrastructure` et utilisent Testcontainers par défaut. Voir aussi [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
 
 ---
 

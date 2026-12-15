@@ -8,12 +8,8 @@ internal sealed class ApplicationUserProfilePictureConfiguration : IEntityTypeCo
 {
     public void Configure(EntityTypeBuilder<ApplicationUserProfilePicture> builder)
     {
-        builder.ConfigureAuditable();
-
         builder.HasKey(x => x.UserId);
 
-        builder.Property(x => x.Content)
-               .IsRequired();
         builder.Property(x => x.ContentType)
                .IsRequired()
                .UseCollation(ApplicationDbContext.StringComparisonCollation)

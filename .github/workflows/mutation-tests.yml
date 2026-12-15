@@ -35,7 +35,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'push' || needs.cadence.outputs.due == 'true') }}
     name: Stryker.NET (${{ matrix.layer }})
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -72,5 +72,44 @@ jobs:
         with:
           name: mutation-${{ matrix.layer }}
           path: mutation_results/${{ matrix.layer }}/reports/mutation-report.*
+          if-no-files-found: error
+          retention-days: 14
+
+  mutation-infrastructure:
+    needs: cadence
+    if: ${{ !cancelled() && (github.event_name != 'push' || needs.cadence.outputs.due == 'true') }}
+    name: Stryker.NET (Infrastructure)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore Stryker.NET
+        run: dotnet tool restore --tool-manifest dotnet-tools.json
+
+      - name: Run mutation tests
+        working-directory: src/BudgetManager.Infrastructure
+        env:
+          InfrastructureMutationTests: 'true'
+        run: >-
+          dotnet tool run dotnet-stryker --
+          --skip-version-check
+          --break-on-initial-test-failure
+          --concurrency 2
+          --output "../../mutation_results/Infrastructure"
+
+      - name: Publish mutation reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-Infrastructure
+          path: mutation_results/Infrastructure/reports/mutation-report.*
           if-no-files-found: error
           retention-days: 14

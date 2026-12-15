@@ -52,6 +52,46 @@ public sealed class ProfilePictureProcessorTests
     private readonly ProfilePictureProcessor _processor =
         new();
 
+    [Theory]
+    [InlineData(120, 80)]
+    [InlineData(80, 120)]
+    public void Process_WhenImageIsRectangular_KeepsOnlyTheCenteredSquare(int width, int height)
+    {
+        using var bitmap = new SKBitmap(width, height);
+        using var canvas = new SKCanvas(bitmap);
+        canvas.Clear(SKColors.Black);
+        var size = Math.Min(width, height);
+        using var paint = new SKPaint { Color = SKColors.White };
+        canvas.DrawRect((width - size) / 2f, (height - size) / 2f, size, size, paint);
+        canvas.Flush();
+        using var source = SKImage.FromBitmap(bitmap);
+        using var png = source.Encode(SKEncodedImageFormat.Png, 100);
+        var picture = new UserProfilePicture(png.ToArray(), SupportedPictureFormats.PngContentType);
+
+        var result = _processor.Process(picture, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsValid);
+        using var output = SKBitmap.Decode(result.Value.Content);
+        foreach (var (x, y) in new[] { (16, 16), (496, 16), (16, 496), (496, 496) })
+        {
+            var pixel = output.GetPixel(x, y);
+            Assert.Equal(255, pixel.Alpha);
+            Assert.InRange(pixel.Red, 235, 255);
+            Assert.InRange(pixel.Green, 235, 255);
+            Assert.InRange(pixel.Blue, 235, 255);
+        }
+    }
+
+    [Fact]
+    public void Process_WhenAlreadyCancelled_CancelsBeforeValidatingImageBytes()
+    {
+        using var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        source.Cancel();
+        var picture = new UserProfilePicture([0, 1, 2], SupportedPictureFormats.PngContentType);
+
+        Assert.Throws<OperationCanceledException>(() => _processor.Process(picture, source.Token));
+    }
+
     [Fact]
     public void Process_WhenPngIsValid_Produces512SquareWebp()
     {
@@ -232,8 +272,27 @@ public sealed class ProfilePictureProcessorTests
 
         Assert.Contains(
             result.Errors,
-            x => x.Code ==
-                ErrorCodes.UserProfilePictureInvalid);
+            x => x.Code == ErrorCodes.UserProfilePictureInvalid && x.Message == "Invalid profile picture.");
+    }
+
+    [Fact]
+    public void Process_WhenThePngHeaderIsValidButTheImageDataIsCorrupt_ReturnsInvalidError()
+    {
+        var source = CreateImage(96, 96, SKEncodedImageFormat.Png);
+        var imageData = source.AsSpan().IndexOf("IDAT"u8);
+        Assert.True(imageData >= 0);
+        // Keep the PNG structure and dimensions intact while invalidating the zlib header.
+        source[imageData + 4] = 0xff;
+        using var data = SKData.CreateCopy(source);
+        using var codec = SKCodec.Create(data);
+        Assert.NotNull(codec);
+        Assert.Equal((96, 96), (codec.Info.Width, codec.Info.Height));
+
+        var result = _processor.Process(new UserProfilePicture(source, SupportedPictureFormats.PngContentType),
+            TestContext.Current.CancellationToken);
+
+        var error = Assert.Single(result.Errors);
+        Assert.Equal((ErrorCodes.UserProfilePictureInvalid, "Invalid profile picture."), error);
     }
 
     [Fact]
@@ -267,8 +326,7 @@ public sealed class ProfilePictureProcessorTests
 
         Assert.Contains(
             result.Errors,
-            x => x.Code ==
-                ErrorCodes.UserProfilePictureFormatUnsupported);
+            x => x.Code == ErrorCodes.UserProfilePictureFormatUnsupported && x.Message.Contains("format is not supported", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -304,8 +362,7 @@ public sealed class ProfilePictureProcessorTests
 
         Assert.Contains(
             result.Errors,
-            x => x.Code ==
-                ErrorCodes.UserProfilePictureInvalid);
+            x => x.Code == ErrorCodes.UserProfilePictureInvalid && x.Message.Contains("does not match", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -341,8 +398,7 @@ public sealed class ProfilePictureProcessorTests
 
         Assert.Contains(
             result.Errors,
-            x => x.Code ==
-                ErrorCodes.UserProfilePictureDimensionsTooSmall);
+            x => x.Code == ErrorCodes.UserProfilePictureDimensionsTooSmall && x.Message.Contains("too small", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -378,8 +434,7 @@ public sealed class ProfilePictureProcessorTests
 
         Assert.Contains(
             result.Errors,
-            x => x.Code ==
-                ErrorCodes.UserProfilePictureDimensionsTooLarge);
+            x => x.Code == ErrorCodes.UserProfilePictureDimensionsTooLarge && x.Message.Contains("too large", StringComparison.Ordinal));
     }
 
     [Theory]
