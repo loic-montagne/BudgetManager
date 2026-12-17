@@ -251,13 +251,14 @@ tools\mutation_test_solution.bat --check
 tools\mutation_test_solution.bat --domain
 tools\mutation_test_solution.bat --application
 tools\mutation_test_solution.bat --infrastructure
+tools\mutation_test_solution.bat --web
 ```
 
 `--check` vérifie la restauration et le lancement de l'outil sans effectuer de mutations. C'est l'étape appelée par `configure_desktop.bat`. Sans argument, le script lance la même analyse qu'avec `--domain`. `--help` affiche les options disponibles.
 
-Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Chaque couche conserve ses derniers rapports dans `mutation_results\domain\reports\`, `mutation_results\application\reports\` ou `mutation_results\infrastructure\reports\`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime. Pour Infrastructure, le script lance Stryker depuis le projet cible avec `InfrastructureMutationTests=true` pour activer le [mode rapide sans SQL Server](testing.md#tests-de-mutation-avec-strykernet).
+Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Les derniers rapports restent dans `mutation_results\<couche>\reports\`, où `<couche>` vaut `domain`, `application`, `infrastructure` ou `web`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime. Pour Infrastructure, le script lance Stryker depuis le projet cible avec `InfrastructureMutationTests=true` pour activer le [mode rapide sans SQL Server](testing.md#tests-de-mutation-avec-strykernet).
 
-Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique un seuil bloquant de 95 % aux trois couches. Le script local produit les rapports de diagnostic. Les tests d’intégration SQL sont exécutés par `test_solution.bat --infrastructure` et utilisent Testcontainers par défaut. Consultez aussi [l’interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
+Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique un seuil bloquant de 95 % à Domain, Application, Infrastructure et Web. Le script local produit les rapports de diagnostic. Les tests d’intégration SQL sont exécutés par `test_solution.bat --infrastructure` et utilisent Testcontainers par défaut. Consultez aussi [l’interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
 
 ---
 

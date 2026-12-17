@@ -57,7 +57,7 @@ On every push to `main` or `master` and every pull request, `.github/workflows/c
 
 GitHub Actions publishes the .NET results from `TestResults` and the Vitest coverage report as artifacts.
 
-The [Mutation tests](.github/workflows/mutation-tests.yml) workflow runs Stryker.NET in parallel for Domain, Application and Infrastructure on pull requests targeting `main`, every five commits on `main` and on manual runs. Each layer requires a mutation score of at least **95%**. Infrastructure runs fast tests without SQL Server. See [triggers and reports](docs/en/testing.md#strykernet-in-github-actions).
+The [Mutation tests](.github/workflows/mutation-tests.yml) workflow runs Stryker.NET in parallel for Domain, Application, Infrastructure and Web on pull requests targeting `main`, every five commits on `main` and on manual runs. Each layer requires a mutation score of at least **95%**. Infrastructure and Web mutation tests run without Docker or SQL Server. See [triggers and reports](docs/en/testing.md#strykernet-in-github-actions).
 
 ### Targeted tests
 
@@ -70,4 +70,4 @@ tools\test_solution.bat --web --js --no-open
 
 Without selectors, the script runs every group.
 
-To measure how well tests detect code changes, run `tools\mutation_test_solution.bat --domain`, `tools\mutation_test_solution.bat --application` or `tools\mutation_test_solution.bat --infrastructure` separately. See [mutation testing with Stryker.NET](docs/en/testing.md#mutation-testing-with-strykernet). Stryker runs fast Infrastructure tests without Docker. SQL Server tests run in the regular .NET suite.
+To measure how well tests detect code changes, run `tools\mutation_test_solution.bat` with `--domain`, `--application`, `--infrastructure` or `--web`. Infrastructure and Web mutation tests run without Docker or SQL Server. See [mutation testing with Stryker.NET](docs/en/testing.md#mutation-testing-with-strykernet).

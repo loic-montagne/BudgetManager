@@ -22,8 +22,9 @@ public sealed class IdentityManagePasswordTests
         var model = IdentityTestFactory.Attach(Create(manager));
 
         Assert.IsType<PageResult>(await model.OnGetAsync());
-        Assert.IsType<NotFoundObjectResult>(await model.OnPostAsync());
+        var result = Assert.IsType<NotFoundObjectResult>(await model.OnPostAsync());
 
+        Assert.Equal("Error.UserNotFound", result.Value);
         await manager.DidNotReceiveWithAnyArgs().ChangePasswordAsync(default!, default!, default!);
     }
 
@@ -34,7 +35,9 @@ public sealed class IdentityManagePasswordTests
         manager.GetUserAsync(Arg.Any<System.Security.Claims.ClaimsPrincipal>()).Returns((ApplicationUser?)null);
         var model = IdentityTestFactory.Attach(Create(manager));
 
-        Assert.IsType<NotFoundObjectResult>(await model.OnGetAsync());
+        var result = Assert.IsType<NotFoundObjectResult>(await model.OnGetAsync());
+
+        Assert.Equal("Error.UserNotFound", result.Value);
     }
 
     [Fact]
@@ -90,7 +93,8 @@ public sealed class IdentityManagePasswordTests
         manager.ChangePasswordAsync(user, "old", "new-password").Returns(IdentityResult.Success);
         var localizer = IdentityTestFactory.Localizer();
         localizer["Message.PasswordChanged"].Returns(new LocalizedString("Message.PasswordChanged", "Changed"));
-        var model = IdentityTestFactory.Attach(Create(manager, signIn, localizer));
+        var logger = Substitute.For<ILogger<ChangePasswordModel>>();
+        var model = IdentityTestFactory.Attach(Create(manager, signIn, localizer, logger));
         model.Input = Input();
 
         var result = Assert.IsType<RedirectToPageResult>(await model.OnPostAsync());
@@ -98,6 +102,7 @@ public sealed class IdentityManagePasswordTests
         Assert.Null(result.PageName);
         Assert.Equal("Changed", model.StatusMessage);
         await signIn.Received(1).RefreshSignInAsync(user);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Information, "User changed their password successfully.");
     }
 
     private static ChangePasswordModel.InputModel Input()
@@ -106,10 +111,11 @@ public sealed class IdentityManagePasswordTests
     private static ChangePasswordModel Create(
         UserManager<ApplicationUser> manager,
         SignInManager<ApplicationUser>? signIn = null,
-        IStringLocalizer<SharedResource>? localizer = null)
+        IStringLocalizer<SharedResource>? localizer = null,
+        ILogger<ChangePasswordModel>? logger = null)
         => new(
             manager,
             signIn ?? IdentityTestFactory.SignInManager(manager),
-            Substitute.For<ILogger<ChangePasswordModel>>(),
+            logger ?? Substitute.For<ILogger<ChangePasswordModel>>(),
             localizer ?? IdentityTestFactory.Localizer());
 }

@@ -28,9 +28,11 @@ public sealed class StringExtensionsTests
     public void ToInt_WithInput_ReturnsExpected(string? value, int defaultValue, int expected)
         => Assert.Equal(expected, value.ToInt(defaultValue));
 
-    [Fact]
-    public void ToHtml_WithSpecialCharactersAndLineBreaks_EncodesAndFormats()
-        => Assert.Equal("&lt;b&gt;&amp;&lt;/b&gt;<br/>\r\nline&nbsp;&nbsp;2", "<b>&</b>\nline  2".ToHtml());
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void ToHtml_WithSpecialCharactersAndLineBreaks_EncodesAndFormats(string lineBreak)
+        => Assert.Equal("&lt;b&gt;&amp;&lt;/b&gt;<br/>\r\nline&nbsp;&nbsp;2", $"<b>&</b>{lineBreak}line  2".ToHtml());
 
     [Theory]
     [InlineData(null, "")]
@@ -55,6 +57,16 @@ public sealed class StringExtensionsTests
     }
 
     [Fact]
+    public void ToEnumerableGeneric_WithOnlyRegularValues_DoesNotSetSpecialFlags()
+    {
+        var values = $"12{Constants.SeparatorChar}34".ToEnumerable(int.Parse, out var none, out var all);
+
+        Assert.False(none);
+        Assert.False(all);
+        Assert.Equal([12, 34], values);
+    }
+
+    [Fact]
     public void ToEnumerableGeneric_WithNullConverter_Throws()
-        => Assert.Throws<ArgumentNullException>(() => "1".ToEnumerable<int>(null!, out _, out _).ToArray());
+        => Assert.Throws<ArgumentNullException>("converterSelector", () => "1".ToEnumerable<int>(null!, out _, out _).ToArray());
 }

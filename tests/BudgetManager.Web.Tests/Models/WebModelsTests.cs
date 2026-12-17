@@ -28,6 +28,18 @@ public sealed class WebModelsTests
     }
 
     [Fact]
+    public void UserFormModel_InitialFieldsAndActivationStatusAreBlank()
+    {
+        var model = new UserFormModel();
+
+        Assert.Empty(model.Email);
+        Assert.Empty(model.FirstName);
+        Assert.Empty(model.LastName);
+        Assert.Empty(model.Role);
+        Assert.Empty(model.ActivationStatus);
+    }
+
+    [Fact]
     public void FormModels_Defaults_AreSafeForBinding()
     {
         Assert.NotNull(new AccountFormModel().Banks);

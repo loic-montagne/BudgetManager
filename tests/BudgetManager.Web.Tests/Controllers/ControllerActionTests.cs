@@ -33,6 +33,7 @@ public sealed class ControllerActionTests
         Assert.IsType<ViewResult>(controller.Index());
         var partial = Assert.IsType<PartialViewResult>(controller.GetAddPartial());
         Assert.Equal("_BudgetCategoryPartial", partial.ViewName);
+        Assert.False(Assert.IsType<bool>(partial.ViewData["Edit"]));
         Assert.IsType<BudgetCategoryFormModel>(partial.Model);
     }
 
@@ -42,6 +43,7 @@ public sealed class ControllerActionTests
         var account = Attach(new AccountController(Sender(), Localizer(), Errors()));
         var bank = Attach(new BankController(Sender(), Localizer(), Errors()));
         var category = Attach(new BudgetCategoryController(Sender(), Localizer(), Errors()));
+        var budget = Attach(new BudgetController(Sender(), Localizer(), Errors()));
         var user = Attach(new UserController(Options.Create(new IdentityTokenOptions { AccountActivationLifetime = TimeSpan.FromDays(7), EmailChangeLifetime = TimeSpan.FromDays(1), PasswordResetLifetime = TimeSpan.FromHours(1) }), Substitute.For<BudgetManager.Application.Abstractions.Localization.IDateTimeLocalizer>(), Sender(), Localizer(), Errors()));
         await Assert.ThrowsAsync<ArgumentNullException>(() => account.PostAdd(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => account.PostEdit(null!));
@@ -49,6 +51,9 @@ public sealed class ControllerActionTests
         await Assert.ThrowsAsync<ArgumentNullException>(() => bank.PostEdit(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => category.PostAdd(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => category.PostEdit(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>("model", () => budget.Create(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>("model", () => budget.Update(null!));
+        await Assert.ThrowsAsync<ArgumentNullException>("model", () => budget.AssociateCategories(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => user.PostAdd(null!));
         await Assert.ThrowsAsync<ArgumentNullException>(() => user.PostEdit(null!));
     }

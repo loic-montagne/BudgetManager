@@ -15,6 +15,7 @@ using BudgetManager.Web.Services;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.Extensions.Localization;
 using NSubstitute;
 using Xunit;
@@ -40,7 +41,7 @@ public sealed class EditPartialControllerTests
 
         Assert.IsType<ViewResult>(await controller.Index());
 
-        var banks = Assert.IsAssignableFrom<IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>>(controller.ViewData["BanksList"]);
+        var banks = Assert.IsAssignableFrom<IEnumerable<SelectListItem>>(controller.ViewData["BanksList"]);
         Assert.Equal(["Alpha", "Beta"], banks.Select(x => x.Text));
         Assert.Equal([alpha.ToString(), beta.ToString()], banks.Select(x => x.Value));
     }
@@ -50,14 +51,19 @@ public sealed class EditPartialControllerTests
     {
         var sender = SenderWithoutBankList();
         var localizer = Localizer();
-        localizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
+        localizer["Value.All.Masculine"].Returns(new LocalizedString("Value.All.Masculine", "All accounts"));
+        localizer["Value.Active.Masculine.Plurial"].Returns(new LocalizedString("Value.Active.Masculine.Plurial", "Active accounts"));
+        localizer["Value.Closed.Masculine.Plurial"].Returns(new LocalizedString("Value.Closed.Masculine.Plurial", "Closed accounts"));
         var controller = Attach(new AccountController(sender, localizer, Errors()));
 
         Assert.IsType<ViewResult>(await controller.Index());
 
-        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>>(controller.ViewData["BanksList"]));
-        var states = Assert.IsAssignableFrom<IEnumerable<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>>(controller.ViewData["StatesList"]);
-        Assert.Equal(["", "false", "true"], states.Select(x => x.Value));
+        Assert.Empty(Assert.IsAssignableFrom<IEnumerable<SelectListItem>>(controller.ViewData["BanksList"]));
+        var states = Assert.IsAssignableFrom<IEnumerable<SelectListItem>>(controller.ViewData["StatesList"]);
+        Assert.Collection(states,
+            state => Assert.Equal(("", "All accounts"), (state.Value, state.Text)),
+            state => Assert.Equal(("false", "Active accounts"), (state.Value, state.Text)),
+            state => Assert.Equal(("true", "Closed accounts"), (state.Value, state.Text)));
     }
 
     [Fact]
@@ -86,6 +92,7 @@ public sealed class EditPartialControllerTests
 
         var result = Assert.IsType<PartialViewResult>(await controller.GetAddPartial());
 
+        Assert.Equal("_AccountPartial", result.ViewName);
         var account = Assert.IsType<AccountFormModel>(result.Model);
         Assert.Equal(first, account.BankId);
         Assert.Equal(first.ToString(), account.Banks.First().Value);
@@ -118,8 +125,10 @@ public sealed class EditPartialControllerTests
         return sender;
     }
 
-    [Fact]
-    public async Task AccountEdit_WhenAuditNamesAreBlank_DisplaysSystemForBothActors()
+    [Theory]
+    [InlineData("", " ")]
+    [InlineData(" ", "")]
+    public async Task AccountEdit_WhenAuditNamesAreBlank_DisplaysSystemForBothActors(string creator, string updater)
     {
         var sender = Substitute.For<ISender>();
         var localizer = Localizer();
@@ -128,7 +137,7 @@ public sealed class EditPartialControllerTests
         var bank = new AccountBankDto(Guid.NewGuid(), "Bank", "ABCDEFGH");
         sender.Send(Arg.Any<GetAccountByIdQuery>(), TestContext.Current.CancellationToken)
             .Returns(new AccountByIdDto(id, "Checking", false, "FR761", bank,
-                Guid.Empty, "", DateTimeOffset.UtcNow, Guid.Empty, " ", DateTimeOffset.UtcNow));
+                Guid.Empty, creator, DateTimeOffset.UtcNow, Guid.Empty, updater, DateTimeOffset.UtcNow));
         sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken)
             .Returns(Array.Empty<BudgetManager.Application.Features.Bank.GetAll.BankDto>());
         var controller = Attach(new AccountController(sender, localizer, Errors()));
@@ -221,12 +230,14 @@ public sealed class EditPartialControllerTests
         var sender = Substitute.For<ISender>();
         var accountId = Guid.NewGuid();
         var bankId = Guid.NewGuid();
+        var createdOn = new DateTimeOffset(2026, 12, 1, 10, 0, 0, TimeSpan.Zero);
+        var updatedOn = createdOn.AddDays(1);
         sender.Send(Arg.Any<GetAccountByIdQuery>(), TestContext.Current.CancellationToken)
             .Returns(new AccountByIdDto(
                 accountId, "Checking", false, "FR761",
                 new AccountBankDto(bankId, "Beta", "BBBBBBBB"),
-                Guid.NewGuid(), "Creator", DateTimeOffset.UtcNow,
-                Guid.NewGuid(), "Updater", DateTimeOffset.UtcNow));
+                Guid.NewGuid(), "Creator", createdOn,
+                Guid.NewGuid(), "Updater", updatedOn));
         sender.Send(Arg.Any<GetAllBanksQuery>(), TestContext.Current.CancellationToken)
             .Returns(new[]
             {
@@ -245,6 +256,10 @@ public sealed class EditPartialControllerTests
         Assert.Equal("FR761", model.Iban);
         Assert.Equal(bankId, model.BankId);
         Assert.Equal(new[] { "Alpha", "Beta" }, model.Banks.Select(x => x.Text));
+        Assert.Equal("Creator", model.CreatedBy);
+        Assert.Equal(createdOn, model.CreatedOn);
+        Assert.Equal("Updater", model.UpdatedBy);
+        Assert.Equal(updatedOn, model.UpdatedOn);
     }
 
     private static IStringLocalizer<SharedResource> Localizer()

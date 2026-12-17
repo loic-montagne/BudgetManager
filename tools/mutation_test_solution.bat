@@ -19,6 +19,11 @@ if /i "%~1"=="--infrastructure" (
     set "REPORT_DIR=infrastructure"
     goto :restore
 )
+if /i "%~1"=="--web" (
+    set "LAYER=Web"
+    set "REPORT_DIR=web"
+    goto :restore
+)
 if not "%~1"=="" goto :invalid
 
 :restore
@@ -56,7 +61,7 @@ call :help
 exit /b 2
 
 :help
-echo Usage : tools\mutation_test_solution.bat [--domain ^| --application ^| --infrastructure ^| --check ^| --help]
+echo Usage : tools\mutation_test_solution.bat [--domain ^| --application ^| --infrastructure ^| --web ^| --check ^| --help]
 echo Sans argument, analyse la couche Domain.
 echo --check restaure et verifie Stryker.NET sans lancer les mutations.
 exit /b 0

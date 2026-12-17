@@ -1,6 +1,7 @@
 using BudgetManager.Infrastructure.Identity;
 using BudgetManager.Web.Areas.Identity.Pages.Account;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.Extensions.Localization;
 using Microsoft.Extensions.Logging;
@@ -12,9 +13,9 @@ namespace BudgetManager.Web.Tests.Areas.Identity;
 public sealed class IdentityLoginFlowTests
 {
     [Theory]
-    [InlineData(null)]
-    [InlineData("External sign-in failed")]
-    public async Task Login_Get_ClearsExternalSessionAndDisplaysOnlyPendingError(string? error)
+    [InlineData(null, null, "/")]
+    [InlineData("External sign-in failed", "/Budget/Create", "/Budget/Create")]
+    public async Task Login_Get_ClearsExternalSessionAndDisplaysOnlyPendingError(string? error, string? destination, string expectedDestination)
     {
         var manager = IdentityTestFactory.UserManager();
         var model = IdentityTestFactory.Attach(CreateLogin(manager, IdentityTestFactory.SignInManager(manager)));
@@ -23,10 +24,11 @@ public sealed class IdentityLoginFlowTests
         services.GetService(typeof(Microsoft.AspNetCore.Authentication.IAuthenticationService)).Returns(authentication);
         model.HttpContext.RequestServices = services;
         model.ErrorMessage = error;
+        model.Url = RootUrl();
 
-        await model.OnGetAsync("/Budget/Create");
+        await model.OnGetAsync(destination!);
 
-        Assert.Equal("/Budget/Create", model.ReturnUrl);
+        Assert.Equal(expectedDestination, model.ReturnUrl);
         Assert.Equal(error is null, model.ModelState.IsValid);
         if (error is not null)
             Assert.Equal(error, Assert.Single(model.ModelState[string.Empty]!.Errors).ErrorMessage);
@@ -71,11 +73,13 @@ public sealed class IdentityLoginFlowTests
     {
         var manager = IdentityTestFactory.UserManager();
         var signIn = IdentityTestFactory.SignInManager(manager);
-        signIn.GetTwoFactorAuthenticationUserAsync().Returns(IdentityTestFactory.User());
         signIn.TwoFactorAuthenticatorSignInAsync("123456", false, true)
             .Returns(Microsoft.AspNetCore.Identity.SignInResult.Failed);
+        var user = IdentityTestFactory.User();
+        signIn.GetTwoFactorAuthenticationUserAsync().Returns(user);
+        var logger = Substitute.For<ILogger<LoginWith2faModel>>();
         var model = IdentityTestFactory.Attach(new LoginWith2faModel(
-            signIn, manager, Substitute.For<ILogger<LoginWith2faModel>>(), IdentityTestFactory.Localizer()));
+            signIn, manager, logger, IdentityTestFactory.Localizer()));
         model.Input = new LoginWith2faModel.InputModel { TwoFactorCode = "123 456", RememberMachine = true };
         model.Url = Substitute.For<Microsoft.AspNetCore.Mvc.IUrlHelper>();
         model.Url.Content("~/").Returns("/");
@@ -84,6 +88,7 @@ public sealed class IdentityLoginFlowTests
 
         Assert.Equal("Error.InvalidAuthenticatorCode", Assert.Single(model.ModelState[string.Empty]!.Errors).ErrorMessage);
         Assert.Equal(0, model.Response.Headers.SetCookie.Count);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Warning, $"Invalid authenticator code entered for user with ID '{user.Id}'.");
     }
 
     [Fact]
@@ -101,20 +106,26 @@ public sealed class IdentityLoginFlowTests
         await signIn.DidNotReceiveWithAnyArgs().PasswordSignInAsync(default(string)!, default(string)!, default, default);
     }
 
-    [Fact]
-    public async Task Login_OnPostWhenPasswordSucceeds_RedirectsLocally()
+    [Theory]
+    [InlineData(null, "/")]
+    [InlineData("/home", "/home")]
+    public async Task Login_OnSuccess_RestoresLocalDestinationAndPreferredLanguage(string? destination, string expectedDestination)
     {
         var manager = IdentityTestFactory.UserManager();
         var signIn = IdentityTestFactory.SignInManager(manager);
         var user = IdentityTestFactory.User();
         manager.FindByEmailAsync(user.Email!).Returns(user);
         signIn.PasswordSignInAsync(user.Email!, "pwd", true, true).Returns(Microsoft.AspNetCore.Identity.SignInResult.Success);
-        var model = IdentityTestFactory.Attach(CreateLogin(manager, signIn));
+        var logger = Substitute.For<ILogger<LoginModel>>();
+        var model = IdentityTestFactory.Attach(CreateLogin(manager, signIn, logger: logger));
         model.Input = new LoginModel.InputModel { Email = user.Email!, Password = "pwd", RememberMe = true };
+        model.Url = RootUrl();
 
-        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.LocalRedirectResult>(await model.OnPostAsync("/home"));
+        var result = Assert.IsType<LocalRedirectResult>(await model.OnPostAsync(destination!));
 
-        Assert.Equal("/home", result.Url);
+        Assert.Equal(expectedDestination, result.Url);
+        Assert.Contains(user.PreferredCulture, Assert.Single(model.Response.Headers.SetCookie));
+        IdentityTestFactory.AssertLog(logger, LogLevel.Information, "User logged in.");
     }
 
     [Fact]
@@ -139,12 +150,14 @@ public sealed class IdentityLoginFlowTests
         var signIn = IdentityTestFactory.SignInManager(manager);
         signIn.PasswordSignInAsync("user@example.test", "pwd", false, true)
             .Returns(Microsoft.AspNetCore.Identity.SignInResult.LockedOut);
-        var model = IdentityTestFactory.Attach(CreateLogin(manager, signIn));
+        var logger = Substitute.For<ILogger<LoginModel>>();
+        var model = IdentityTestFactory.Attach(CreateLogin(manager, signIn, logger: logger));
         model.Input = new LoginModel.InputModel { Email = "user@example.test", Password = "pwd" };
 
         var result = Assert.IsType<Microsoft.AspNetCore.Mvc.RedirectToPageResult>(await model.OnPostAsync("/"));
 
         Assert.Equal("./Lockout", result.PageName);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Warning, "User account locked out.");
     }
 
     [Fact]
@@ -165,19 +178,22 @@ public sealed class IdentityLoginFlowTests
         Assert.Contains(model.ModelState[string.Empty]!.Errors, x => x.ErrorMessage == "Not activated");
     }
 
-    [Fact]
-    public async Task Login_OnPostWithInvalidPassword_UsesRemainingAttempts()
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 4)]
+    public async Task Login_OnPostWithInvalidPassword_UsesRemainingAttempts(bool userExists, int remainingAttempts)
     {
         var manager = IdentityTestFactory.UserManager();
         var signIn = IdentityTestFactory.SignInManager(manager);
         var localizer = IdentityTestFactory.Localizer();
         var user = IdentityTestFactory.User();
         manager.Options.Lockout.MaxFailedAccessAttempts = 5;
-        manager.FindByEmailAsync(user.Email!).Returns(user);
+        manager.FindByEmailAsync(user.Email!).Returns(userExists ? user : null);
         manager.GetAccessFailedCountAsync(user).Returns(2);
         signIn.PasswordSignInAsync(user.Email!, "pwd", false, true).Returns(Microsoft.AspNetCore.Identity.SignInResult.Failed);
-        localizer["Error.InvalidLoginRemainingAttempts", 3]
-            .Returns(new LocalizedString("Error.InvalidLoginRemainingAttempts", "3 attempts"));
+        var message = $"{remainingAttempts} attempts";
+        localizer["Error.InvalidLoginRemainingAttempts", remainingAttempts]
+            .Returns(new LocalizedString("Error.InvalidLoginRemainingAttempts", message));
 
         var model = IdentityTestFactory.Attach(CreateLogin(manager, signIn, localizer));
         model.Input = new LoginModel.InputModel { Email = user.Email!, Password = "pwd" };
@@ -185,7 +201,7 @@ public sealed class IdentityLoginFlowTests
         var result = await model.OnPostAsync("/");
 
         Assert.IsType<PageResult>(result);
-        Assert.Contains(model.ModelState[string.Empty]!.Errors, x => x.ErrorMessage == "3 attempts");
+        Assert.Equal(message, Assert.Single(model.ModelState[string.Empty]!.Errors).ErrorMessage);
     }
 
     [Fact]
@@ -197,11 +213,15 @@ public sealed class IdentityLoginFlowTests
         var model = IdentityTestFactory.Attach(new LoginWith2faModel(
             signIn, manager, Substitute.For<ILogger<LoginWith2faModel>>(), IdentityTestFactory.Localizer()));
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnGetAsync(false));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnGetAsync(false));
+
+        Assert.Equal("Unable to load two-factor authentication user.", error.Message);
     }
 
-    [Fact]
-    public async Task LoginWith2fa_WhenSuccessful_ForwardsRememberOptionsAndRestoresRequestedPage()
+    [Theory]
+    [InlineData(null, "/")]
+    [InlineData("/Budget/Create", "/Budget/Create")]
+    public async Task LoginWith2fa_OnSuccess_RestoresDestinationAndPreferredLanguage(string? destination, string expectedDestination)
     {
         var manager = IdentityTestFactory.UserManager();
         var signIn = IdentityTestFactory.SignInManager(manager);
@@ -209,14 +229,18 @@ public sealed class IdentityLoginFlowTests
         signIn.GetTwoFactorAuthenticationUserAsync().Returns(user);
         signIn.TwoFactorAuthenticatorSignInAsync("123456", true, false)
             .Returns(Microsoft.AspNetCore.Identity.SignInResult.Success);
+        var logger = Substitute.For<ILogger<LoginWith2faModel>>();
         var model = IdentityTestFactory.Attach(new LoginWith2faModel(
-            signIn, manager, Substitute.For<ILogger<LoginWith2faModel>>(), IdentityTestFactory.Localizer()));
+            signIn, manager, logger, IdentityTestFactory.Localizer()));
         model.Input = new LoginWith2faModel.InputModel { TwoFactorCode = "123-456", RememberMachine = false };
+        model.Url = RootUrl();
 
-        var result = await model.OnPostAsync(true, "/Budget/Create");
+        var result = await model.OnPostAsync(true, destination!);
 
-        Assert.Equal("/Budget/Create", Assert.IsType<Microsoft.AspNetCore.Mvc.LocalRedirectResult>(result).Url);
+        Assert.Equal(expectedDestination, Assert.IsType<LocalRedirectResult>(result).Url);
         Assert.Contains("fr-FR", model.Response.Headers.SetCookie.ToString());
+        await signIn.Received(1).TwoFactorAuthenticatorSignInAsync("123456", true, false);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Information, $"User with ID '{user.Id}' logged in with 2fa.");
     }
 
     [Fact]
@@ -229,8 +253,9 @@ public sealed class IdentityLoginFlowTests
             signIn, manager, Substitute.For<ILogger<LoginWith2faModel>>(), IdentityTestFactory.Localizer()));
         model.Input = new LoginWith2faModel.InputModel { TwoFactorCode = "123456" };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnPostAsync(false, "/"));
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnPostAsync(false, "/"));
 
+        Assert.Equal("Unable to load two-factor authentication user.", error.Message);
         await signIn.DidNotReceiveWithAnyArgs().TwoFactorAuthenticatorSignInAsync(default!, false, false);
     }
 
@@ -244,9 +269,11 @@ public sealed class IdentityLoginFlowTests
             signIn, manager, Substitute.For<ILogger<LoginWithRecoveryCodeModel>>(), IdentityTestFactory.Localizer()));
         model.Input = new LoginWithRecoveryCodeModel.InputModel { RecoveryCode = "abcd1234" };
 
-        await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnGetAsync());
-        await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnPostAsync());
+        var getError = await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnGetAsync());
+        var postError = await Assert.ThrowsAsync<InvalidOperationException>(() => model.OnPostAsync());
 
+        Assert.Equal("Unable to load two-factor authentication user.", getError.Message);
+        Assert.Equal("Unable to load two-factor authentication user.", postError.Message);
         await signIn.DidNotReceiveWithAnyArgs().TwoFactorRecoveryCodeSignInAsync(default!);
     }
 
@@ -272,13 +299,15 @@ public sealed class IdentityLoginFlowTests
         var user = IdentityTestFactory.User();
         signIn.GetTwoFactorAuthenticationUserAsync().Returns(user);
         signIn.TwoFactorAuthenticatorSignInAsync("123456", false, false).Returns(Microsoft.AspNetCore.Identity.SignInResult.LockedOut);
+        var logger = Substitute.For<ILogger<LoginWith2faModel>>();
         var model = IdentityTestFactory.Attach(new LoginWith2faModel(
-            signIn, manager, Substitute.For<ILogger<LoginWith2faModel>>(), IdentityTestFactory.Localizer()));
+            signIn, manager, logger, IdentityTestFactory.Localizer()));
         model.Input = new LoginWith2faModel.InputModel { TwoFactorCode = "123 456" };
 
         var result = Assert.IsType<Microsoft.AspNetCore.Mvc.RedirectToPageResult>(await model.OnPostAsync(false, "/"));
 
         Assert.Equal("./Lockout", result.PageName);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Warning, $"User with ID '{user.Id}' account locked out.");
     }
 
     [Fact]
@@ -292,8 +321,9 @@ public sealed class IdentityLoginFlowTests
         manager.GetUserIdAsync(user).Returns(user.Id.ToString());
         var localizer = IdentityTestFactory.Localizer();
         localizer["Error.InvalidRecoveryCode"].Returns(new LocalizedString("Error.InvalidRecoveryCode", "Invalid"));
+        var logger = Substitute.For<ILogger<LoginWithRecoveryCodeModel>>();
         var model = IdentityTestFactory.Attach(new LoginWithRecoveryCodeModel(
-            signIn, manager, Substitute.For<ILogger<LoginWithRecoveryCodeModel>>(), localizer));
+            signIn, manager, logger, localizer));
         model.Input = new LoginWithRecoveryCodeModel.InputModel { RecoveryCode = "abcd 1234" };
 
         var result = await model.OnPostAsync();
@@ -301,6 +331,7 @@ public sealed class IdentityLoginFlowTests
         Assert.IsType<PageResult>(result);
         await signIn.Received(1).TwoFactorRecoveryCodeSignInAsync("abcd1234");
         Assert.Equal("Invalid", Assert.Single(model.ModelState[string.Empty]!.Errors).ErrorMessage);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Warning, $"Invalid recovery code entered for user with ID '{user.Id}'");
     }
 
     [Fact]
@@ -311,18 +342,50 @@ public sealed class IdentityLoginFlowTests
         var user = IdentityTestFactory.User();
         signIn.GetTwoFactorAuthenticationUserAsync().Returns(user);
         signIn.TwoFactorRecoveryCodeSignInAsync("abcd1234").Returns(Microsoft.AspNetCore.Identity.SignInResult.LockedOut);
+        var logger = Substitute.For<ILogger<LoginWithRecoveryCodeModel>>();
         var model = IdentityTestFactory.Attach(new LoginWithRecoveryCodeModel(
-            signIn, manager, Substitute.For<ILogger<LoginWithRecoveryCodeModel>>(), IdentityTestFactory.Localizer()));
+            signIn, manager, logger, IdentityTestFactory.Localizer()));
         model.Input = new LoginWithRecoveryCodeModel.InputModel { RecoveryCode = "abcd1234" };
 
         var result = Assert.IsType<Microsoft.AspNetCore.Mvc.RedirectToPageResult>(await model.OnPostAsync());
 
         Assert.Equal("./Lockout", result.PageName);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Warning, "User account locked out.");
+    }
+
+    [Theory]
+    [InlineData(null, "/")]
+    [InlineData("/Budget/Create", "/Budget/Create")]
+    public async Task RecoveryCode_OnSuccess_RestoresDestinationAndPreferredLanguage(string? destination, string expectedDestination)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var signIn = IdentityTestFactory.SignInManager(manager);
+        var user = IdentityTestFactory.User();
+        signIn.GetTwoFactorAuthenticationUserAsync().Returns(user);
+        signIn.TwoFactorRecoveryCodeSignInAsync("abcd1234").Returns(Microsoft.AspNetCore.Identity.SignInResult.Success);
+        var logger = Substitute.For<ILogger<LoginWithRecoveryCodeModel>>();
+        var model = IdentityTestFactory.Attach(new LoginWithRecoveryCodeModel(signIn, manager, logger, IdentityTestFactory.Localizer()));
+        model.Input = new LoginWithRecoveryCodeModel.InputModel { RecoveryCode = "abcd 1234" };
+        model.Url = RootUrl();
+
+        var result = Assert.IsType<LocalRedirectResult>(await model.OnPostAsync(destination!));
+
+        Assert.Equal(expectedDestination, result.Url);
+        Assert.Contains(user.PreferredCulture, Assert.Single(model.Response.Headers.SetCookie));
+        IdentityTestFactory.AssertLog(logger, LogLevel.Information, $"User with ID '{user.Id}' logged in with a recovery code.");
+    }
+
+    private static IUrlHelper RootUrl()
+    {
+        var urls = Substitute.For<IUrlHelper>();
+        urls.Content("~/").Returns("/");
+        return urls;
     }
 
     private static LoginModel CreateLogin(
         UserManager<ApplicationUser> manager,
         SignInManager<ApplicationUser> signIn,
-        IStringLocalizer<SharedResource>? localizer = null)
-        => new(manager, signIn, Substitute.For<ILogger<LoginModel>>(), localizer ?? IdentityTestFactory.Localizer());
+        IStringLocalizer<SharedResource>? localizer = null,
+        ILogger<LoginModel>? logger = null)
+        => new(manager, signIn, logger ?? Substitute.For<ILogger<LoginModel>>(), localizer ?? IdentityTestFactory.Localizer());
 }

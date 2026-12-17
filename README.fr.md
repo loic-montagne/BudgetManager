@@ -65,7 +65,7 @@ Le workflow `.github/workflows/ci.yml` restaure les dépendances .NET et npm, co
 
 Les résultats .NET générés dans `TestResults` et le rapport de couverture JavaScript généré par Vitest sont publiés comme artefacts GitHub Actions.
 
-Le workflow [Mutation tests](.github/workflows/mutation-tests.yml) exécute Stryker.NET en parallèle sur Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` ou sur déclenchement manuel. Chaque couche doit atteindre un score de mutation d’au moins **95 %**. Infrastructure utilise les tests rapides sans SQL Server. Consultez les [règles de déclenchement et les rapports](docs/fr/testing.md#strykernet-dans-github-actions).
+Le workflow [Mutation tests](.github/workflows/mutation-tests.yml) exécute Stryker.NET en parallèle sur Domain, Application, Infrastructure et Web à chaque pull request vers `main`, tous les cinq commits sur `main` ou sur déclenchement manuel. Chaque couche doit atteindre un score de mutation d’au moins **95 %**. Les tests de mutation Infrastructure et Web s'exécutent sans Docker ni SQL Server. Consultez les [règles de déclenchement et les rapports](docs/fr/testing.md#strykernet-dans-github-actions).
 
 
 ### Tests ciblés
@@ -81,6 +81,4 @@ tools\test_solution.bat --web --js --no-open
 
 Sans sélecteur, tous les groupes de tests sont exécutés.
 
-Pour évaluer la capacité des tests Domain, Application et Infrastructure à détecter des modifications du code, lancez séparément
-`tools\mutation_test_solution.bat --domain`, `tools\mutation_test_solution.bat --application` ou `tools\mutation_test_solution.bat --infrastructure`. Voir les [tests de mutation avec Stryker.NET](docs/fr/testing.md#tests-de-mutation-avec-strykernet).
-Stryker utilise les tests rapides d'Infrastructure sans Docker. Les tests SQL Server font partie de la suite .NET classique.
+Pour évaluer la capacité des tests à détecter des modifications du code, lancez `tools\mutation_test_solution.bat` avec `--domain`, `--application`, `--infrastructure` ou `--web`. Les tests de mutation Infrastructure et Web s'exécutent sans Docker ni SQL Server. Voir les [tests de mutation avec Stryker.NET](docs/fr/testing.md#tests-de-mutation-avec-strykernet).

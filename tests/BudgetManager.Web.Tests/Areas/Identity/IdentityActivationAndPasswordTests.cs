@@ -5,6 +5,8 @@ using BudgetManager.Application.Exceptions;
 using BudgetManager.Application.Email;
 using BudgetManager.Application.Email.Templates;
 using BudgetManager.Application.Features.User.Activate;
+using BudgetManager.Application.Features.User.SendActivationEmail;
+using BudgetManager.Infrastructure.Configuration;
 using BudgetManager.Infrastructure.Identity;
 using BudgetManager.Web.Areas.Identity.Pages.Account;
 using BudgetManager.Web.Services;
@@ -12,7 +14,9 @@ using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Localization;
+using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 
@@ -32,6 +36,24 @@ public sealed class IdentityActivationAndPasswordTests
 
         Assert.Equal("Message.EmailConfirmationError", model.StatusMessage);
         await manager.DidNotReceiveWithAnyArgs().ConfirmEmailAsync(default!, default!);
+    }
+
+    [Theory]
+    [InlineData(true, "Message.EmailConfirmed")]
+    [InlineData(false, "Message.EmailConfirmationError")]
+    public async Task ConfirmEmail_ReportsTheResultOfConfirmingTheDecodedToken(bool accepted, string expectedMessage)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.FindByIdAsync(user.Id.ToString()).Returns(user);
+        manager.ConfirmEmailAsync(user, "test-token").Returns(accepted ? IdentityResult.Success : IdentityResult.Failed(new IdentityError()));
+        var model = IdentityTestFactory.Attach(new ConfirmEmailModel(manager, IdentityTestFactory.Localizer()));
+
+        var result = await model.OnGetAsync(user.Id.ToString(), "dGVzdC10b2tlbg");
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal(expectedMessage, model.StatusMessage);
+        await manager.Received(1).ConfirmEmailAsync(user, "test-token");
     }
 
     [Fact]
@@ -77,6 +99,36 @@ public sealed class IdentityActivationAndPasswordTests
         Assert.Equal("Expired link", Assert.Single(model.ModelState[string.Empty]!.Errors).ErrorMessage);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("***")]
+    public void ResetPassword_WithMissingOrMalformedCode_ReturnsLocalizedError(string? code)
+    {
+        var model = new ResetPasswordModel(IdentityTestFactory.UserManager(), IdentityTestFactory.Localizer());
+
+        var result = Assert.IsType<BadRequestObjectResult>(model.OnGet(code!));
+
+        Assert.Equal("Error.PasswordResetCodeRequired", result.Value);
+    }
+
+    [Fact]
+    public async Task ResetPassword_WhenAccepted_RedirectsToConfirmation()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.FindByEmailAsync(user.Email!).Returns(user);
+        manager.ResetPasswordAsync(user, "test-token", "TestPassword!234").Returns(IdentityResult.Success);
+        var model = IdentityTestFactory.Attach(new ResetPasswordModel(manager, IdentityTestFactory.Localizer()));
+        model.Input = new ResetPasswordModel.InputModel
+        {
+            Email = user.Email!, Code = "test-token", Password = "TestPassword!234", ConfirmPassword = "TestPassword!234"
+        };
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostAsync());
+
+        Assert.Equal("./ResetPasswordConfirmation", result.PageName);
+    }
+
     [Fact]
     public async Task ResendConfirmation_ConfirmedUser_ReturnsPublicMessageWithoutSending()
     {
@@ -94,6 +146,100 @@ public sealed class IdentityActivationAndPasswordTests
 
         Assert.Equal("Message.AccountActivationEmailSent", model.StatusMessage);
         Assert.Empty(sender.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task ResendConfirmation_PendingUser_RequestsAConfirmationLinkAndShowsPublicMessage()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.FindByEmailAsync(user.Email!).Returns(user);
+        manager.IsEmailConfirmedAsync(user).Returns(false);
+        var sender = Substitute.For<ISender>();
+        var localizer = IdentityTestFactory.Localizer();
+        localizer["Email.ActivateAccount.Subject"].Returns(new LocalizedString("Email.ActivateAccount.Subject", "Activate your account"));
+        var options = Options.Create(new IdentityTokenOptions
+        {
+            AccountActivationLifetime = TimeSpan.FromDays(7),
+            EmailChangeLifetime = TimeSpan.FromDays(1),
+            PasswordResetLifetime = TimeSpan.FromHours(1)
+        });
+        var model = IdentityTestFactory.Attach(new ResendEmailConfirmationModel(sender, manager, localizer, options));
+        model.Input = new ResendEmailConfirmationModel.InputModel { Email = user.Email! };
+
+        var result = await model.OnPostAsync();
+
+        Assert.IsType<PageResult>(result);
+        Assert.Equal("Message.AccountActivationEmailSent", model.StatusMessage);
+        var arguments = Assert.Single(sender.ReceivedCalls()).GetArguments();
+        var command = Assert.IsType<SendUserActivationEmailCommand>(arguments[0]);
+        Assert.Equal(user.Id, command.Id);
+        Assert.Equal("/Account/ActivateAccount", command.ActivationPageName);
+        Assert.Equal("Identity", new RouteValueDictionary(command.RouteValues)["area"]);
+        Assert.Equal(TimeSpan.FromDays(7), command.TokenLifetime);
+        Assert.Equal("Activate your account", command.Subject);
+        Assert.Equal(TestContext.Current.CancellationToken, arguments[1]);
+    }
+
+    [Fact]
+    public void ActivateAccount_WithoutActivationCode_ReturnsLocalizedError()
+    {
+        var model = new ActivateAccountModel(IdentityTestFactory.UserManager(), Substitute.For<ISender>(),
+            IdentityTestFactory.Localizer(), Substitute.For<IBusinessErrorLocalizer>());
+
+        var result = Assert.IsType<BadRequestObjectResult>(model.OnGet());
+
+        Assert.Equal("Error.ActivationCodeRequired", result.Value);
+    }
+
+    [Fact]
+    public async Task ActivateAccount_WhenAccepted_RedirectsToConfirmation()
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.FindByEmailAsync(user.Email!).Returns(user);
+        var sender = Substitute.For<ISender>();
+        var model = IdentityTestFactory.Attach(new ActivateAccountModel(manager, sender, IdentityTestFactory.Localizer(),
+            Substitute.For<IBusinessErrorLocalizer>()));
+        model.Input = new ActivateAccountModel.InputModel
+        {
+            Email = user.Email!, ActivationCode = "test-token", Password = "TestPassword!234", ConfirmPassword = "TestPassword!234"
+        };
+
+        var result = Assert.IsType<RedirectToPageResult>(await model.OnPostAsync());
+
+        Assert.Equal("./ActivateAccountConfirmation", result.PageName);
+        await sender.Received(1).Send(new ActivateUserCommand(user.Id, "test-token", "TestPassword!234", "TestPassword!234"),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Theory]
+    [InlineData("The activation request expired", true)]
+    [InlineData(" ", false)]
+    public async Task ActivateAccount_DisplaysOnlyMeaningfulGeneralErrors(string localizedMessage, bool showsError)
+    {
+        var manager = IdentityTestFactory.UserManager();
+        var user = IdentityTestFactory.User();
+        manager.FindByEmailAsync(user.Email!).Returns(user);
+        var sender = Substitute.For<ISender>();
+        var errors = Substitute.For<IBusinessErrorLocalizer>();
+        var error = new ValidationError(string.Empty, "Activation failed", "User.Invalid");
+        errors.Localize(error).Returns(localizedMessage);
+        sender.Send(Arg.Any<ActivateUserCommand>(), TestContext.Current.CancellationToken)
+            .Returns(Task.FromException(new BadRequestException("Invalid activation", [error])));
+        var model = IdentityTestFactory.Attach(new ActivateAccountModel(manager, sender, IdentityTestFactory.Localizer(), errors));
+        model.Input = new ActivateAccountModel.InputModel
+        {
+            Email = user.Email!, ActivationCode = "test-token", Password = "TestPassword!234", ConfirmPassword = "TestPassword!234"
+        };
+
+        var result = await model.OnPostAsync();
+
+        Assert.IsType<PageResult>(result);
+        if (showsError)
+            Assert.Equal(localizedMessage, Assert.Single(model.ModelState[string.Empty]!.Errors).ErrorMessage);
+        else
+            Assert.True(model.ModelState.IsValid);
     }
 
     [Fact]

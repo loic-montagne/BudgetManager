@@ -30,6 +30,29 @@ public sealed class HomeControllerTests
     [Fact]
     public void Error_WithUnexpectedException_Returns500() => AssertStatus(new Exception("error"), 500);
 
+    [Theory]
+    [InlineData(true, LogLevel.Error, "Unhandled exception while processing /budgets.")]
+    [InlineData(false, LogLevel.Warning, "Request failed with status code 400 on /budgets.")]
+    public void Error_LogsExceptionWithTheRequestPathAndExpectedSeverity(bool unexpected, LogLevel level, string message)
+    {
+        var exception = unexpected ? new Exception("Unexpected failure") : new BadRequestException("Invalid input");
+        var logger = Substitute.For<ILogger<HomeController>>();
+        var controller = Create(logger);
+        controller.HttpContext.Features.Set<IExceptionHandlerPathFeature>(new ExceptionHandlerFeature
+        {
+            Error = exception,
+            Path = "/budgets"
+        });
+
+        controller.Error();
+
+        var log = Assert.Single(logger.ReceivedCalls(), call => call.GetMethodInfo().Name == nameof(ILogger.Log));
+        var arguments = log.GetArguments();
+        Assert.Equal(level, arguments[0]);
+        Assert.Equal(message, arguments[2]?.ToString());
+        Assert.Same(exception, arguments[3]);
+    }
+
     [Fact]
     public void Error_WithoutExceptionFeature_UsesRequestIdentifier()
     {
@@ -79,9 +102,9 @@ public sealed class HomeControllerTests
         Assert.Equal(expected, controller.Response.StatusCode);
     }
 
-    private static HomeController Create()
+    private static HomeController Create(ILogger<HomeController>? logger = null)
     {
-        var controller = new HomeController(Substitute.For<ILogger<HomeController>>());
+        var controller = new HomeController(logger ?? Substitute.For<ILogger<HomeController>>());
         controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
         return controller;
     }

@@ -12,6 +12,7 @@ using MediatR;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Localization;
 using NSubstitute;
 using System.Globalization;
@@ -33,12 +34,14 @@ public sealed class IdentityEmailManagementTests
 
         var result = post ? await model.OnPostChangeEmailAsync() : await model.OnGetAsync();
 
-        Assert.IsType<NotFoundObjectResult>(result);
+        Assert.Equal("Error.UserNotFound", Assert.IsType<NotFoundObjectResult>(result).Value);
         await sender.DidNotReceive().Send(Arg.Any<ChangeEmailUserCommand>(), Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task OnGet_LoadsEmailAndConfirmationState()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("previous@example.test")]
+    public async Task OnGet_LoadsEmailAndConfirmationState(string? previousEmail)
     {
         var manager = IdentityTestFactory.UserManager();
         var user = IdentityTestFactory.User();
@@ -46,6 +49,8 @@ public sealed class IdentityEmailManagementTests
         manager.GetEmailAsync(user).Returns(user.Email);
         manager.IsEmailConfirmedAsync(user).Returns(true);
         var model = IdentityTestFactory.Attach(Create(manager));
+        if (previousEmail is not null)
+            model.Input = new EmailModel.InputModel { NewEmail = previousEmail };
 
         var result = await model.OnGetAsync();
 
@@ -115,6 +120,13 @@ public sealed class IdentityEmailManagementTests
 
         Assert.Null(result.PageName);
         Assert.Equal("Verification sent", model.StatusMessage);
+        var link = Assert.Single(urlBuilder.ReceivedCalls()).GetArguments();
+        Assert.Equal("/Account/ConfirmEmailChange", link[0]);
+        var routeValues = new RouteValueDictionary(link[1]);
+        Assert.Equal("Identity", routeValues["area"]);
+        Assert.Equal(user.Id, routeValues["userId"]);
+        Assert.Equal("new@example.test", routeValues["email"]);
+        Assert.Equal("ZW1haWwtdG9rZW4", routeValues["code"]);
 
         await sender.Received(1).Send(
             Arg.Is<ChangeEmailUserCommand>(x =>
@@ -172,6 +184,8 @@ public sealed class IdentityEmailManagementTests
             model.ModelState[field]!.Errors,
             x => x.ErrorMessage == "Localized invalid email");
         Assert.Equal("bad@example.test", model.Input.NewEmail);
+        Assert.Equal(user.Email, model.Email);
+        Assert.True(model.IsEmailConfirmed);
     }
 
     private static EmailModel Create(

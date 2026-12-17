@@ -51,6 +51,7 @@ Depuis la racine du dépôt, lancez cette analyse séparément de la couverture 
 tools\mutation_test_solution.bat --domain
 tools\mutation_test_solution.bat --application
 tools\mutation_test_solution.bat --infrastructure
+tools\mutation_test_solution.bat --web
 ```
 
 Chaque commande utilise uniquement les tests de la couche choisie.
@@ -60,6 +61,7 @@ Chaque commande utilise uniquement les tests de la couche choisie.
 | `--domain` | `BudgetManager.Domain.csproj` | [BudgetManager.Domain.Tests](../../tests/BudgetManager.Domain.Tests/stryker-config.json) |
 | `--application` | `BudgetManager.Application.csproj` | [BudgetManager.Application.Tests](../../tests/BudgetManager.Application.Tests/stryker-config.json) |
 | `--infrastructure` | `BudgetManager.Infrastructure.csproj` | [Configuration Stryker](../../src/BudgetManager.Infrastructure/stryker-config.json) et [mode rapide de BudgetManager.Infrastructure.Tests](../../tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj) |
+| `--web` | `BudgetManager.Web.csproj` | [BudgetManager.Web.Tests](../../tests/BudgetManager.Web.Tests/stryker-config.json) |
 
 Les configurations utilisent le lanceur `mtp` pour xUnit v3. Ce lanceur est [en préversion](https://stryker-mutator.io/docs/stryker-net/configuration/#test-runner-string) dans la version installée. Pour Infrastructure, le script local et le workflow GitHub Actions définissent `InfrastructureMutationTests=true` dans l’environnement de Stryker. MSBuild compile alors `BudgetManager.Infrastructure.Tests` en mode rapide, sans les scénarios SQL Server et Web ni leurs dépendances. Les sorties de compilation et les fichiers de restauration de ce mode sont isolés dans `bin/mutation` et `obj/mutation`.
 
@@ -77,7 +79,16 @@ Le profil rapide compare aussi le modèle relationnel au dernier instantané EF 
 
 Les tests de pagination interceptent les commandes SQL générées par EF Core et fournissent des résultats simulés sans ouvrir de connexion. Les tests du dépôt générique vérifient l'état des entités suivies par EF Core en interceptant la sauvegarde avant l'écriture.
 
-Ouvrez `mutation_results/domain/reports/mutation-report.html`, `mutation_results/application/reports/mutation-report.html` ou `mutation_results/infrastructure/reports/mutation-report.html` pour examiner les mutations par fichier et par ligne. Le rapport `mutation-report.json` contient les résultats exploitables par un script.
+L'analyse Web exécute `BudgetManager.Web.Tests` sans Docker ni SQL Server. GitHub Actions impose un score de mutation de 95 % sur le projet C# Web. La suite JavaScript est exécutée séparément avec Vitest.
+
+Ouvrez le rapport `mutation-report.html` correspondant pour examiner les mutations par fichier et par ligne.
+
+- `mutation_results/domain/reports/mutation-report.html`
+- `mutation_results/application/reports/mutation-report.html`
+- `mutation_results/infrastructure/reports/mutation-report.html`
+- `mutation_results/web/reports/mutation-report.html`
+
+Le rapport `mutation-report.json` contient les résultats exploitables par un script.
 
 Les rapports sont conservés lorsque vous lancez `test_solution.bat`. Pour comparer deux analyses, sauvegardez-les avant de relancer Stryker.NET ou d’exécuter [`clean_solution.bat`](tools.md#clean_solutionbat).
 
@@ -92,17 +103,17 @@ Voir aussi les [options du script](tools.md#mutation_test_solutionbat).
 
 ### Stryker.NET dans GitHub Actions
 
-Le workflow [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute systématiquement les analyses des trois couches pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
+Le workflow [Mutation tests](../../.github/workflows/mutation-tests.yml) analyse systématiquement Domain, Application, Infrastructure et Web pour les pull requests qui ciblent `main`. Pour le lancer manuellement une fois le workflow présent sur la branche par défaut, ouvrez **Actions → Mutation tests → Run workflow**, choisissez la branche et confirmez.
 
 À chaque push sur `main`, le job `cadence` consulte l'historique des exécutions GitHub Actions en lecture seule. Le [script de comptage](../../.github/scripts/mutation-cadence.sh) lance une première analyse de référence, puis attend au moins cinq nouveaux commits depuis la dernière analyse automatique de cette branche. Les analyses manuelles, les pull requests et les jobs ignorés ne remettent pas le compteur à zéro. Une analyse terminée en échec compte comme une exécution.
 
 Le calcul inclut les commits introduits par une fusion. Si un push fait passer le compteur de quatre à sept, Stryker analyse une seule fois le dernier commit du push. Le décompte suivant repart de ce commit. Si aucune référence récente n'est disponible, le workflow relance les analyses. La CI classique continue de s'exécuter à chaque push sur `main`.
 
-Domain, Application et Infrastructure sont analysés en parallèle sur trois runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste et échoue si les tests initiaux échouent ou si le score de mutation est inférieur à **95 %**. Infrastructure utilise les tests rapides sans service SQL, avec deux workers et une limite de 20 minutes.
+Les quatre couches sont analysées en parallèle sur des runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste et échoue si les tests initiaux échouent ou si le score de mutation est inférieur à **95 %**. Infrastructure utilise les tests rapides sans service SQL, avec deux workers et une limite de 20 minutes. Web exécute la suite .NET Web avec son serveur de test en mémoire.
 
-Dans le résumé de l'exécution, ouvrez **Artifacts** et téléchargez `mutation-Domain`, `mutation-Application` ou `mutation-Infrastructure`. Les rapports HTML et JSON sont conservés 14 jours, y compris si le score est insuffisant. Si l'analyse s'interrompt avant de produire un rapport, l'étape de publication signale son absence.
+Dans le résumé de l'exécution, ouvrez **Artifacts** et téléchargez `mutation-Domain`, `mutation-Application`, `mutation-Infrastructure` ou `mutation-Web`. Les rapports HTML et JSON sont conservés 14 jours, y compris si le score est insuffisant. Si l'analyse s'interrompt avant de produire un rapport, l'étape de publication signale son absence.
 
-Pour bloquer la fusion en cas d'échec, configurez les vérifications `Stryker.NET (Domain)`, `Stryker.NET (Application)` et `Stryker.NET (Infrastructure)` comme obligatoires dans les règles de protection de `main`.
+Pour bloquer la fusion en cas d'échec, configurez les vérifications `Stryker.NET (Domain)`, `Stryker.NET (Application)`, `Stryker.NET (Infrastructure)` et `Stryker.NET (Web)` comme obligatoires dans les règles de protection de `main`.
 
 ---
 
@@ -346,9 +357,10 @@ La suite couvre notamment :
 - la localisation des erreurs métier ;
 - le `RequiredLabelTagHelper` ;
 - les contrôleurs MVC, leurs résultats, la propagation des paramètres vers MediatR et le contrat JSON DataTables ;
-- les conventions et comportements simples des Razor PageModels Identity.
+- les conventions et comportements simples des Razor PageModels Identity ;
+- le démarrage ASP.NET Core et le pipeline HTTP avec le vrai `Program.cs` sur un serveur en mémoire.
 
-Les fichiers Razor `.cshtml` et CSS ne sont pas testés directement par xUnit. Le JavaScript applicatif dispose désormais de tests unitaires dédiés dans `BudgetManager.Web.JsTests`. Les tests d’intégration et les parcours navigateur dédiés vérifient le pipeline HTTP complet.
+Les tests de démarrage remplacent le migrateur EF Core et les services de peuplement et bloquent les connexions à la base. Ils s’exécutent dans la suite Web sans Docker. Les tests Web vérifient aussi le rendu de certaines vues Razor. `BudgetManager.Web.JsTests` couvre le JavaScript applicatif et les parcours Playwright vérifient l’interface dans Chromium.
 
 ## Tests JavaScript
 

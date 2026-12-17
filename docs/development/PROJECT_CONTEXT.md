@@ -282,7 +282,7 @@ Les tests JavaScript utilisent Vitest avec jsdom.
 
 Le workflow `.github/workflows/ci.yml` prend en charge la restauration des dépendances, la compilation et l'exécution des tests .NET et JavaScript.
 
-Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Chaque couche a un seuil bloquant de 95 %. Infrastructure mesure le [score obtenu avec les tests rapides sans SQL Server](../fr/testing.md#strykernet-dans-github-actions).
+Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application, Infrastructure et Web à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Chaque couche a un seuil bloquant de 95 %. Les analyses [Infrastructure et Web](../fr/testing.md#strykernet-dans-github-actions) s'exécutent sans Docker ni SQL Server.
 
 Les rapports de tests et de couverture sont utilisés pour identifier les comportements insuffisamment testés et prévenir les régressions.
 
@@ -299,7 +299,7 @@ Les scripts suivants sont présents dans le dépôt :
 - `tools/clean_solution.bat`
 - `tools/compress_solution.bat`
 - `tools/test_solution.bat`
-- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain, Application et Infrastructure](../fr/testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément. Pour Infrastructure, le script active le mode rapide de `BudgetManager.Infrastructure.Tests`.
+- `tools/mutation_test_solution.bat` pour les [tests de mutation des couches Domain, Application, Infrastructure et Web](../fr/testing.md#tests-de-mutation-avec-strykernet) avec Stryker.NET, exécutés séparément. Pour Infrastructure, le script active le mode rapide de `BudgetManager.Infrastructure.Tests`. Pour Web, il exécute `BudgetManager.Web.Tests` sans Docker ni SQL Server.
 
 Exemples de commandes :
 

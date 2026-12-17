@@ -80,4 +80,12 @@ internal static class IdentityTestFactory
         };
         return model;
     }
+
+    internal static void AssertLog<T>(ILogger<T> logger, LogLevel level, string message)
+    {
+        var call = Assert.Single(logger.ReceivedCalls(), entry => entry.GetMethodInfo().Name == nameof(ILogger.Log));
+        var arguments = call.GetArguments();
+        Assert.Equal(level, arguments[0]);
+        Assert.Equal(message, arguments[2]?.ToString()?.TrimEnd());
+    }
 }

@@ -41,6 +41,7 @@ Run mutation analysis separately from Coverlet coverage at the repository root.
 tools\mutation_test_solution.bat --domain
 tools\mutation_test_solution.bat --application
 tools\mutation_test_solution.bat --infrastructure
+tools\mutation_test_solution.bat --web
 ```
 
 Each command uses only the selected layer's tests.
@@ -50,6 +51,7 @@ Each command uses only the selected layer's tests.
 | `--domain` | `BudgetManager.Domain.csproj` | [BudgetManager.Domain.Tests](../../tests/BudgetManager.Domain.Tests/stryker-config.json) |
 | `--application` | `BudgetManager.Application.csproj` | [BudgetManager.Application.Tests](../../tests/BudgetManager.Application.Tests/stryker-config.json) |
 | `--infrastructure` | `BudgetManager.Infrastructure.csproj` | [Stryker configuration](../../src/BudgetManager.Infrastructure/stryker-config.json) and [BudgetManager.Infrastructure.Tests fast mode](../../tests/BudgetManager.Infrastructure.Tests/BudgetManager.Infrastructure.Tests.csproj) |
+| `--web` | `BudgetManager.Web.csproj` | [BudgetManager.Web.Tests](../../tests/BudgetManager.Web.Tests/stryker-config.json) |
 
 Configurations use the `mtp` runner for xUnit v3, a [preview feature](https://stryker-mutator.io/docs/stryker-net/configuration/#test-runner-string) in the installed version. For Infrastructure, both the local script and GitHub Actions set `InfrastructureMutationTests=true` in Stryker's environment. MSBuild builds `BudgetManager.Infrastructure.Tests` in fast mode, excluding SQL Server and Web scenarios and their dependencies. Build outputs and restore files are isolated in `bin/mutation` and `obj/mutation`.
 
@@ -67,11 +69,14 @@ Fast mode also compares the relational model with the latest EF Core snapshot in
 
 Pagination tests intercept generated SQL commands and supply simulated results without opening a connection. Generic repository tests inspect EF Core entity tracking by intercepting saves before writes.
 
+The Web analysis runs `BudgetManager.Web.Tests` without Docker or SQL Server. GitHub Actions enforces a 95% mutation score for the Web C# project. The JavaScript suite runs separately with Vitest.
+
 Review mutations by file and line in the relevant HTML report.
 
 - `mutation_results/domain/reports/mutation-report.html`
 - `mutation_results/application/reports/mutation-report.html`
 - `mutation_results/infrastructure/reports/mutation-report.html`
+- `mutation_results/web/reports/mutation-report.html`
 
 Use `mutation-report.json` for scripted analysis. `test_solution.bat` preserves reports. To compare runs, save copies before rerunning Stryker.NET or running [`clean_solution.bat`](tools.md#clean_solutionbat).
 
@@ -84,17 +89,17 @@ The [mutation score](https://stryker-mutator.io/docs/mutation-testing-elements/m
 
 ### Stryker.NET in GitHub Actions
 
-The [Mutation tests](../../.github/workflows/mutation-tests.yml) workflow always analyzes all three layers for pull requests targeting `main`. Once the workflow is on the default branch, open **Actions → Mutation tests → Run workflow**, select a branch and confirm to start a manual run.
+The [Mutation tests](../../.github/workflows/mutation-tests.yml) workflow always analyzes Domain, Application, Infrastructure and Web for pull requests targeting `main`. Once the workflow is on the default branch, open **Actions → Mutation tests → Run workflow**, select a branch and confirm to start a manual run.
 
 On each push to `main`, the `cadence` job reads GitHub Actions run history. The [counting script](../../.github/scripts/mutation-cadence.sh) runs an initial baseline analysis, then waits for at least five new commits since the last automatic analysis on that branch. Manual runs, pull requests and skipped jobs leave the count unchanged. A failed analysis counts as a run.
 
 The count includes commits introduced by merges. If a push takes the count from four to seven, Stryker analyzes the last commit once and starts counting again from there. If no recent baseline is available, the workflow runs the analyses again. Regular CI still runs on every push to `main`.
 
-Domain, Application and Infrastructure run in parallel on three Ubuntu runners. Each job restores the manifest version of Stryker.NET and fails if the initial tests fail or the mutation score falls below **95%**. Infrastructure runs fast tests without a SQL service, using two workers and a 20-minute limit.
+The four layers run in parallel on Ubuntu runners. Each job restores the manifest version of Stryker.NET and fails if the initial tests fail or the mutation score falls below **95%**. Infrastructure runs fast tests without a SQL service, using two workers and a 20-minute limit. Web runs the Web .NET suite with its in-memory test server.
 
-Open **Artifacts** in the run summary and download `mutation-Domain`, `mutation-Application` or `mutation-Infrastructure`. HTML and JSON reports remain available for 14 days even if a score falls below the threshold. If analysis stops before producing a report, the upload step flags the missing report.
+Open **Artifacts** in the run summary and download `mutation-Domain`, `mutation-Application`, `mutation-Infrastructure` or `mutation-Web`. HTML and JSON reports remain available for 14 days even if a score falls below the threshold. If analysis stops before producing a report, the upload step flags the missing report.
 
-To block merges on failure, make `Stryker.NET (Domain)`, `Stryker.NET (Application)` and `Stryker.NET (Infrastructure)` required checks in the protection rules for `main`.
+To block merges on failure, make `Stryker.NET (Domain)`, `Stryker.NET (Application)`, `Stryker.NET (Infrastructure)` and `Stryker.NET (Web)` required checks in the protection rules for `main`.
 
 # Philosophy
 
@@ -249,8 +254,9 @@ Adapt or remove tests for discontinued behavior even if that lowers test counts 
 - Business error localization and `RequiredLabelTagHelper`
 - MVC controller results, parameters forwarded to MediatR and the DataTables JSON contract
 - Identity Razor PageModel conventions and simple behaviors
+- ASP.NET Core startup and HTTP middleware using the real `Program.cs` on an in-memory server
 
-xUnit does not directly test Razor `.cshtml` or CSS files. `BudgetManager.Web.JsTests` covers application JavaScript. Dedicated integration and browser scenarios exercise the full HTTP pipeline.
+The startup tests replace the EF Core migrator and seeders and reject database connections. They run in the same Docker-free Web suite. Web tests also check the rendered output of selected Razor views. `BudgetManager.Web.JsTests` covers application JavaScript, and Playwright scenarios exercise the interface in Chromium.
 
 ## JavaScript tests
 

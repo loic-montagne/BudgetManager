@@ -31,13 +31,30 @@ public sealed class IdentityPageModelTests
         new ResetPasswordConfirmationModel().OnGet();
     }
 
-    [Fact]
-    public void ManageNavPages_PageNavClass_MatchesCurrentPage()
+    [Theory]
+    [InlineData("index", 0)]
+    [InlineData("Email", 1)]
+    [InlineData("ChangePassword", 2)]
+    [InlineData("TwoFactorAuthentication", 3)]
+    public void ManageNavPages_ExplicitPageTakesPrecedenceAndHighlightsOnlyItsLink(string page, int activeIndex)
     {
-        var viewContext = new ViewContext { ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new Microsoft.AspNetCore.Mvc.ModelBinding.ModelStateDictionary()) };
-        viewContext.ViewData["ActivePage"] = ManageNavPages.Email;
-        Assert.Equal("active", ManageNavPages.EmailNavClass(viewContext));
-        Assert.Null(ManageNavPages.IndexNavClass(viewContext));
+        var viewContext = new ViewContext
+        {
+            ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary()),
+            ActionDescriptor = new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor { DisplayName = "/Manage/Email.cshtml" }
+        };
+        viewContext.ViewData["ActivePage"] = page;
+
+        var classes = new[]
+        {
+            ManageNavPages.IndexNavClass(viewContext),
+            ManageNavPages.EmailNavClass(viewContext),
+            ManageNavPages.ChangePasswordNavClass(viewContext),
+            ManageNavPages.TwoFactorAuthenticationNavClass(viewContext)
+        };
+
+        Assert.Equal(activeIndex, Array.IndexOf(classes, Assert.Single(classes.OfType<string>())));
+        Assert.Equal("active", classes[activeIndex]);
     }
 
     [Fact]

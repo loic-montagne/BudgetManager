@@ -5,6 +5,8 @@ using BudgetManager.Application.Exceptions.Common;
 using BudgetManager.Web.Controllers;
 using BudgetManager.Web.Services;
 using MediatR;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
 using NSubstitute;
 using Xunit;
@@ -15,6 +17,34 @@ public sealed class SenderControllerTests
 {
     private sealed class TestApplicationException(string message)
     : BudgetManager.Application.Exceptions.Common.ApplicationException(message);
+
+    private sealed class TestController(ISender sender) : SenderController(sender, Localizer(), Errors())
+    {
+        internal Task<JsonResult> Execute(ICommand command, CancellationToken token) => Send(command, cancellationToken: token);
+        internal Task<JsonResult> Execute(ICommand<int> command, CancellationToken token) => Send(command, cancellationToken: token);
+    }
+
+    [Fact]
+    public async Task Send_WithExplicitToken_ForwardsItToCommandsWithAndWithoutAResult()
+    {
+        var sender = Substitute.For<ISender>();
+        var command = Substitute.For<ICommand>();
+        var query = Substitute.For<ICommand<int>>();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        var controller = new TestController(sender)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext { RequestAborted = TestContext.Current.CancellationToken }
+            }
+        };
+
+        await controller.Execute(command, operation.Token);
+        await controller.Execute(query, operation.Token);
+
+        await sender.Received(1).Send(command, operation.Token);
+        await sender.Received(1).Send(query, operation.Token);
+    }
 
     [Fact]
     public async Task Send_WithResponseCommand_ReturnsSuccessfulResult()
@@ -53,8 +83,10 @@ public sealed class SenderControllerTests
         await sender.Received(1).Send(command, TestContext.Current.CancellationToken);
     }
 
-    [Fact]
-    public async Task Send_WithValidationErrors_MapsFieldAndGeneralErrors()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Send_WithValidationErrors_MapsFieldAndGeneralErrors(bool includeGeneralError)
     {
         var command = Substitute.For<ICommand>();
         var sender = Substitute.For<ISender>();
@@ -65,8 +97,9 @@ public sealed class SenderControllerTests
         errors.Localize(fieldError).Returns("Localized field");
         errors.Localize(generalError).Returns("Localized general");
 
+        IReadOnlyCollection<ValidationError> validationErrors = includeGeneralError ? [fieldError, generalError] : [fieldError];
         sender.Send(command, TestContext.Current.CancellationToken)
-            .Returns(_ => throw new BadRequestException("invalid", [fieldError, generalError]));
+            .Returns(_ => throw new BadRequestException("invalid", validationErrors));
 
         dynamic result = await SenderController.Send(
             command,
@@ -80,7 +113,7 @@ public sealed class SenderControllerTests
         Assert.Single(result.InvalidControls);
         Assert.Equal("Input.Email", result.InvalidControls[0].Name);
         Assert.Equal("Localized field", result.InvalidControls[0].Text);
-        Assert.Equal("Localized general", result.Error);
+        Assert.Equal(includeGeneralError ? "Localized general" : null, (string?)result.Error);
     }
 
     [Fact]

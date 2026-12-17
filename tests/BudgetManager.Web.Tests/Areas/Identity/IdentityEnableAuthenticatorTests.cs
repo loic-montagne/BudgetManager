@@ -89,6 +89,9 @@ public sealed class IdentityEnableAuthenticatorTests
 
         Assert.IsType<PageResult>(result);
         Assert.Contains(model.ModelState["Input.Code"]!.Errors, x => x.ErrorMessage == "Invalid code");
+        Assert.Equal("abcd efgh", model.SharedKey);
+        Assert.Contains("ABCDEFGH", model.AuthenticatorUri);
+        await manager.Received(1).VerifyTwoFactorTokenAsync(user, manager.Options.Tokens.AuthenticatorTokenProvider, "123456");
         await manager.DidNotReceive().SetTwoFactorEnabledAsync(user, true);
     }
 
@@ -105,15 +108,18 @@ public sealed class IdentityEnableAuthenticatorTests
         manager.GetUserIdAsync(user).Returns(user.Id.ToString());
         manager.CountRecoveryCodesAsync(user).Returns(0);
         manager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10).Returns(["one", "two"]);
-        var model = IdentityTestFactory.Attach(Create(manager));
+        var logger = Substitute.For<ILogger<EnableAuthenticatorModel>>();
+        var model = IdentityTestFactory.Attach(Create(manager, logger: logger));
         model.Input = new EnableAuthenticatorModel.InputModel { Code = "123 456" };
 
         var result = Assert.IsType<RedirectToPageResult>(await model.OnPostAsync());
 
         Assert.Equal("./ShowRecoveryCodes", result.PageName);
         Assert.Equal(["one", "two"], model.RecoveryCodes);
+        Assert.Equal("Message.AuthenticatorVerified", model.StatusMessage);
         await manager.Received(1).SetTwoFactorEnabledAsync(user, true);
         await manager.Received(1).GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
+        IdentityTestFactory.AssertLog(logger, LogLevel.Information, $"User with ID '{user.Id}' has enabled 2FA with an authenticator app.");
     }
 
     [Fact]
@@ -139,10 +145,11 @@ public sealed class IdentityEnableAuthenticatorTests
 
     private static EnableAuthenticatorModel Create(
         UserManager<ApplicationUser> manager,
-        Microsoft.Extensions.Localization.IStringLocalizer<SharedResource>? localizer = null)
+        Microsoft.Extensions.Localization.IStringLocalizer<SharedResource>? localizer = null,
+        ILogger<EnableAuthenticatorModel>? logger = null)
         => new(
             manager,
-            Substitute.For<ILogger<EnableAuthenticatorModel>>(),
+            logger ?? Substitute.For<ILogger<EnableAuthenticatorModel>>(),
             UrlEncoder.Default,
             localizer ?? IdentityTestFactory.Localizer());
 }

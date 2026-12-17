@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="BudgetManager.Infrastructure.Tests" />
+    <InternalsVisibleTo Include="BudgetManager.Web.Tests" />
   </ItemGroup>
 
   <ItemGroup>

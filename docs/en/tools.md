@@ -199,15 +199,16 @@ tools\mutation_test_solution.bat --check
 tools\mutation_test_solution.bat --domain
 tools\mutation_test_solution.bat --application
 tools\mutation_test_solution.bat --infrastructure
+tools\mutation_test_solution.bat --web
 ```
 
 `--check` verifies restore and startup without running mutations. `configure_desktop.bat` calls this check. With no arguments the script defaults to `--domain`. Use `--help` to list options.
 
-Choose one layer per command. The script returns Stryker's exit code. The latest reports for each layer remain in `mutation_results\domain\reports\`, `mutation_results\application\reports\` or `mutation_results\infrastructure\reports\`. Git ignores these folders. `test_solution.bat` preserves them and [`clean_solution.bat`](#clean_solutionbat) removes them.
+Choose one layer per command. The script returns Stryker's exit code. The latest reports for the selected layer remain in `mutation_results\<layer>\reports\`, where `<layer>` is `domain`, `application`, `infrastructure` or `web`. Git ignores these folders. `test_solution.bat` preserves them and [`clean_solution.bat`](#clean_solutionbat) removes them.
 
 For Infrastructure the script runs Stryker from the target project with `InfrastructureMutationTests=true` to enable [fast mode without SQL Server](testing.md#mutation-testing-with-strykernet).
 
-The [GitHub Actions workflow](testing.md#strykernet-in-github-actions) enforces a 95% mutation score for all three layers. The local script produces reports for diagnosis. `test_solution.bat --infrastructure` runs SQL integration tests using Testcontainers by default. See [interpreting mutation reports](testing.md#mutation-testing-with-strykernet).
+The [GitHub Actions workflow](testing.md#strykernet-in-github-actions) enforces a 95% mutation score for Domain, Application, Infrastructure and Web. The local script produces reports for diagnosis. `test_solution.bat --infrastructure` runs SQL integration tests using Testcontainers by default. See [interpreting mutation reports](testing.md#mutation-testing-with-strykernet).
 
 # Entity Framework Core and migrations
 

@@ -39,7 +39,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layer: [Domain, Application]
+        layer: [Domain, Application, Web]
 
     steps:
       - name: Checkout
