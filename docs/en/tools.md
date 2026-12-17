@@ -207,7 +207,7 @@ Choose one layer per command. The script returns Stryker's exit code. The latest
 
 For Infrastructure the script runs Stryker from the target project with `InfrastructureMutationTests=true` to enable [fast mode without SQL Server](testing.md#mutation-testing-with-strykernet).
 
-Local runs have no blocking threshold. The [GitHub Actions workflow](testing.md#strykernet-in-github-actions) enforces 95% for Domain and Application and publishes Infrastructure scores for information. `test_solution.bat --infrastructure` still runs SQL integration tests using Testcontainers by default. See [interpreting mutation reports](testing.md#mutation-testing-with-strykernet).
+The [GitHub Actions workflow](testing.md#strykernet-in-github-actions) enforces a 95% mutation score for all three layers. The local script produces reports for diagnosis. `test_solution.bat --infrastructure` runs SQL integration tests using Testcontainers by default. See [interpreting mutation reports](testing.md#mutation-testing-with-strykernet).
 
 # Entity Framework Core and migrations
 

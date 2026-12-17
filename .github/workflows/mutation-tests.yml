@@ -98,10 +98,14 @@ jobs:
         working-directory: src/BudgetManager.Infrastructure
         env:
           InfrastructureMutationTests: 'true'
+          MIN_SCORE: '95'
         run: >-
           dotnet tool run dotnet-stryker --
           --skip-version-check
           --break-on-initial-test-failure
+          --threshold-high "$MIN_SCORE"
+          --threshold-low "$MIN_SCORE"
+          --break-at "$MIN_SCORE"
           --concurrency 2
           --output "../../mutation_results/Infrastructure"
 

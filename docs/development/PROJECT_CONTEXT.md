@@ -282,7 +282,7 @@ Les tests JavaScript utilisent Vitest avec jsdom.
 
 Le workflow `.github/workflows/ci.yml` prend en charge la restauration des dépendances, la compilation et l'exécution des tests .NET et JavaScript.
 
-Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Domain et Application ont un seuil bloquant de 95 %. Infrastructure publie le [score obtenu avec les tests rapides sans SQL Server](../fr/testing.md#strykernet-dans-github-actions).
+Le workflow indépendant [Mutation tests](../../.github/workflows/mutation-tests.yml) exécute Stryker.NET pour Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` et sur déclenchement manuel. Chaque couche a un seuil bloquant de 95 %. Infrastructure mesure le [score obtenu avec les tests rapides sans SQL Server](../fr/testing.md#strykernet-dans-github-actions).
 
 Les rapports de tests et de couverture sont utilisés pour identifier les comportements insuffisamment testés et prévenir les régressions.
 

@@ -90,7 +90,7 @@ On each push to `main`, the `cadence` job reads GitHub Actions run history. The 
 
 The count includes commits introduced by merges. If a push takes the count from four to seven, Stryker analyzes the last commit once and starts counting again from there. If no recent baseline is available, the workflow runs the analyses again. Regular CI still runs on every push to `main`.
 
-Domain, Application and Infrastructure run in parallel on three Ubuntu runners. Each job restores the manifest version of Stryker.NET and fails if initial tests fail. Domain and Application each enforce **95%**. Infrastructure runs fast tests without a SQL service, using two workers and a 20-minute limit. Its score is informational.
+Domain, Application and Infrastructure run in parallel on three Ubuntu runners. Each job restores the manifest version of Stryker.NET and fails if the initial tests fail or the mutation score falls below **95%**. Infrastructure runs fast tests without a SQL service, using two workers and a 20-minute limit.
 
 Open **Artifacts** in the run summary and download `mutation-Domain`, `mutation-Application` or `mutation-Infrastructure`. HTML and JSON reports remain available for 14 days even if a score falls below the threshold. If analysis stops before producing a report, the upload step flags the missing report.
 

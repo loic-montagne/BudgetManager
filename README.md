@@ -57,7 +57,7 @@ On every push to `main` or `master` and every pull request, `.github/workflows/c
 
 GitHub Actions publishes the .NET results from `TestResults` and the Vitest coverage report as artifacts.
 
-The [Mutation tests](.github/workflows/mutation-tests.yml) workflow runs Stryker.NET in parallel for Domain, Application and Infrastructure on pull requests targeting `main`, every five commits on `main` and on manual runs. Domain and Application each require **95%**. Infrastructure reports a score from fast tests without SQL Server. See [triggers and reports](docs/en/testing.md#strykernet-in-github-actions).
+The [Mutation tests](.github/workflows/mutation-tests.yml) workflow runs Stryker.NET in parallel for Domain, Application and Infrastructure on pull requests targeting `main`, every five commits on `main` and on manual runs. Each layer requires a mutation score of at least **95%**. Infrastructure runs fast tests without SQL Server. See [triggers and reports](docs/en/testing.md#strykernet-in-github-actions).
 
 ### Targeted tests
 

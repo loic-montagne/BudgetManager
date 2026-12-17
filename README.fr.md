@@ -65,7 +65,7 @@ Le workflow `.github/workflows/ci.yml` restaure les dépendances .NET et npm, co
 
 Les résultats .NET générés dans `TestResults` et le rapport de couverture JavaScript généré par Vitest sont publiés comme artefacts GitHub Actions.
 
-Le workflow [Mutation tests](.github/workflows/mutation-tests.yml) exécute Stryker.NET en parallèle sur Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` ou sur déclenchement manuel. Domain et Application doivent chacune atteindre **95 %**. Pour Infrastructure, le score des tests rapides sans SQL Server est publié à titre informatif. Consultez les [règles de déclenchement et les rapports](docs/fr/testing.md#strykernet-dans-github-actions).
+Le workflow [Mutation tests](.github/workflows/mutation-tests.yml) exécute Stryker.NET en parallèle sur Domain, Application et Infrastructure à chaque pull request vers `main`, tous les cinq commits sur `main` ou sur déclenchement manuel. Chaque couche doit atteindre un score de mutation d’au moins **95 %**. Infrastructure utilise les tests rapides sans SQL Server. Consultez les [règles de déclenchement et les rapports](docs/fr/testing.md#strykernet-dans-github-actions).
 
 
 ### Tests ciblés

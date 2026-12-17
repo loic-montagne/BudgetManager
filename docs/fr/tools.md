@@ -257,7 +257,7 @@ tools\mutation_test_solution.bat --infrastructure
 
 Le script renvoie le code de sortie de Stryker. Choisissez une seule couche par commande. Chaque couche conserve ses derniers rapports dans `mutation_results\domain\reports\`, `mutation_results\application\reports\` ou `mutation_results\infrastructure\reports\`. Git ignore ces dossiers. `test_solution.bat` les conserve et [`clean_solution.bat`](#clean_solutionbat) les supprime. Pour Infrastructure, le script lance Stryker depuis le projet cible avec `InfrastructureMutationTests=true` pour activer le [mode rapide sans SQL Server](testing.md#tests-de-mutation-avec-strykernet).
 
-Le script local ne fixe aucun seuil bloquant. Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique le seuil de 95 % à Domain et Application et publie le score Infrastructure à titre informatif. Les tests d'intégration SQL restent exécutés par `test_solution.bat --infrastructure` et utilisent Testcontainers par défaut. Voir aussi [l'interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
+Le [workflow GitHub Actions](testing.md#strykernet-dans-github-actions) applique un seuil bloquant de 95 % aux trois couches. Le script local produit les rapports de diagnostic. Les tests d’intégration SQL sont exécutés par `test_solution.bat --infrastructure` et utilisent Testcontainers par défaut. Consultez aussi [l’interprétation du rapport de mutation](testing.md#tests-de-mutation-avec-strykernet).
 
 ---
 

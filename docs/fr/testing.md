@@ -98,7 +98,7 @@ Le workflow [Mutation tests](../../.github/workflows/mutation-tests.yml) exécut
 
 Le calcul inclut les commits introduits par une fusion. Si un push fait passer le compteur de quatre à sept, Stryker analyse une seule fois le dernier commit du push. Le décompte suivant repart de ce commit. Si aucune référence récente n'est disponible, le workflow relance les analyses. La CI classique continue de s'exécuter à chaque push sur `main`.
 
-Domain, Application et Infrastructure sont analysés en parallèle sur trois runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste. Une erreur des tests initiaux fait échouer le job concerné. Domain et Application appliquent chacun un seuil bloquant de **95 %**. Infrastructure utilise les tests rapides sans service SQL, avec deux workers et une limite de 20 minutes. Son score est publié à titre informatif.
+Domain, Application et Infrastructure sont analysés en parallèle sur trois runners Ubuntu. Chaque job restaure la version de Stryker.NET du manifeste et échoue si les tests initiaux échouent ou si le score de mutation est inférieur à **95 %**. Infrastructure utilise les tests rapides sans service SQL, avec deux workers et une limite de 20 minutes.
 
 Dans le résumé de l'exécution, ouvrez **Artifacts** et téléchargez `mutation-Domain`, `mutation-Application` ou `mutation-Infrastructure`. Les rapports HTML et JSON sont conservés 14 jours, y compris si le score est insuffisant. Si l'analyse s'interrompt avant de produire un rapport, l'étape de publication signale son absence.
 
