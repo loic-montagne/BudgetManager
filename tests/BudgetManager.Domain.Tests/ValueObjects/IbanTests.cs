@@ -10,12 +10,14 @@ public sealed class IbanTests
     public void Create_RejectsBlankIban()
         => Assert.Throws<ArgumentException>("iban", () => Iban.Create("  "));
 
-    [Fact]
-    public void Create_ValidatesChecksumWithLettersAtBothEndsOfAlphabet()
+    [Theory]
+    [InlineData("FR62\u00A03000600001AZ34567890189", "FR623000600001AZ34567890189")]
+    [InlineData("fr05 3000 6000 01za 3456 7890 189", "FR053000600001ZA34567890189")]
+    public void Create_ValidatesChecksumWithLettersAtBothEndsOfAlphabet(string input, string expected)
     {
-        var iban = Iban.Create("FR62\u00A03000600001AZ34567890189");
+        var iban = Iban.Create(input);
 
-        Assert.Equal("FR623000600001AZ34567890189", iban.ToString());
+        Assert.Equal(expected, iban.ToString());
     }
 
     [Theory]

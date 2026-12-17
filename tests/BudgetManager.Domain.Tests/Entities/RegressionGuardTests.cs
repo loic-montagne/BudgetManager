@@ -133,6 +133,24 @@ public sealed class RegressionGuardTests
     }
 
     [Fact]
+    public void ChangeAccess_WithMissingTargetAndReadOnlyActor_RejectsTheMissingIdentifier()
+    {
+        var owner = Guid.NewGuid();
+        var viewer = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.GrantAccess(viewer, Permission.View, owner);
+
+        GuardAssert.Empty("userId", () => budget.SetPermissions(Guid.Empty, Permission.View, viewer));
+        GuardAssert.Empty("userId", () => budget.GrantAccess(Guid.Empty, Permission.View, viewer));
+        GuardAssert.Empty("userId", () => budget.RevokeAccess(Guid.Empty, Permission.View, viewer));
+        GuardAssert.Empty("userId", () => budget.TransferOwnership(Guid.Empty, viewer));
+
+        Assert.Equal(owner, Assert.Single(budget.Accesses, access => access.IsOwner).UserId);
+        Assert.Equal([Permission.View], budget.GetPermissions(viewer, owner));
+        Assert.Equal(2, budget.Accesses.Count);
+    }
+
+    [Fact]
     public void TransferOwnership_WhenActorIsNotAMember_DoesNotGrantAccess()
     {
         var owner = Guid.NewGuid();
@@ -161,6 +179,19 @@ public sealed class RegressionGuardTests
         GuardAssert.Empty("currentUserId", () => budget.ReorderCategories([second, first], Guid.Empty));
 
         Assert.Equal([first, second], budget.AssociatedCategories.OrderBy(x => x.Order).Select(x => x.CategoryId));
+    }
+
+    [Fact]
+    public void AssociateCategory_WithMissingCategoryOnLockedBudget_RejectsTheMissingIdentifier()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Household", owner);
+        budget.Lock(owner);
+
+        GuardAssert.Empty("categoryId", () => budget.AssociateCategory(Guid.Empty, owner));
+
+        Assert.Empty(budget.AssociatedCategories);
+        Assert.True(budget.IsLocked);
     }
 
     [Fact]
