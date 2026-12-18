@@ -132,7 +132,7 @@ internal sealed class BudgetAccessQueries(ApplicationDbContext context) : IBudge
                 x.BudgetAccess.IsOwner,
                 x.BudgetAccess.IsOwner
                     ? Permission.All.GetPermissions()
-                    : x.Permissions.GetPermissions()))
+                    : x.Permissions.GetPermissions()) { EmailConfirmed = x.User.EmailConfirmed })
             .ToList();
     }
 }

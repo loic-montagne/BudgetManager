@@ -8,6 +8,7 @@ using BudgetManager.Application.Features.Budget.Lock;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.Update;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
+using BudgetManager.Application.Features.Budget.TransferOwnership;
 using BudgetManager.Application.Features.User.FindForBudgetSharing;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
@@ -147,9 +148,51 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
 
         var accesses = await _sender.Send(new GetBudgetAccessesQuery(budgetId), HttpContext.RequestAborted);
         var user = await _sender.Send(new FindUserForBudgetSharingByEmailQuery(email), HttpContext.RequestAborted);
-        if (user is null || accesses.Any(access => access.User.Id == user.Id))
+        if (user is null)
             return NotFound();
+        if (accesses.Any(access => access.User.Id == user.Id))
+            return Conflict();
         return Json(user);
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetTransferOwnershipPartial(Guid id)
+    {
+        var budget = await _sender.Send(new GetBudgetByIdQuery(id), HttpContext.RequestAborted);
+        if (!budget.IsCurrentUserOwner) return Forbid();
+        var accesses = await _sender.Send(new GetBudgetAccessesQuery(id), HttpContext.RequestAborted);
+        return PartialView("_TransferOwnershipPartial", new BudgetTransferOwnershipFormModel
+        {
+            Id = id,
+            Name = budget.Name,
+            RowVersion = budget.RowVersion,
+            Members = accesses.Where(x => !x.IsOwner && x.EmailConfirmed).Select(x => new BudgetTransferOwnershipMemberModel
+            {
+                Id = x.User.Id,
+                Email = x.User.UserName,
+                DisplayName = $"{x.User.FirstName} {x.User.LastName}".Trim()
+            }).ToList()
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> FindTransferOwnershipUser(string email, Guid budgetId)
+    {
+        var budget = await _sender.Send(new GetBudgetByIdQuery(budgetId), HttpContext.RequestAborted);
+        if (!budget.IsCurrentUserOwner) return Forbid();
+        var user = await _sender.Send(new FindUserForBudgetSharingByEmailQuery(email), HttpContext.RequestAborted);
+        var currentUserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var identityId)
+            ? identityId
+            : Guid.Empty;
+        if (user is null) return NotFound();
+        if (user.Id == currentUserId) return Conflict();
+        return Json(user);
+    }
+
+    [HttpPost]
+    public async Task<JsonResult> TransferOwnership(Guid id, Guid userId, byte[]? rowVersion)
+    {
+        return await Send(new TransferBudgetOwnershipCommand(id, userId) { RowVersion = rowVersion ?? [] });
     }
 
 
@@ -213,11 +256,10 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
     }
 
     [HttpPost]
-    public async Task<JsonResult> UpdateAccesses(BudgetAccessesFormModel model)
+    public async Task<JsonResult> UpdateAccesses(UpdateBudgetAccessesFormModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
         var updates = model.Accesses
-            .Where(access => access.CanManage && !access.IsOwner && access.UserId != model.CurrentUserId)
             .Select(access => new BudgetAccessUpdate(access.UserId, access.IsRemoved
                 ? Permission.None
                 : Permission.View

@@ -19,7 +19,14 @@ public sealed class TransferBudgetOwnershipCommandValidator : AbstractValidator<
                 .WithErrorCode(ErrorCodes.BudgetUserIsCurrent)
             .MustAsync(userContext.ExistsAsync)
                 .WithMessage("UserId must exist.")
-                .WithErrorCode(ErrorCodes.BudgetUserNotExists);
+                .WithErrorCode(ErrorCodes.BudgetUserNotExists)
+            .MustAsync(async (userId, cancellationToken) =>
+            {
+                var user = await userContext.GetAsync(userId, cancellationToken);
+                return user is { EmailConfirmed: true };
+            })
+                .WithMessage("User email must be confirmed.")
+                .WithErrorCode(ErrorCodes.UserEmailNotConfirmed);
 
         RuleFor(x => x.BudgetId)
             .Cascade(CascadeMode.Stop)

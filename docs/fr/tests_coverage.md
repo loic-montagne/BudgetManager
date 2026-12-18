@@ -217,6 +217,8 @@ La couverture inclut également des scénarios ciblés sur les angles morts iden
 - les repositories tracked sont testés lorsque l'entité n'existe pas ;
 - les clauses `excludingId` des contrôles d'unicité sont testées sur les principales entités ;
 - un compte utilisé uniquement comme compte cible d'un virement est considéré comme utilisé ;
+- les tests Chromium couvrent le partage groupé, la réouverture de la modale de transfert, la recherche par e-mail et la confirmation du destinataire. Ils vérifient les accès dans SQL Server après sauvegarde ;
+- les tests HTTP vérifient le refus des permissions falsifiées et des transferts sur une version obsolète du budget ;
 - le transfert de propriété d'un budget est vérifié contre SQL Server pour un membre existant et un nouvel utilisateur, avec garantie d'un propriétaire unique ;
 - la persistance dédiée `TransferOwnershipAsync` est testée séparément de `UpdateAsync`, y compris pour un agrégat détaché, un ancien propriétaire incorrect et un échec de sauvegarde ;
 - le rollback transactionnel d'un transfert de propriété est vérifié afin que l'ancien propriétaire reste propriétaire si la seconde étape de persistance échoue ;
@@ -328,7 +330,7 @@ Les tests asynchrones utilisent `TestContext.Current.CancellationToken` pour res
 `BudgetManager.Web.JsTests` couvre désormais les scripts applicatifs de `wwwroot/js` :
 
 - les scripts de profil, mot de passe et téléphone ;
-- `sidebar.js`, `site.js` et `budget-actions.js` ;
+- `sidebar.js`, `site.js`, `budget-actions.js`, `budget-sharing.js` et `budget-ownership-transfer.js` ;
 - `entity-manager.js` ;
 - les managers Bank, BudgetCategory, Account et User.
 

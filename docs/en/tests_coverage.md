@@ -108,6 +108,8 @@ Targeted scenarios address gaps identified during code reviews.
 - Tracked repositories handle missing entities.
 - Uniqueness checks on key entities exercise `excludingId`.
 - An account used solely as a transfer destination still counts as in use.
+- Chromium tests cover batch sharing, reopening the transfer dialog, email lookup and recipient confirmation. They check the saved access rights in SQL Server.
+- HTTP tests check that the server rejects forged permissions and transfers submitted against a stale budget version.
 - SQL Server ownership transfers to existing members and new users preserve exactly one owner.
 - Tests exercise `TransferOwnershipAsync` separately from `UpdateAsync`, including detached aggregates, incorrect previous owners and save failures.
 - A failed second persistence step rolls back the transaction and leaves the original owner in place.
@@ -201,7 +203,7 @@ Asynchronous tests use `TestContext.Current.CancellationToken` to follow the xUn
 `BudgetManager.Web.JsTests` covers application scripts under `wwwroot/js`.
 
 - Profile, password and phone scripts
-- `sidebar.js`, `site.js` and `budget-actions.js`
+- `sidebar.js`, `site.js`, `budget-actions.js`, `budget-sharing.js` and `budget-ownership-transfer.js`
 - `entity-manager.js`
 - Bank, BudgetCategory, Account and User managers
 

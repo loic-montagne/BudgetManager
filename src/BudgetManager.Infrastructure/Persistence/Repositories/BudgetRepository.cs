@@ -49,7 +49,8 @@ internal sealed class BudgetRepository(ApplicationDbContext context)
                     cancellationToken);
 
             if (affectedRows != 1)
-                throw new InvalidOperationException("The previous budget owner could not be updated.");
+                throw new BudgetManager.Application.Exceptions.ConcurrencyException(
+                    "The previous budget owner could not be updated.", new InvalidOperationException("Unexpected owner count."));
 
             if (entry.State == EntityState.Unchanged)
                 entry.State = EntityState.Modified;

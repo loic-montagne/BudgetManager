@@ -37,10 +37,10 @@ public sealed class BudgetControllerTests
         var sender = Substitute.For<ISender>();
         var controller = CreateController(sender);
         var member = Guid.NewGuid();
-        var model = new BudgetAccessesFormModel
+        var model = new UpdateBudgetAccessesFormModel
         {
             Id = Guid.NewGuid(),
-            Accesses = [new() { UserId = member, CanManage = true, Share = true }]
+            Accesses = [new() { UserId = member, Share = true }]
         };
 
         await controller.UpdateAccesses(model);
@@ -57,13 +57,13 @@ public sealed class BudgetControllerTests
         var sender = Substitute.For<ISender>();
         var controller = CreateController(sender);
         var userId = Guid.NewGuid();
-        var model = new BudgetAccessesFormModel
+        var model = new UpdateBudgetAccessesFormModel
         {
             RowVersion = [1, 2, 3],
             Id = Guid.NewGuid(),
             Accesses =
             [
-                new BudgetAccessFormModel { UserId = userId, CanManage = true, View = true, Edit = true, Lock = true }
+                new BudgetAccessChange { UserId = userId, Edit = true, Lock = true }
             ]
         };
 
@@ -77,24 +77,16 @@ public sealed class BudgetControllerTests
     }
 
     [Fact]
-    public async Task UpdateAccesses_ExcludesOwnerSelfAndUnmanageableAccessesAndMapsRemoval()
+    public async Task UpdateAccesses_MapsRemovalToNoPermissions()
     {
         var sender = Substitute.For<ISender>();
         var controller = CreateController(sender);
         var removableUserId = Guid.NewGuid();
-        var model = new BudgetAccessesFormModel
+        var model = new UpdateBudgetAccessesFormModel
         {
             Id = Guid.NewGuid(),
-            CurrentUserId = Guid.NewGuid(),
-            Accesses =
-            [
-                new BudgetAccessFormModel { UserId = removableUserId, CanManage = true, IsRemoved = true },
-                new BudgetAccessFormModel { UserId = Guid.NewGuid(), CanManage = false, View = true },
-                new BudgetAccessFormModel { UserId = Guid.NewGuid(), CanManage = true, IsOwner = true, View = true },
-                new BudgetAccessFormModel { UserId = Guid.Empty, CanManage = true, View = true }
-            ]
+            Accesses = [new() { UserId = removableUserId, IsRemoved = true }]
         };
-        model.Accesses[^1].UserId = model.CurrentUserId;
 
         await controller.UpdateAccesses(model);
 
@@ -102,6 +94,29 @@ public sealed class BudgetControllerTests
             command.BudgetId == model.Id
             && command.Accesses.SequenceEqual(new[] { new BudgetAccessUpdate(removableUserId, Permission.None) })),
             TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task GetTransferOwnershipPartial_OnlyListsConfirmedMembersAndPreservesVersion()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { RowVersion = [1, 2, 3] };
+        var ct = TestContext.Current.CancellationToken;
+        var summary = new BudgetAccessesBudgetDto(budget.Id, budget.Name);
+        var member = new UserDto(Guid.NewGuid(), "member@example.test", "Test", "Member");
+        sender.Send(new GetBudgetByIdQuery(budget.Id), ct).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), ct).Returns((IReadOnlyList<BudgetAccessDto>)[
+            new(summary, member with { Id = Guid.NewGuid() }, true, []) { EmailConfirmed = true },
+            new(summary, member with { Id = Guid.NewGuid() }, false, [Permission.View]) { EmailConfirmed = false },
+            new(summary, member, false, [Permission.View]) { EmailConfirmed = true }
+        ]);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetTransferOwnershipPartial(budget.Id));
+
+        var model = Assert.IsType<BudgetTransferOwnershipFormModel>(result.Model);
+        Assert.Equal(member.Id, Assert.Single(model.Members).Id);
+        Assert.Equal(budget.RowVersion, model.RowVersion);
     }
 
     [Fact]
@@ -237,7 +252,7 @@ public sealed class BudgetControllerTests
     }
 
     [Fact]
-    public async Task FindShareUser_WhenRecipientAlreadyHasAccess_ReturnsNotFound()
+    public async Task FindShareUser_WhenRecipientAlreadyHasAccess_ReturnsConflict()
     {
         var sender = Substitute.For<ISender>();
         var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View, Permission.Share] };
@@ -249,7 +264,7 @@ public sealed class BudgetControllerTests
         sender.Send(new FindUserForBudgetSharingByEmailQuery(recipient.Email), TestContext.Current.CancellationToken).Returns(recipient);
         var controller = CreateController(sender);
 
-        var result = Assert.IsType<NotFoundResult>(await controller.FindShareUser(recipient.Email, budget.Id));
+        Assert.IsType<ConflictResult>(await controller.FindShareUser(recipient.Email, budget.Id));
     }
 
     [Fact]

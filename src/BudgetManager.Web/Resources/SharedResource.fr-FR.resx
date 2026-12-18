@@ -444,5 +444,7 @@
   <data name="Action.SelectAll" xml:space="preserve">
     <value>Sélectionner tout</value>
   </data>
-<data name="Error.Concurrency" xml:space="preserve"><value>Le budget a été modifié. Rechargez les accès avant de sauvegarder.</value></data>
+<data name="Error.Concurrency" xml:space="preserve"><value>Le budget a été modifié. Rouvrez le formulaire avant de continuer.</value></data>
+<data name="Error.AccessDenied" xml:space="preserve"><value>Vous ne disposez pas des droits requis pour cette action.</value></data>
+<data name="Error.BudgetLookupNetwork" xml:space="preserve"><value>Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.</value></data>
 </root>

@@ -1,0 +1,51 @@
+@using BudgetManager.Web.Models.Budget
+@inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
+@model BudgetTransferOwnershipFormModel
+
+<div class="budget-transfer" data-budget-id="@Model.Id"
+     data-find-user-url="@Url.Action("FindTransferOwnershipUser", "Budget")"
+     data-lookup-error="@Localizer["Transfer.LookupError"].Value"
+     data-selection-required-error="@Localizer["Transfer.SelectionRequired"].Value"
+     data-current-owner-error="@Localizer["Transfer.CurrentOwnerError"].Value"
+     data-name="@Model.Name"
+     data-next-label="@Localizer["Transfer.Continue"].Value"
+     data-submit-label="@Localizer["Transfer.Submit"].Value"
+     data-back-label="@Localizer["Transfer.Back"].Value">
+    <input type="hidden" name="id" value="@Model.Id" />
+    <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
+    <section class="js-transfer-select">
+        <p class="mb-1">@Localizer["Transfer.Budget"]</p>
+        <p class="fw-semibold">@Model.Name</p>
+        <h6>@Localizer["Transfer.NewOwner"]</h6>
+        <div class="input-group mb-3">
+            <input type="email" class="form-control js-transfer-email" autocomplete="email" aria-label="@Localizer["Transfer.Email"]" placeholder="@Localizer["Transfer.Email"]" />
+            <button type="button" class="btn btn-outline-primary js-transfer-find">@Localizer["Transfer.Find"]</button>
+        </div>
+        <div class="invalid-feedback js-transfer-error" role="alert"></div>
+        <section class="js-transfer-search-section" hidden>
+            <h6 class="mt-3">@Localizer["Transfer.SearchResult"]</h6>
+            <div class="list-group js-transfer-search-results"></div>
+        </section>
+        @if (Model.Members.Count > 0)
+        {
+            <h6 class="mt-3">@Localizer["Transfer.Members"]</h6>
+        }
+        <div class="list-group js-transfer-members">
+            @foreach (var member in Model.Members)
+            {
+                <label class="list-group-item budget-transfer-member">
+                    <input class="form-check-input me-2 js-transfer-member" type="radio" name="userId" value="@member.Id" data-user-email="@member.Email" data-user-name="@member.DisplayName" />
+                    <span><strong>@member.DisplayName</strong><span class="d-block small text-muted">@member.Email</span></span>
+                </label>
+            }
+        </div>
+        <div class="alert alert-warning mt-3" role="note">@Localizer["Transfer.Warning"]</div>
+    </section>
+    <section class="js-transfer-confirmation" hidden>
+        <p class="fw-semibold">@Model.Name</p>
+        <p>@Localizer["Transfer.ConfirmIntro"]</p>
+        <div class="border rounded p-3 mb-3"><strong class="js-transfer-confirm-name"></strong><span class="d-block small text-muted js-transfer-confirm-email"></span></div>
+        <p>@Localizer["Transfer.ConfirmRights"]</p>
+        <div class="alert alert-warning" role="note">@Localizer["Transfer.FinalWarning"]</div>
+    </section>
+</div>

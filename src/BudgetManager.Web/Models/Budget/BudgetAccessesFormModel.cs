@@ -20,8 +20,23 @@ public sealed class BudgetAccessFormModel
     public string DisplayName { get; set; } = string.Empty;
     public bool IsOwner { get; set; }
     public bool CanManage { get; set; }
-    public bool IsRemoved { get; set; }
     public bool View { get; set; }
+    public bool Edit { get; set; }
+    public bool Share { get; set; }
+    public bool Lock { get; set; }
+}
+
+public sealed class UpdateBudgetAccessesFormModel
+{
+    public Guid Id { get; set; }
+    public byte[] RowVersion { get; set; } = [];
+    public List<BudgetAccessChange> Accesses { get; set; } = [];
+}
+
+public sealed class BudgetAccessChange
+{
+    public Guid UserId { get; set; }
+    public bool IsRemoved { get; set; }
     public bool Edit { get; set; }
     public bool Share { get; set; }
     public bool Lock { get; set; }

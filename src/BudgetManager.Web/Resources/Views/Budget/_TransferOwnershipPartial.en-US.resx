@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Transfer.Budget" xml:space="preserve"><value>Budget</value></data>
+  <data name="Transfer.NewOwner" xml:space="preserve"><value>New owner</value></data>
+  <data name="Transfer.Members" xml:space="preserve"><value>Or select a budget member</value></data>
+  <data name="Transfer.SearchResult" xml:space="preserve"><value>Search result</value></data>
+  <data name="Transfer.Continue" xml:space="preserve"><value>Continue</value></data>
+  <data name="Transfer.Submit" xml:space="preserve"><value>Transfer ownership</value></data>
+  <data name="Transfer.Back" xml:space="preserve"><value>Back</value></data>
+  <data name="Transfer.ConfirmIntro" xml:space="preserve"><value>You are about to transfer ownership of this budget to:</value></data>
+  <data name="Transfer.ConfirmRights" xml:space="preserve"><value>This person will become the sole owner and can delete the budget or change your permissions.</value></data>
+  <data name="Transfer.Email" xml:space="preserve"><value>Email address</value></data>
+  <data name="Transfer.Find" xml:space="preserve"><value>Find</value></data>
+  <data name="Transfer.LookupError" xml:space="preserve"><value>No other confirmed user matches this email address.</value></data>
+  <data name="Transfer.SelectionRequired" xml:space="preserve"><value>Select a new owner before continuing.</value></data>
+  <data name="Transfer.CurrentOwnerError" xml:space="preserve"><value>You already own this budget and cannot select yourself as its new owner.</value></data>
+  <data name="Transfer.Warning" xml:space="preserve"><value>You will keep all your permissions, but lose your owner status.</value></data>
+  <data name="Transfer.FinalWarning" xml:space="preserve"><value>You will keep all permissions, but you cannot take ownership back yourself.</value></data>
+</root>

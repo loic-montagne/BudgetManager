@@ -3,7 +3,7 @@
       $toggle = $('.toggle'),
       $openBtn = $('.sidebar-open-btn'),
       $closeBtn = $('.sidebar-close-btn'),
-      $menus = $('.menu'),
+      $menus = $('li.menu'),
       $modeSwitch = $('.toggle-switch'),
       $modeText = $('.mode-text'),
       $preferencesSave = $('.preferences-save'),
@@ -27,10 +27,11 @@ if (window.matchMedia && window.matchMedia('(max-width: 500px)').matches) {
     $openBtn.addClass('btn-visible');
     $closeBtn.removeClass('btn-visible');
 }
-else if (storedSidebarState === 'open') {
-    $sidebar.removeClass('close');
-    $openBtn.removeClass('btn-visible');
-    $closeBtn.addClass('btn-visible');
+else if (storedSidebarState === 'open' || storedSidebarState === 'closed') {
+    const isOpen = storedSidebarState === 'open';
+    $sidebar.toggleClass('close', !isOpen);
+    $openBtn.toggleClass('btn-visible', !isOpen);
+    $closeBtn.toggleClass('btn-visible', isOpen);
 }
 
 function restoreOpenMenu() {
@@ -44,62 +45,32 @@ function restoreOpenMenu() {
         return $(this).data('menu-id') === menuId;
     });
 
-    if ($menu.length > 0) {
-        openCloseMenu($menu, true);
+    $menu.addClass('show');
+}
+
+function setSidebarOpen(isOpen) {
+    $sidebar.toggleClass('close', !isOpen);
+    $openBtn.toggleClass('btn-visible', !isOpen);
+    $closeBtn.toggleClass('btn-visible', isOpen);
+
+    localStorage.setItem(
+        sidebarStateStorageKey,
+        isOpen ? 'open' : 'closed');
+
+    if (isOpen) {
+        restoreOpenMenu();
     }
 }
 
 $toggle.on('click', () => {
-    $sidebar.toggleClass('close');
-
-    localStorage.setItem(
-        sidebarStateStorageKey,
-        $sidebar.hasClass('close') ? 'closed' : 'open');
-
-    if (!$sidebar.hasClass('close')) {
-        restoreOpenMenu();
-    }
+    setSidebarOpen($sidebar.hasClass('close'));
 });
 $openBtn.on('click', () => {
-    $sidebar.toggleClass('close');
-    $openBtn.toggleClass('btn-visible');
-    $closeBtn.toggleClass('btn-visible');
-
-    localStorage.setItem(
-        sidebarStateStorageKey,
-        $sidebar.hasClass('close') ? 'closed' : 'open');
-
-    if (!$sidebar.hasClass('close')) {
-        restoreOpenMenu();
-    }
+    setSidebarOpen(true);
 });
 $closeBtn.on('click', () => {
-    $sidebar.toggleClass('close');
-    $openBtn.toggleClass('btn-visible');
-    $closeBtn.toggleClass('btn-visible');
-
-    localStorage.setItem(
-        sidebarStateStorageKey,
-        $sidebar.hasClass('close') ? 'closed' : 'open');
+    setSidebarOpen(false);
 });
-
-function toggleMenu($element) {
-    if (!$element.is('li')) {
-        $element = $element.parents('li');
-    }
-    $element.toggleClass('show');
-}
-function openCloseMenu($element, open) {
-    if (!$element.is('li')) {
-        $element = $element.parents('li');
-    }
-    if (open && !$element.hasClass('show')) {
-        $element.addClass('show');
-    }
-    else if (!open && $element.hasClass('show')) {
-        $element.removeClass('show');
-    }
-}
 
 $menus.on('click', function (e) {
     if ($sidebar.hasClass('close')) {
@@ -116,11 +87,8 @@ $menus.on('click', function (e) {
 
     const $menu = $(this);
 
-    toggleMenu($menu);
-
-    $menus.not($menu).each(function () {
-        openCloseMenu($(this), false);
-    });
+    $menu.toggleClass('show');
+    $menus.not($menu).removeClass('show');
 
     if ($menu.hasClass('show')) {
         localStorage.setItem(

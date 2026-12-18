@@ -381,7 +381,7 @@ public sealed class CommandHandlerTests
 
         var command = new TransferBudgetOwnershipCommand(
             budget.Id,
-            newOwnerId);
+            newOwnerId) { RowVersion = budget.RowVersion };
 
         // Act
 

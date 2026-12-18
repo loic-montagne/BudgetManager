@@ -8,8 +8,6 @@
      data-find-user-url="@Url.Action("FindShareUser", "Budget")"
      data-lookup-error="@Localizer["Share.LookupError"].Value"
      data-duplicate-error="@Localizer["Share.AlreadyAdded"].Value"
-     data-owner-label="@Localizer["Share.Owner"].Value"
-     data-you-label="@Localizer["Share.You"].Value"
      data-remove-label="@Localizer["Share.Remove"].Value"
      data-pending-removal-label="@Localizer["Share.PendingRemoval"].Value"
      data-undo-removal-label="@Localizer["Share.UndoRemoval"].Value"
@@ -17,12 +15,10 @@
      data-edit-label="@Localizer["Permission.Edit"].Value"
      data-share-label="@Localizer["Permission.Share"].Value"
      data-lock-label="@Localizer["Permission.Lock"].Value"
-     data-current-user-id="@Model.CurrentUserId"
      data-current-user-permissions="@((int)Model.CurrentUserPermissions)"
      data-is-owner="@Model.CurrentUserIsOwner.ToString().ToLowerInvariant()">
     <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
     <input type="hidden" name="Id" value="@Model.Id" />
-    <input type="hidden" name="CurrentUserId" value="@Model.CurrentUserId" />
 
     <section class="budget-sharing-add" aria-labelledby="sharing-add-title">
         <h6 id="sharing-add-title">@Localizer["Share.AddTitle"]</h6>
@@ -34,18 +30,18 @@
         <div class="invalid-feedback js-share-error" role="alert"></div>
     </section>
 
-    <h6 class="mt-4">@Localizer["Share.AccessList"] (@Model.Accesses.Count)</h6>
+    <h6 class="mt-4">@Localizer["Share.AccessList"] (<span class="js-share-count">@Model.Accesses.Count</span>)</h6>
     <div class="budget-sharing-list js-share-list">
         @for (var index = 0; index < Model.Accesses.Count; index++)
         {
             var access = Model.Accesses[index];
             <div class="budget-sharing-entry @(access.IsOwner ? "is-owner" : "")" data-share-user-id="@access.UserId">
-                <input type="hidden" name="Accesses[@index].UserId" value="@access.UserId" />
-                <input type="hidden" name="Accesses[@index].Email" value="@access.Email" />
-                <input type="hidden" name="Accesses[@index].DisplayName" value="@access.DisplayName" />
-                <input type="hidden" name="Accesses[@index].IsOwner" value="@access.IsOwner.ToString().ToLowerInvariant()" />
-                <input type="hidden" name="Accesses[@index].CanManage" value="@access.CanManage.ToString().ToLowerInvariant()" />
-                <input type="hidden" name="Accesses[@index].IsRemoved" class="js-share-removed" value="false" />
+                @if (access.CanManage)
+                {
+                    <input type="hidden" name="Accesses.Index" value="@index" />
+                    <input type="hidden" name="Accesses[@index].UserId" value="@access.UserId" />
+                    <input type="hidden" name="Accesses[@index].IsRemoved" class="js-share-removed" value="false" />
+                }
                 <div class="budget-sharing-person">
                     <strong>@(string.IsNullOrWhiteSpace(access.DisplayName) ? access.Email : access.DisplayName)</strong>
                     @if (access.UserId == Model.CurrentUserId)
@@ -87,7 +83,6 @@
                                 else
                                 {
                                     <input type="checkbox" checked="@checkedValue" disabled />
-                                    <input type="hidden" name="Accesses[@index].@field" value="@checkedValue.ToString().ToLowerInvariant()" />
                                 }
                                 @Localizer[$"Permission.{field}"]
                             </label>

@@ -1,3 +1,6 @@
+import { initializeShareManagement } from './budget-sharing.js';
+import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
+
 (function () {
     const containers = document.querySelectorAll('[data-budget-actions]');
 
@@ -5,7 +8,7 @@
         return;
     }
 
-    const states = new WeakMap();
+    const movedActions = new WeakMap();
 
     const confirmModal = $('.js-budget-action-confirm-modal');
     const confirmButton = confirmModal.find('.js-budget-action-confirm');
@@ -16,6 +19,8 @@
     const formSaveButton = formModal.find('.js-budget-action-form-submit');
     const formCancelButton = formModal.find('.js-budget-action-form-cancel');
     const formCloseButton = formModal.find('.js-budget-action-form-close');
+    const saveLabel = formSaveButton.text();
+    const cancelLabel = formCancelButton.text();
 
     // Keep Bootstrap modals outside the mobile content stacking context.
     confirmModal.appendTo(document.body);
@@ -23,6 +28,7 @@
 
     let pendingConfirmation = null;
     let pendingForm = null;
+    let formVersion = 0;
 
     function showConfirmation(container, button) {
         pendingConfirmation = {
@@ -53,6 +59,7 @@
             return;
         }
 
+        const version = ++formVersion;
         const isReadonly = button.hasAttribute('data-budget-action-form-readonly');
 
         formSaveButton.prop('hidden', isReadonly);
@@ -77,12 +84,24 @@
 
         axios.get(url + '?id=' + encodeURIComponent(budgetId))
             .then(function (response) {
+                if (version !== formVersion) return;
                 formModalContent.html(response.data);
-                initializeShareManagement();
+                function lookupError(failure, conflict, missing) {
+                    if (failure?.request && !failure.response) return container.dataset.networkError;
+                    switch (failure?.response?.status) {
+                        case 409: return conflict;
+                        case 404: return missing;
+                        case 403: return container.dataset.accessDenied;
+                        default: return container.dataset.budgetActionError;
+                    }
+                }
+                initializeShareManagement(formModalContent, formSaveButton, lookupError);
+                initializeOwnershipTransfer(formModalContent, formSaveButton, formCancelButton, cancelLabel, lookupError);
                 initializeCategoriesSelection();
                 formModal.modal('show');
             })
             .catch(function () {
+                if (version !== formVersion) return;
                 pendingForm = null;
                 Toast.fire({
                     icon: 'error',
@@ -123,126 +142,6 @@
         updateSelectAllState();
     }
 
-    function initializeShareManagement() {
-        const sharing = formModalContent.find('.budget-sharing');
-        if (sharing.length === 0) return;
-
-        const root = sharing[0];
-        const list = root.querySelector('.js-share-list');
-        const emailInput = root.querySelector('.js-share-email');
-        const addButton = root.querySelector('.js-share-add');
-        const error = root.querySelector('.js-share-error');
-        const permissions = Number.parseInt(root.dataset.currentUserPermissions ?? '0', 10);
-        const isOwner = root.dataset.isOwner === 'true';
-        const userIds = new Set(Array.from(list.querySelectorAll('[data-share-user-id]')).map(row => row.dataset.shareUserId));
-
-        function addHidden(row, name, value) {
-            const input = document.createElement('input');
-            input.type = 'hidden';
-            input.name = name;
-            input.value = value;
-            row.appendChild(input);
-            return input;
-        }
-
-        function addPerson(user) {
-            if (userIds.has(user.id)) {
-                error.textContent = root.dataset.duplicateError;
-                error.classList.add('d-block');
-                return;
-            }
-            const index = list.querySelectorAll('[data-share-user-id]').length;
-            const row = document.createElement('div');
-            row.className = 'budget-sharing-entry';
-            row.dataset.shareUserId = user.id;
-            addHidden(row, `Accesses[${index}].UserId`, user.id);
-            addHidden(row, `Accesses[${index}].Email`, user.email);
-            addHidden(row, `Accesses[${index}].DisplayName`, `${user.firstName} ${user.lastName}`.trim());
-            addHidden(row, `Accesses[${index}].IsOwner`, 'false');
-            addHidden(row, `Accesses[${index}].CanManage`, 'true');
-            addHidden(row, `Accesses[${index}].IsRemoved`, 'false').className = 'js-share-removed';
-
-            const person = document.createElement('div');
-            person.className = 'budget-sharing-person';
-            const name = document.createElement('strong');
-            name.textContent = `${user.firstName} ${user.lastName}`.trim() || user.email;
-            const email = document.createElement('div');
-            email.className = 'small text-muted';
-            email.textContent = user.email;
-            person.append(name, email);
-
-            const options = document.createElement('div');
-            options.className = 'budget-sharing-permissions';
-            const view = document.createElement('label');
-            view.innerHTML = '<input type="checkbox" checked disabled> ' + root.dataset.viewLabel;
-            options.appendChild(view);
-            [['Edit', 2, root.dataset.editLabel], ['Share', 4, root.dataset.shareLabel], ['Lock', 8, root.dataset.lockLabel]]
-                .forEach(([field, bit, label]) => {
-                    const wrapper = document.createElement('label');
-                    const checkbox = document.createElement('input');
-                    checkbox.type = 'checkbox';
-                    checkbox.name = `Accesses[${index}].${field}`;
-                    checkbox.value = 'true';
-                    checkbox.checked = false;
-                    checkbox.disabled = field === 'Share' ? !isOwner : (permissions & bit) !== bit;
-                    const fallback = document.createElement('input');
-                    fallback.type = 'hidden';
-                    fallback.name = `Accesses[${index}].${field}`;
-                    fallback.value = 'false';
-                    wrapper.append(checkbox, fallback, document.createTextNode(` ${label}`));
-                    options.appendChild(wrapper);
-                });
-            const remove = document.createElement('button');
-            remove.type = 'button';
-            remove.className = 'btn btn-sm btn-outline-danger js-share-remove';
-            remove.textContent = root.dataset.removeLabel;
-            options.appendChild(remove);
-            const pending = document.createElement('div');
-            pending.className = 'budget-sharing-pending js-share-pending';
-            pending.hidden = true;
-            const pendingText = document.createElement('span');
-            pendingText.textContent = root.dataset.pendingRemovalLabel;
-            const undo = document.createElement('button');
-            undo.type = 'button';
-            undo.className = 'btn btn-sm btn-outline-secondary js-share-undo';
-            undo.textContent = root.dataset.undoRemovalLabel;
-            pending.append(pendingText, undo);
-            row.append(person, options, pending);
-            list.appendChild(row);
-            userIds.add(user.id);
-        }
-
-        addButton.addEventListener('click', function () {
-            const email = emailInput.value.trim();
-            error.textContent = '';
-            error.classList.remove('d-block');
-            if (!email) return;
-            addButton.disabled = true;
-            axios.get(root.dataset.findUserUrl, { params: { email, budgetId: root.dataset.budgetId } })
-                .then(response => {
-                    addPerson(response.data);
-                    emailInput.value = '';
-                    emailInput.focus();
-                })
-                .catch(function () {
-                    error.textContent = root.dataset.lookupError;
-                    error.classList.add('d-block');
-                })
-                .finally(() => { addButton.disabled = false; });
-        });
-
-        list.addEventListener('click', event => {
-            const button = event.target.closest('.js-share-remove, .js-share-undo');
-            if (!button) return;
-            const row = button.closest('[data-share-user-id]');
-            const isUndo = button.classList.contains('js-share-undo');
-            row.querySelector('.js-share-removed').value = isUndo ? 'false' : 'true';
-            row.classList.toggle('is-removed', !isUndo);
-            row.querySelector('.js-share-pending').hidden = isUndo;
-            row.querySelector('.budget-sharing-permissions').hidden = !isUndo;
-        });
-    }
-
     function postBudgetActionForm(container, button) {
         const url = button.dataset.budgetActionFormPostUrl;
 
@@ -252,10 +151,16 @@
 
         const formData = formModalForm.serialize();
 
-        formModalForm.find(':input').prop('disabled', true);
+        const transfer = formModalContent.find('.budget-transfer');
+        if (transfer.length && transfer[0].dataset.transferStep !== 'confirm') return;
+        if (formSaveButton.prop('disabled')) return;
+        const version = formVersion;
+        const enabled = formModalContent.find(':input:enabled').add(formSaveButton).add(formCancelButton);
+        enabled.prop('disabled', true);
 
         axios.post(url, formData)
             .then(function (response) {
+                if (version !== formVersion) return;
                 if (response.data.success === false) {
                     const unmatchedErrors = validateForm(
                         formModalForm,
@@ -277,7 +182,7 @@
                         });
                     }
 
-                    formModalForm.find(':input').prop('disabled', false);
+                    enabled.prop('disabled', false);
 
                     return;
                 }
@@ -286,7 +191,8 @@
                 location.reload();
             })
             .catch(function () {
-                formModalForm.find(':input').prop('disabled', false);
+                if (version !== formVersion) return;
+                enabled.prop('disabled', false);
 
                 Toast.fire({
                     icon: 'error',
@@ -370,32 +276,14 @@
         return container.querySelector('[data-budget-actions-overflow]');
     }
 
-    function getOverflowWidth(container) {
-        const overflow = getOverflow(container);
-
-        if (!overflow) {
-            return 0;
-        }
-
-        const button = overflow.querySelector('button');
+    function getOverflowWidth(overflow) {
+        const button = overflow.querySelector(':scope > .dropdown-toggle');
 
         if (!button) {
             return 0;
         }
 
-        const wasHidden = overflow.hidden;
-
-        if (wasHidden) {
-            overflow.hidden = false;
-        }
-
-        const width = button.getBoundingClientRect().width;
-
-        if (wasHidden) {
-            overflow.hidden = true;
-        }
-
-        return width;
+        return button.getBoundingClientRect().width;
     }
 
     function getMenu(container) {
@@ -406,7 +294,7 @@
         return Number.parseInt(action.dataset.actionPriority ?? '0', 10);
     }
 
-    function isOverflowing(container, includeOverflow = false) {
+    function isOverflowing(container, overflow = null) {
         const actions = getActions(container);
 
         if (actions.length === 0) {
@@ -423,8 +311,8 @@
 
         let requiredWidth = actionsWidth + gaps;
 
-        if (includeOverflow) {
-            const overflowWidth = getOverflowWidth(container);
+        if (overflow) {
+            const overflowWidth = getOverflowWidth(overflow);
 
             if (overflowWidth > 0) {
                 requiredWidth += gap + overflowWidth;
@@ -434,81 +322,17 @@
         return requiredWidth > container.clientWidth;
     }
 
-    function getState(container) {
-        let state = states.get(container);
-
-        if (!state) {
-            state = {
-                actions: new Map(),
-                buttonClasses: new WeakMap()
-            };
-
-            states.set(container, state);
+    function resetState(container, menu, overflow) {
+        const moved = movedActions.get(container);
+        if (moved) {
+            // A following sibling may also have moved. Restore it first.
+            for (const { action, button, originalClassName, nextSibling } of moved.reverse()) {
+                button.className = originalClassName;
+                container.insertBefore(action, nextSibling);
+            }
+            movedActions.delete(container);
         }
-
-        return state;
-    }
-
-    function rememberActions(container) {
-        const state = getState(container);
-
-        getActions(container).forEach((action, index) => {
-            if (!state.actions.has(action)) {
-                state.actions.set(action, index);
-            }
-
-            const button = action.querySelector('button');
-
-            if (button && !state.buttonClasses.has(button)) {
-                state.buttonClasses.set(button, button.className);
-            }
-        });
-    }
-
-    function restoreActions(container) {
-        const state = getState(container);
-        const menu = getMenu(container);
-        const overflow = getOverflow(container);
-
-        if (!menu || !overflow) {
-            return;
-        }
-
-        const menuItems = Array.from(menu.querySelectorAll(':scope > li'));
-
-        menuItems.forEach(item => {
-            const action = item.querySelector(':scope > .budget-action');
-
-            if (!action) {
-                item.remove();
-                return;
-            }
-
-            const button = action.querySelector('button');
-
-            if (button) {
-                const originalClassName = state.buttonClasses.get(button);
-
-                if (originalClassName !== undefined) {
-                    button.className = originalClassName;
-                }
-            }
-
-            item.remove();
-        });
-
-        const actions = Array.from(state.actions.keys())
-            .sort((a, b) => state.actions.get(a) - state.actions.get(b));
-
-        actions.forEach(action => {
-            if (action.parentElement !== container) {
-                container.insertBefore(action, overflow);
-            }
-        });
-    }
-
-    function resetState(container) {
-        restoreActions(container);
+        menu?.replaceChildren();
 
         container.classList.remove('budget-actions-icons-only');
 
@@ -520,72 +344,44 @@
             }
         });
 
-        const overflow = getOverflow(container);
-
         if (overflow) {
             overflow.hidden = true;
         }
     }
 
-    function moveToOverflow(container, action) {
-        const state = getState(container);
-        const menu = getMenu(container);
-        const overflow = getOverflow(container);
+    function moveToOverflow(action, menu, overflow, moved) {
         const button = action.querySelector('button');
+        if (!button) return;
 
-        if (!menu || !overflow || !button) {
-            return;
-        }
-
+        moved.push({ action, button, originalClassName: button.className, nextSibling: action.nextSibling });
         const item = document.createElement('li');
         item.appendChild(action);
-
-        const originalClassName = state.buttonClasses.get(button);
-
-        if (originalClassName !== undefined) {
-            button.className = 'dropdown-item';
-        }
-
+        button.className = 'dropdown-item';
         menu.appendChild(item);
         overflow.hidden = false;
     }
 
     function apply(container) {
-        rememberActions(container);
-        resetState(container);
-
-        const actions = getActions(container);
-
-        if (actions.length === 0 || !isOverflowing(container)) {
-            return;
-        }
-
-        container.classList.add('budget-actions-icons-only');
-
-        if (!isOverflowing(container)) {
-            return;
-        }
-
         const overflow = getOverflow(container);
         const menu = getMenu(container);
+        resetState(container, menu, overflow);
 
-        if (!overflow || !menu) {
-            return;
-        }
+        if (!isOverflowing(container)) return;
 
-        const sortedActions = [...actions]
+        container.classList.add('budget-actions-icons-only');
+        if (!isOverflowing(container) || !overflow || !menu) return;
+
+        const moved = [];
+        movedActions.set(container, moved);
+        const sortedActions = getActions(container)
             .sort((a, b) => getPriority(a) - getPriority(b));
 
         for (const action of sortedActions) {
-            moveToOverflow(container, action);
+            moveToOverflow(action, menu, overflow, moved);
 
-            if (!isOverflowing(container, true)) {
+            if (!isOverflowing(container, overflow)) {
                 break;
             }
-        }
-
-        if (menu.children.length === 0) {
-            overflow.hidden = true;
         }
     }
 
@@ -598,7 +394,13 @@
     containers.forEach(container => {
         initializeBudgetActions(container);
         scheduleApply(container);
+        const navbar = container.closest('.navbar');
+        if (navbar && window.ResizeObserver) {
+            new ResizeObserver(() => scheduleApply(container)).observe(navbar);
+        }
     });
+
+    document.fonts?.ready.then(() => containers.forEach(scheduleApply));
 
     let resizePending = false;
 
@@ -660,6 +462,12 @@
             return;
         }
 
+        const transfer = formModalContent.find('.budget-transfer');
+        if (transfer.length && transfer[0].dataset.transferStep === 'select') {
+            transfer[0].dispatchEvent(new Event('transfer-next'));
+            return;
+        }
+
         postBudgetActionForm(
             pendingForm.container,
             pendingForm.button
@@ -667,6 +475,11 @@
     });
     formCancelButton.on('click', function (event) {
         event.preventDefault();
+        const transfer = formModalContent.find('.budget-transfer');
+        if (transfer.length && transfer[0].dataset.transferStep === 'confirm') {
+            transfer[0].dispatchEvent(new Event('transfer-back'));
+            return;
+        }
         formModal.modal('hide');
     });
     formCloseButton.on('click', function (event) {
@@ -674,6 +487,9 @@
         formModal.modal('hide');
     });
     formModal.on('hidden.bs.modal', function () {
+        formVersion++;
+        formSaveButton.text(saveLabel).prop('disabled', false);
+        formCancelButton.text(cancelLabel).prop('disabled', false);
         pendingForm = null;
         formModalContent.empty();
     });
@@ -688,6 +504,12 @@
         if ($(this).is('.js-share-email')) {
             event.preventDefault();
             formModalContent.find('.js-share-add').trigger('click');
+            return;
+        }
+
+        if ($(this).is('.js-transfer-email, .js-transfer-find')) {
+            event.preventDefault();
+            formModalContent.find('.js-transfer-find').trigger('click');
             return;
         }
 

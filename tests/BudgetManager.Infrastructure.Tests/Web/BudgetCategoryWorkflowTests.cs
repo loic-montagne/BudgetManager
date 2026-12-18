@@ -133,6 +133,77 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
     }
 
     [Fact]
+    public async Task TransferOwnership_RejectsInvalidRequestsWithoutChangingOwner()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, budget, _, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var member = await TestData.AddUserAsync(Context, "delegate");
+        var pending = await TestData.AddUserAsync(Context, "pending");
+        pending.EmailConfirmed = false;
+        budget.SetPermissions(member.Id, Permission.View | Permission.Share, owner.Id);
+        await Context.SaveChangesAsync(ct);
+
+        await using var memberFactory = new BudgetManagerWebFactory(DatabaseConnectionString, member.Id);
+        using var memberClient = CreateClient(memberFactory);
+        using var form = await memberClient.GetAsync($"/Budget/GetTransferOwnershipPartial/{budget.Id}", ct);
+        Assert.Equal(HttpStatusCode.Forbidden, form.StatusCode);
+        using var lookup = await memberClient.GetAsync($"/Budget/FindTransferOwnershipUser?budgetId={budget.Id}&email={owner.Email}", ct);
+        Assert.Equal(HttpStatusCode.Forbidden, lookup.StatusCode);
+
+        var version = Convert.ToBase64String(budget.RowVersion);
+        async Task<HttpResponseMessage> TransferAsync(HttpClient client, Guid target, string token)
+        {
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["id"] = budget.Id.ToString(),
+                ["userId"] = target.ToString(),
+                ["RowVersion"] = version,
+                ["__RequestVerificationToken"] = token
+            });
+            return await client.PostAsync("/Budget/TransferOwnership", content, ct);
+        }
+
+        var other = await TestData.AddUserAsync(Context, "other");
+        using var forged = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Id"] = budget.Id.ToString(),
+            ["RowVersion"] = version,
+            ["Accesses[0].UserId"] = other.Id.ToString(),
+            ["Accesses[0].Share"] = "true",
+            ["Accesses[0].CanManage"] = "true",
+            ["__RequestVerificationToken"] = await GetTokenAsync(memberClient, budget.Id)
+        });
+        using var forbidden = await memberClient.PostAsync("/Budget/UpdateAccesses", forged, ct);
+        Assert.False(await ReadSuccessAsync(forbidden));
+        using var denied = await TransferAsync(memberClient, other.Id, await GetTokenAsync(memberClient, budget.Id));
+        Assert.False(await ReadSuccessAsync(denied));
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+        using var invalid = await TransferAsync(client, member.Id, string.Empty);
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+        using var missing = await client.GetAsync($"/Budget/FindTransferOwnershipUser?budgetId={budget.Id}&email={pending.Email}", ct);
+        Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
+        foreach (var target in new[] { owner.Id, pending.Id, Guid.NewGuid(), Guid.Empty })
+        {
+            using var response = await TransferAsync(client, target, token);
+            Assert.False(await ReadSuccessAsync(response));
+        }
+
+        budget.Rename("Renamed before confirmation", owner.Id);
+        await Context.SaveChangesAsync(ct);
+        using var stale = await TransferAsync(client, other.Id, token);
+        using var body = JsonDocument.Parse(await stale.Content.ReadAsStringAsync(ct));
+        Assert.False(body.RootElement.GetProperty("success").GetBoolean());
+        Assert.Contains("budget", body.RootElement.GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
+
+        await using var verification = CreateContext();
+        var accesses = await verification.Set<BudgetAccess>().Where(x => x.BudgetId == budget.Id).ToListAsync(ct);
+        Assert.Equal(owner.Id, Assert.Single(accesses, x => x.IsOwner).UserId);
+        Assert.DoesNotContain(accesses, x => x.UserId == pending.Id || x.UserId == other.Id);
+    }
+
+    [Fact]
     public async Task Delete_WhenBudgetIsShared_OnlyOwnerCanDeleteIt()
     {
         var (owner, budget, category, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);

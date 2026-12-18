@@ -248,7 +248,7 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
         if (actor.IsOwner)
             return;
 
-        if (userId == currentUserId || access?.IsOwner == true)
+        if (userId == currentUserId)
             throw new UnauthorizedBudgetAccessException();
 
         var actorPermissions = actor.GetPermissions().Aggregate(Permission.None, (all, item) => all | item);

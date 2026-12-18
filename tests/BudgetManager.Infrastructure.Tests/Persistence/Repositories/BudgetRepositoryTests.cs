@@ -125,7 +125,7 @@ public sealed class BudgetRepositoryTests
         var budget = Budget.Create("Household", previousOwnerId);
         context.Attach(budget);
 
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => new BudgetRepository(context)
+        var error = await Assert.ThrowsAsync<BudgetManager.Application.Exceptions.ConcurrencyException>(() => new BudgetRepository(context)
             .TransferOwnershipAsync(budget, previousOwnerId, TestContext.Current.CancellationToken));
 
         Assert.Equal("The previous budget owner could not be updated.", error.Message);

@@ -18,7 +18,7 @@
 
 @section scripts
 {
-    <script src="@Url.Content("~/js/budget-actions.js")" type="text/javascript" asp-append-version="true"></script>
+    <script src="@Url.Content("~/js/budget-actions.js")" type="module" asp-append-version="true"></script>
 }
 
 @section title_indicators
@@ -35,6 +35,8 @@
          data-budget-actions
          data-budget-id="@Model.Id"
          data-budget-action-error="@SharedLocalizer["Error.Generic"]"
+         data-access-denied="@SharedLocalizer["Error.AccessDenied"]"
+         data-network-error="@SharedLocalizer["Error.BudgetLookupNetwork"]"
          data-delete-url="@Url.Action(nameof(BudgetController.Delete), nameof(BudgetController).ToControllerName())"
          data-rename-url="@Url.Action(nameof(BudgetController.Update), nameof(BudgetController).ToControllerName())"
          data-lock-url="@Url.Action(nameof(BudgetController.Lock), nameof(BudgetController).ToControllerName())"
@@ -133,6 +135,14 @@
 
         @if (Model.IsCurrentUserOwner)
         {
+            <div class="budget-action" data-action-priority="2">
+                <button type="button" class="btn btn-outline-primary btn-sm" data-budget-action="transfer-ownership" data-budget-action-form
+                        data-budget-action-form-get-url="@Url.Action(nameof(BudgetController.GetTransferOwnershipPartial), nameof(BudgetController).ToControllerName())"
+                        data-budget-action-form-post-url="@Url.Action(nameof(BudgetController.TransferOwnership), nameof(BudgetController).ToControllerName())"
+                        data-budget-action-form-title="@Localizer["Modal.Transfer.Title"].Value">
+                    <i class="fa-solid fa-right-left"></i><span class="budget-action-label">@Localizer["Action.TransferOwnership"]</span>
+                </button>
+            </div>
             <div class="budget-action" data-action-priority="1">
                 <button type="button"
                         class="btn btn-danger btn-sm"
@@ -176,7 +186,7 @@
         <div class="modal-content">
             <div class="modal-header primary">
                 <h5 class="modal-title"></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@SharedLocalizer["Action.Close"]"></button>
             </div>
             <div class="modal-body"></div>
             <div class="modal-footer">
@@ -198,7 +208,7 @@
                 <button type="button"
                         class="btn-close"
                         data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+                        aria-label="@SharedLocalizer["Action.Close"]"></button>
             </div>
 
             <div class="modal-body">

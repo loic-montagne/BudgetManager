@@ -577,7 +577,7 @@ public sealed class RegressionCoverageTests(SqlServerFixture fixture)
 
         // Assert
 
-        await Assert.ThrowsAsync<InvalidOperationException>(
+        await Assert.ThrowsAsync<BudgetManager.Application.Exceptions.ConcurrencyException>(
             action);
 
         Context.ChangeTracker.Clear();
@@ -842,7 +842,7 @@ public sealed class RegressionCoverageTests(SqlServerFixture fixture)
                 owner.Id,
                 TestContext.Current.CancellationToken);
 
-        await Assert.ThrowsAsync<InvalidOperationException>(action);
+        await Assert.ThrowsAsync<BudgetManager.Application.Exceptions.ConcurrencyException>(action);
 
         Context.ChangeTracker.Clear();
 

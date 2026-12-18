@@ -181,6 +181,7 @@ Les actions sont organisées selon les priorités suivantes :
 | Partager | 4 | Implémentée |
 | Renommer | 3 | Implémentée |
 | Détails | 2 | Implémentée |
+| Transférer la propriété | 2 | Implémentée |
 | Supprimer | 1 | Implémentée |
 
 Les actions les moins prioritaires sont déplacées dans le menu de débordement lorsque l'espace disponible devient insuffisant.
@@ -256,7 +257,17 @@ Principaux fichiers :
 - [x] Localisation française et anglaise.
 - [x] Tests des validators, des endpoints du contrôleur et de la recherche, suppression et sauvegarde JavaScript.
 
-### 9.11. Affichage du contenu du budget
+- [x] Vérification de la version du budget à la sauvegarde et protection contre les doubles soumissions.
+- [x] Le serveur vérifie les changements de permissions à partir des accès réels du budget.
+
+### 9.11. Transfert de propriété
+
+- [x] Le propriétaire peut transférer un budget, même verrouillé, à un membre confirmé ou à un autre compte confirmé trouvé par adresse e-mail.
+- [x] La confirmation affiche le budget et le destinataire. Le bouton Retour conserve la sélection.
+- [x] Le transfert est immédiat. L’ancien propriétaire conserve toutes les permissions d’un membre.
+- [x] Si le budget a changé depuis l’ouverture du formulaire, le serveur refuse le transfert et demande de rouvrir le formulaire.
+
+### 9.12. Affichage du contenu du budget
 
 État actuel :
 
@@ -343,7 +354,6 @@ La documentation bilingue n'était pas présente lors de l'audit. Depuis, [archi
 
 Les évolutions suivantes restent à traiter, sans ordre de priorité imposé :
 
-- finaliser l'interface de partage des budgets ;
 - concevoir la présentation définitive du contenu d'un budget ;
 - intégrer la réorganisation des catégories ;
 - intégrer la dissociation des catégories ;

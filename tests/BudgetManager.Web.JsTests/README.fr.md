@@ -79,6 +79,6 @@ La couverture JavaScript est validée directement par Vitest avec des seuils min
 
 ## Périmètre couvert
 
-La suite couvre désormais les scripts applicatifs de `wwwroot/js`, y compris `budget-actions.js`, `sidebar.js`, `site.js`, `entity-manager.js` et les managers Bank, BudgetCategory, Account et User. Les tests chargent jQuery 3.8.0, la même version que celle déclarée dans `src/BudgetManager.Web/libman.json`. Les bibliothèques tierces qui ne font pas l'objet des tests (DataTables, Bootstrap Multiselect, modales Bootstrap) restent simulées de façon ciblée.
+La suite couvre désormais les scripts applicatifs de `wwwroot/js`, y compris `budget-actions.js`, `budget-sharing.js`, `budget-ownership-transfer.js`, `sidebar.js`, `site.js`, `entity-manager.js` et les managers Bank, BudgetCategory, Account et User. Les tests chargent jQuery 3.8.0, la même version que celle déclarée dans `src/BudgetManager.Web/libman.json`. Les bibliothèques tierces qui ne font pas l'objet des tests (DataTables, Bootstrap Multiselect, modales Bootstrap) restent simulées de façon ciblée.
 
 Les tests couvrent également les branches de comportement des managers et de la sidebar (erreurs, validations, confirmations, préférences système, raccourcis clavier), les changements de barres de défilement et le positionnement des tableaux à en-tête fixe. Les fonctions utilitaires globales de `site.js` (`textToHtml`, `validateForm` et `applyMultiSelectWidth`) sont exécutées grâce aux exports ajoutés par le plugin Vite `expose-site-utilities-for-tests`, sans recopier le code de production.

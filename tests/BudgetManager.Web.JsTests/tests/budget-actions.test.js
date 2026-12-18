@@ -246,6 +246,63 @@ describe('budget-actions.js', () => {
         expect(document.body.innerHTML).toBe('');
     });
 
+    it('recomputes labels after a navbar resize and font loading without a window resize', async () => {
+        const container = document.querySelector('[data-budget-actions]');
+        const navbar = document.createElement('nav');
+        navbar.className = 'navbar';
+        document.body.append(navbar);
+        navbar.append(container);
+        const dimensions = setDimensions(container, 700);
+        const fonts = Promise.withResolvers();
+        const descriptor = Object.getOwnPropertyDescriptor(document, 'fonts');
+        Object.defineProperty(document, 'fonts', { configurable: true, value: { ready: fonts.promise } });
+        let resize;
+        vi.stubGlobal('ResizeObserver', class {
+            constructor(callback) { resize = callback; }
+            observe(element) { expect(element).toBe(navbar); }
+        });
+        try {
+            await loadScript('budget-actions.js');
+            dimensions.setWidth(350);
+            resize();
+            expect(container.classList.contains('budget-actions-icons-only')).toBe(true);
+            dimensions.setWidth(700);
+            fonts.resolve();
+            await fonts.promise;
+            expect(container.classList.contains('budget-actions-icons-only')).toBe(false);
+        } finally {
+            if (descriptor) Object.defineProperty(document, 'fonts', descriptor);
+            else delete document.fonts;
+        }
+    });
+
+    it('moves all actions to the menu if even one icon cannot fit beside the dropdown', async () => {
+        const container = document.querySelector('[data-budget-actions]');
+        const first = container.querySelector('.budget-action');
+        first.removeAttribute('data-action-priority');
+        setDimensions(container, 50);
+        await loadScript('budget-actions.js');
+        const menu = container.querySelector('[data-budget-actions-menu]');
+        expect(menu.querySelectorAll('.budget-action')).toHaveLength(6);
+        expect(menu.querySelector('.budget-action')).toBe(first);
+        expect(container.querySelector('[data-budget-actions-overflow]').hidden).toBe(false);
+    });
+
+    it('ignores toolbar whitespace and a failed request superseded by another action', async () => {
+        const first = Promise.withResolvers();
+        globalThis.Toast = { fire: vi.fn() };
+        globalThis.axios = { get: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce({ data: 'Details' }) };
+        await loadScript('budget-actions.js');
+        document.querySelector('[data-budget-actions]').click();
+        expect(axios.get).not.toHaveBeenCalled();
+        document.querySelector('[data-budget-action="rename"]').click();
+        document.querySelector('[data-budget-action="details"]').click();
+        first.reject(new Error('offline'));
+        await first.promise.catch(() => {});
+        expect(Toast.fire).not.toHaveBeenCalled();
+        expect(document.querySelector('.js-budget-action-form-content').textContent).toBe('Details');
+    });
+
     it('keeps all actions with their labels when they fit', async () => {
         const container = document.querySelector('[data-budget-actions]');
 
@@ -462,8 +519,54 @@ describe('budget-actions.js', () => {
         ).toHaveLength(0);
     });
 
+    it('uses the dropdown toggle width when action buttons are wider', async () => {
+        const container = document.querySelector('[data-budget-actions]');
+        setDimensions(container, 215);
+        const toggle = container.querySelector('.dropdown-toggle');
+        vi.spyOn(toggle, 'getBoundingClientRect').mockReturnValue({ width: 70 });
+        for (const button of container.querySelectorAll('.budget-action button')) {
+            button.getBoundingClientRect = () => ({ width: 150 });
+        }
+
+        await loadScript('budget-actions.js');
+
+        // Three icons (120), three gaps (24) and the toggle (70) fit.
+        expect(container.querySelectorAll(':scope > .budget-action')).toHaveLength(3);
+    });
+
+    it('restores equal-priority actions, empty classes and new actions over repeated resizes', async () => {
+        const container = document.querySelector('[data-budget-actions]');
+        const actions = Array.from(container.querySelectorAll(':scope > .budget-action'));
+        const menu = container.querySelector('[data-budget-actions-menu]');
+        actions[3].dataset.actionPriority = '2';
+        actions[3].querySelector('button').className = '';
+        const dimensions = setDimensions(container, 200);
+        await loadScript('budget-actions.js');
+        expect(Array.from(menu.querySelectorAll('.budget-action'))).toEqual([actions[5], actions[3], actions[4]]);
+
+        const added = document.createElement('div');
+        added.className = 'budget-action';
+        added.dataset.actionPriority = '1';
+        added.innerHTML = '<button class="btn btn-primary">Export</button>';
+        added.getBoundingClientRect = () => ({ width: 40 });
+        container.prepend(added);
+        for (let cycle = 0; cycle < 2; cycle++) {
+            dimensions.setWidth(700);
+            window.dispatchEvent(new Event('resize'));
+            expect(Array.from(container.querySelectorAll(':scope > .budget-action'))).toEqual([added, ...actions]);
+            expect(actions[3].querySelector('button').className).toBe('');
+            expect(added.querySelector('button').className).toBe('btn btn-primary');
+            dimensions.setWidth(200);
+            window.dispatchEvent(new Event('resize'));
+            expect(menu.querySelector('.budget-action')).toBe(added);
+            expect(added.querySelector('button').className).toBe('dropdown-item');
+        }
+    });
+
     it('handles an overflow container without a button', async () => {
         const container = document.querySelector('[data-budget-actions]');
+        const deleteButton = container.querySelector('[data-budget-action="delete"]');
+        deleteButton.getBoundingClientRect = () => ({ width: 120 });
 
         container
             .querySelector('[data-budget-actions-overflow] button')
@@ -1166,6 +1269,288 @@ describe('budget-actions.js', () => {
         ).toBe('Budget actuel');
     });
 
+    async function openSharing() {
+        const button = document.querySelector('[data-budget-action="rename"]');
+        button.dataset.budgetAction = 'share';
+        button.dataset.budgetActionFormPostUrl = '/Budget/UpdateAccesses';
+        button.closest('[data-budget-actions]').dataset.accessDenied = 'Accès refusé';
+        button.closest('[data-budget-actions]').dataset.networkError = 'Connexion impossible';
+        globalThis.axios = {
+            get: vi.fn().mockResolvedValueOnce({ data: `
+                <div class="budget-sharing" data-find-user-url="/lookup" data-lookup-error="Introuvable" data-duplicate-error="Doublon">
+                    <input class="js-share-email"><button type="button" class="js-share-add"></button>
+                    <div class="js-share-error"></div>
+                    <span class="js-share-count">1</span>
+                    <div class="js-share-list"><div data-share-user-id="owner"><input type="checkbox" disabled checked></div></div>
+                </div>` }),
+            post: vi.fn()
+        };
+        globalThis.Toast = { fire: vi.fn() };
+        await loadScript('budget-actions.js');
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector('.budget-sharing')).toBeTruthy());
+        return {
+            email: document.querySelector('.js-share-email'),
+            add: document.querySelector('.js-share-add'),
+            save: document.querySelector('.js-budget-action-form-submit')
+        };
+    }
+
+    it('counts active recipients when adding, removing and restoring a nameless account', async () => {
+        const { email, add } = await openSharing();
+        const count = document.querySelector('.js-share-count');
+        axios.get.mockResolvedValueOnce({ data: { id: 'guest', firstName: '', lastName: '', email: 'guest@example.test' } });
+        email.value = 'guest@example.test';
+        add.click();
+        await vi.waitFor(() => expect(count.textContent).toBe('2'));
+        const row = document.querySelector('[data-share-user-id="guest"]');
+        expect(row.querySelector('strong').textContent).toBe('guest@example.test');
+        row.querySelector('strong').click();
+        expect(count.textContent).toBe('2');
+        row.querySelector('.js-share-remove').click();
+        expect(count.textContent).toBe('1');
+        row.querySelector('.js-share-undo').click();
+        expect(count.textContent).toBe('2');
+    });
+
+    it('rejects a lookup matching a recipient already rendered by the server', async () => {
+        const { email, add } = await openSharing();
+        axios.get.mockResolvedValueOnce({ data: { id: 'owner' } });
+        email.value = 'owner@example.test';
+        add.click();
+        await vi.waitFor(() => expect(document.querySelector('.js-share-error').textContent).toBe('Doublon'));
+        expect(document.querySelectorAll('[data-share-user-id]')).toHaveLength(1);
+    });
+
+    it('ignores a failed search after the address changes', async () => {
+        const { email, add, save } = await openSharing();
+        const pending = Promise.withResolvers();
+        axios.get.mockReturnValueOnce(pending.promise);
+        email.value = 'old@example.test';
+        add.click();
+        email.value = 'new@example.test';
+        email.dispatchEvent(new Event('input'));
+        pending.reject({ response: { status: 404 } });
+        await pending.promise.catch(() => {});
+        expect(document.querySelector('.js-share-error').textContent).toBe('');
+        expect(save.disabled).toBe(false);
+    });
+
+    it.each(['validation', 'failure'])('ignores a late save %s after the form has closed', async outcome => {
+        const { save } = await openSharing();
+        const pending = Promise.withResolvers();
+        axios.post.mockReturnValueOnce(pending.promise);
+        save.click();
+        $('.js-budget-action-form-modal').trigger('hidden.bs.modal');
+        if (outcome === 'failure') pending.reject(new Error('offline'));
+        else pending.resolve({ data: { success: false, error: 'Stale form', invalidControls: [] } });
+        await pending.promise.catch(() => {});
+        expect(Toast.fire).not.toHaveBeenCalled();
+        expect(save.disabled).toBe(false);
+    });
+
+    it.each(['network', 'validation'])('restores only editable controls after a %s failure', async failure => {
+        const { save, email } = await openSharing();
+        if (failure === 'network') axios.post.mockRejectedValueOnce(new Error('offline'));
+        else axios.post.mockResolvedValueOnce({ data: { success: false, error: 'Conflict', invalidControls: [] } });
+        save.click();
+        save.click();
+        $(save).trigger('click');
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(email.disabled).toBe(true);
+        await vi.waitFor(() => expect(save.disabled).toBe(false));
+        expect(email.disabled).toBe(false);
+        expect(document.querySelector('.js-share-list input').disabled).toBe(true);
+    });
+
+    it.each(['edit', 'close'])('ignores a pending share lookup after %s', async action => {
+        const { save, email, add } = await openSharing();
+        const lookup = Promise.withResolvers();
+        axios.get.mockReturnValueOnce(lookup.promise);
+        email.value = 'first@example.test';
+        add.click();
+        expect(save.disabled).toBe(true);
+        const list = document.querySelector('.js-share-list');
+        if (action === 'edit') {
+            email.value = 'second@example.test';
+            email.dispatchEvent(new Event('input'));
+        } else {
+            $('.js-budget-action-form-modal').trigger('hidden.bs.modal');
+        }
+        lookup.resolve({ data: { id: 'first' } });
+        await lookup.promise;
+        expect(Array.from(list.querySelectorAll('[data-share-user-id]'), row => row.dataset.shareUserId))
+            .toEqual(['owner']);
+        expect(save.disabled).toBe(false);
+    });
+
+    it.each([[403, 'Accès refusé'], [500, 'Une erreur est survenue'], [404, 'Introuvable'], [null, 'Connexion impossible']])(
+        'distinguishes share lookup status %i', async (status, message) => {
+            const { email, add } = await openSharing();
+            axios.get.mockRejectedValueOnce(status ? { response: { status } } : { request: {} });
+            email.value = 'first@example.test';
+            add.click();
+            await vi.waitFor(() => expect(document.querySelector('.js-share-error').textContent).toBe(message));
+        });
+
+    it('keeps the most recently requested form when responses arrive out of order', async () => {
+        const first = Promise.withResolvers();
+        globalThis.axios = { get: vi.fn().mockReturnValueOnce(first.promise).mockResolvedValueOnce({ data: 'Details' }) };
+        await loadScript('budget-actions.js');
+        document.querySelector('[data-budget-action="rename"]').click();
+        document.querySelector('[data-budget-action="details"]').click();
+        await vi.waitFor(() => expect(document.querySelector('.js-budget-action-form-content').textContent).toBe('Details'));
+        first.resolve({ data: 'Rename' });
+        await first.promise;
+        expect(document.querySelector('.js-budget-action-form-content').textContent).toBe('Details');
+    });
+
+    async function openTransfer() {
+        const button = document.querySelector('[data-budget-action="rename"]');
+        button.dataset.budgetAction = 'transfer-ownership';
+        button.dataset.budgetActionFormPostUrl = '/Budget/TransferOwnership';
+        globalThis.axios = {
+            get: vi.fn().mockResolvedValueOnce({ data: `
+                <div class="budget-transfer" data-next-label="Continuer" data-back-label="Retour" data-selection-required-error="Choix requis"
+                     data-submit-label="Transférer" data-budget-id="42" data-find-user-url="/lookup"
+                     data-lookup-error="Introuvable" data-current-owner-error="Déjà propriétaire">
+                    <input type="hidden" name="id" value="42">
+                    <section class="js-transfer-select">
+                        <input class="js-transfer-email"><button type="button" class="js-transfer-find"></button>
+                        <div class="js-transfer-error"></div>
+                        <section class="js-transfer-search-section" hidden><div class="js-transfer-search-results"></div></section>
+                        <div class="js-transfer-members"><input class="js-transfer-member" type="radio"
+                            name="userId" value="member" data-user-name="Jean" data-user-email="j@example.test"></div>
+                    </section>
+                    <section class="js-transfer-confirmation" hidden>
+                        <strong class="js-transfer-confirm-name"></strong><span class="js-transfer-confirm-email"></span>
+                    </section>
+                </div>` }),
+            post: vi.fn(() => new Promise(() => {}))
+        };
+        await loadScript('budget-actions.js');
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector('.budget-transfer')).toBeTruthy());
+        return {
+            email: document.querySelector('.js-transfer-email'),
+            member: document.querySelector('.js-transfer-member'),
+            next: document.querySelector('.js-budget-action-form-submit'),
+            back: document.querySelector('.js-budget-action-form-cancel')
+        };
+    }
+
+    it.each([
+        [{ firstName: '<b>Sam</b>', lastName: 'Test' }, '<b>Sam</b> Test'],
+        [{}, 'guest@example.test']
+    ])('confirms a searched non-member with safe display name %s', async (identity, expectedName) => {
+        const { email, next, back } = await openTransfer();
+        axios.get.mockResolvedValueOnce({ data: { ...identity, id: 'guest', email: 'guest@example.test' } });
+        email.value = 'guest@example.test';
+        email.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        await vi.waitFor(() => expect(next.disabled).toBe(false));
+        const results = document.querySelector('.js-transfer-search-results');
+        expect(results.querySelector('strong').textContent).toBe(expectedName);
+        expect(results.querySelector('b')).toBeNull();
+        expect(document.querySelectorAll('.js-transfer-members input')).toHaveLength(1);
+        next.click();
+        expect(document.querySelector('.js-transfer-confirm-name').textContent).toBe(expectedName);
+        back.click();
+        expect(results.querySelector('input:checked').value).toBe('guest');
+        next.click();
+        next.click();
+        expect(new URLSearchParams(axios.post.mock.calls[0][1]).getAll('userId')).toEqual(['guest']);
+    });
+
+    it('selects the original member when found by email without duplicating it', async () => {
+        const { email, next, member } = await openTransfer();
+        email.value = '   ';
+        document.querySelector('.js-transfer-find').click();
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        axios.get.mockResolvedValueOnce({ data: { id: 'member', email: 'j@example.test' } });
+        email.value = ' j@example.test ';
+        email.dispatchEvent(new Event('change', { bubbles: true }));
+        document.querySelector('.js-transfer-find').click();
+        await vi.waitFor(() => expect(member.checked).toBe(true));
+        expect(axios.get).toHaveBeenLastCalledWith('/lookup', { params: { budgetId: '42', email: 'j@example.test' } });
+        expect(document.querySelectorAll('.js-transfer-member')).toHaveLength(1);
+        expect(email.value).toBe('');
+        next.click();
+        expect(document.querySelector('.js-transfer-confirm-name').textContent).toBe('Jean');
+    });
+
+    it('blocks confirmation when the selection has been cleared since the last change', async () => {
+        const { member, next } = await openTransfer();
+        member.click();
+        member.checked = false;
+        next.click();
+        expect(document.querySelector('.js-transfer-error').textContent).toBe('Choix requis');
+        expect(document.querySelector('.js-transfer-confirmation').hidden).toBe(true);
+        expect(axios.post).not.toHaveBeenCalled();
+    });
+
+    it('ignores a late lookup failure after a member was selected', async () => {
+        const { email, member, next } = await openTransfer();
+        const lookup = Promise.withResolvers();
+        axios.get.mockReturnValueOnce(lookup.promise);
+        email.value = 'old@example.test';
+        document.querySelector('.js-transfer-find').click();
+        member.click();
+        lookup.reject({ response: { status: 409 } });
+        await lookup.promise.catch(() => {});
+        expect(document.querySelector('.js-transfer-error').textContent).toBe('');
+        expect(next.disabled).toBe(false);
+        expect(member.checked).toBe(true);
+    });
+
+    it('confirms a member without a lookup and submits only once after going back', async () => {
+        const { member, next, back } = await openTransfer();
+        expect(next.disabled).toBe(true);
+        expect(next.textContent).toBe('Continuer');
+        member.click();
+        next.click();
+        expect(document.querySelector('.js-transfer-confirm-name').textContent).toBe('Jean');
+        expect(back.textContent).toBe('Retour');
+        back.click();
+        expect(member.checked).toBe(true);
+        next.click();
+        expect(axios.post).not.toHaveBeenCalled();
+        next.click();
+        next.click();
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post).toHaveBeenCalledWith('/Budget/TransferOwnership', expect.stringContaining('userId=member'));
+    });
+
+    it.each([[404, 'Introuvable'], [409, 'Déjà propriétaire']])('recovers from lookup status %i', async (status, message) => {
+        const { member, email, next } = await openTransfer();
+        member.click();
+        email.value = 'other@example.test';
+        email.dispatchEvent(new Event('input', { bubbles: true }));
+        axios.get.mockRejectedValueOnce({ response: { status } });
+        email.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+        const error = document.querySelector('.js-transfer-error');
+        await vi.waitFor(() => expect(error.textContent).toBe(message));
+        expect(next.disabled).toBe(true);
+        expect(member.checked).toBe(false);
+        member.click();
+        expect(error.textContent).toBe('');
+        expect(next.disabled).toBe(false);
+    });
+
+    it('keeps the manually selected member when an earlier lookup finishes late', async () => {
+        const { member, email, next } = await openTransfer();
+        const lookup = Promise.withResolvers();
+        axios.get.mockReturnValueOnce(lookup.promise);
+        email.value = 'other@example.test';
+        document.querySelector('.js-transfer-find').click();
+        member.click();
+        lookup.resolve({ data: { id: 'other', email: 'other@example.test' } });
+        await lookup.promise;
+        next.click();
+        expect(document.querySelector('.js-transfer-confirm-email').textContent).toBe('j@example.test');
+        expect(document.querySelector('.js-transfer-search-section').hidden).toBe(true);
+    });
+
     it('looks up and appends a confirmed budget sharing recipient safely', async () => {
         const container = document.querySelector('[data-budget-actions]');
         const button = container.querySelector('.fa-users').closest('button');
@@ -1260,7 +1645,7 @@ describe('budget-actions.js', () => {
                         </div>` });
                 }
                 if (options.params.email === 'missing@example.test') {
-                    return Promise.reject(new Error('Not found'));
+                    return Promise.reject({ response: { status: 404 } });
                 }
                 return Promise.resolve({ data: { id: 'target-id', email: 'sam@example.test', firstName: 'Sam', lastName: 'Test' } });
             })
@@ -1291,6 +1676,12 @@ describe('budget-actions.js', () => {
         add.click();
         await vi.waitFor(() => expect(root.querySelector('.js-share-error').textContent).toBe('Déjà ajouté'));
         expect(root.querySelectorAll('[data-share-user-id="target-id"]')).toHaveLength(1);
+
+        globalThis.axios.get.mockRejectedValueOnce({ response: { status: 409 } });
+        email.value = 'existing@example.test';
+        add.click();
+        await vi.waitFor(() => expect(root.querySelector('.js-share-error').textContent).toBe('Déjà ajouté'));
+        expect(root.querySelectorAll('[data-share-user-id]')).toHaveLength(1);
 
         email.value = 'missing@example.test';
         add.click();

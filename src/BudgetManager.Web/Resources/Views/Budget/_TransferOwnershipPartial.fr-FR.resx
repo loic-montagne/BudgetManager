@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Transfer.Budget" xml:space="preserve"><value>Budget</value></data>
+  <data name="Transfer.NewOwner" xml:space="preserve"><value>Nouveau propriétaire</value></data>
+  <data name="Transfer.Members" xml:space="preserve"><value>Ou sélectionner un membre du budget</value></data>
+  <data name="Transfer.SearchResult" xml:space="preserve"><value>Utilisateur trouvé</value></data>
+  <data name="Transfer.Continue" xml:space="preserve"><value>Continuer</value></data>
+  <data name="Transfer.Submit" xml:space="preserve"><value>Transférer la propriété</value></data>
+  <data name="Transfer.Back" xml:space="preserve"><value>Retour</value></data>
+  <data name="Transfer.ConfirmIntro" xml:space="preserve"><value>Vous allez transférer la propriété du budget à :</value></data>
+  <data name="Transfer.ConfirmRights" xml:space="preserve"><value>Cette personne deviendra l’unique propriétaire et pourra notamment supprimer le budget ou modifier vos permissions.</value></data>
+  <data name="Transfer.Email" xml:space="preserve"><value>Adresse e-mail</value></data>
+  <data name="Transfer.Find" xml:space="preserve"><value>Rechercher</value></data>
+  <data name="Transfer.LookupError" xml:space="preserve"><value>Aucun autre utilisateur confirmé ne correspond à cette adresse.</value></data>
+  <data name="Transfer.SelectionRequired" xml:space="preserve"><value>Sélectionnez un nouveau propriétaire avant de continuer.</value></data>
+  <data name="Transfer.CurrentOwnerError" xml:space="preserve"><value>Vous êtes déjà propriétaire de ce budget et ne pouvez pas vous sélectionner comme nouveau propriétaire.</value></data>
+  <data name="Transfer.Warning" xml:space="preserve"><value>Vous conserverez toutes vos permissions, mais perdrez votre statut de propriétaire.</value></data>
+  <data name="Transfer.FinalWarning" xml:space="preserve"><value>Vous conserverez toutes les permissions, mais vous ne pourrez pas reprendre la propriété du budget vous-même.</value></data>
+</root>

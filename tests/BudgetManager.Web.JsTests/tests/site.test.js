@@ -58,6 +58,7 @@ describe('site.js', () => {
    Object.defineProperty(main,'clientHeight',{configurable:true,value:100});
    await loadScript('site.js');
    const changed=vi.fn(); $('.main-content').hasVerticalScrollBarChanged(changed);
+   $('.main-content').hasVerticalScrollBarChanged(null);
    height=200; vi.advanceTimersByTime(100);
    expect(changed).toHaveBeenCalledOnce();
    expect($('.footer')[0].style.width).toBe('calc(100% - 17px)');
@@ -78,6 +79,59 @@ describe('site.js', () => {
    expect($('#h1').css('z-index')).toBe('11');
    expect($('#h3').css('top')).toBe('15px');
    expect($('.table-with-fixed-header tbody tr:first th').eq(1).css('left')).toBe('20px');
+ });
+
+ it('aligns three frozen columns and leaves the remaining columns scrollable', async () => {
+   $('.main-content').css('padding-top', '5px').html(`
+     <table class="table-with-fixed-header">
+       <thead>
+         <tr><th>A</th><th>B</th><th>C</th><th>Amount</th></tr>
+         <tr><th>Group</th></tr><tr><th>Year</th></tr><tr><th>Month</th></tr>
+         <tr><th>Detail</th></tr>
+       </thead>
+       <tbody>
+         <tr><th rowspan="2" data-width="25">A</th><th data-width="40">B</th><th>C</th><td>12</td></tr>
+         <tr><th>B2</th><th>C2</th><td>15</td></tr>
+       </tbody>
+     </table>`);
+   $.fn.outerWidth = function () { return Number(this.attr('data-width')) || 20; };
+   $.fn.outerHeight = () => 25;
+   await loadScript('site.js');
+   expect($('tbody th').eq(2).css('left')).toBe('60px');
+   expect($('thead th').eq(2).css('left')).toBe('60px');
+   expect($('thead th')[3].style.left).toBe('');
+   expect($('thead th').last().css('left')).toBe('20px');
+ });
+
+ it('keeps column headers vertically fixed without row headers', async () => {
+   $('.main-content').css('padding-top', '5px').html(`
+     <table class="table-with-fixed-header">
+       <thead><tr><th>Year</th></tr><tr><th>Month</th></tr></thead>
+       <tbody><tr><td>March</td></tr></tbody>
+     </table>`);
+   $.fn.outerHeight = () => 25;
+   await loadScript('site.js');
+   expect($('thead th').last().css('top')).toBe('20px');
+   expect($('thead th')[0].style.left).toBe('');
+ });
+
+ it.each([
+   ['<div class="invalid-feedback"></div><input name="Name">'],
+   ['<div class="invalid-feedback"></div><section><input name="Name"></section>']
+ ])('displays validation feedback outside the usual position in %s', async markup => {
+   const { validateForm } = await loadScript('site.js');
+   const form = $('<form>').html(markup);
+   const errors = validateForm(form, [{ name: 'Name', text: '<invalid>' }]);
+   expect(errors).toEqual([]);
+   expect(form.find('.invalid-feedback.d-block').text()).toBe('<invalid>');
+   expect(form.find('invalid')).toHaveLength(0);
+ });
+
+ it('returns the error for a known input without a feedback element', async () => {
+   const { validateForm } = await loadScript('site.js');
+   const form = $('<form><input name="Name"></form>');
+   expect(validateForm(form, [{ name: 'Name', text: 'Required' }])).toEqual(['Required']);
+   expect(form.find('input').hasClass('is-invalid')).toBe(true);
  });
 
  it('converts plain text to safe HTML while preserving line breaks and double spaces', async () => {

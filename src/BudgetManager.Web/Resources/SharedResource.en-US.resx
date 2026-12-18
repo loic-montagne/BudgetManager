@@ -444,5 +444,7 @@
   <data name="Action.SelectAll" xml:space="preserve">
     <value>Select all</value>
   </data>
-<data name="Error.Concurrency" xml:space="preserve"><value>The budget was modified. Reload the access list before saving.</value></data>
+<data name="Error.Concurrency" xml:space="preserve"><value>The budget has changed. Reopen the form before continuing.</value></data>
+<data name="Error.AccessDenied" xml:space="preserve"><value>You do not have permission to perform this action.</value></data>
+<data name="Error.BudgetLookupNetwork" xml:space="preserve"><value>Unable to reach the server. Check your connection and try again.</value></data>
 </root>

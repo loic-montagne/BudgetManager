@@ -68,6 +68,6 @@ Vitest enforces a minimum of `0.01` for statements, branches, functions and line
 
 ## Coverage scope
 
-The suite covers application scripts under `wwwroot/js`, including `budget-actions.js`, `sidebar.js`, `site.js`, `entity-manager.js` and the Bank, BudgetCategory, Account and User managers. Tests load jQuery 3.8.0, matching `src/BudgetManager.Web/libman.json`. They selectively mock third-party components outside the test scope, including DataTables, Bootstrap Multiselect and Bootstrap modals.
+The suite covers application scripts under `wwwroot/js`, including `budget-actions.js`, `budget-sharing.js`, `budget-ownership-transfer.js`, `sidebar.js`, `site.js`, `entity-manager.js` and the Bank, BudgetCategory, Account and User managers. Tests load jQuery 3.8.0, matching `src/BudgetManager.Web/libman.json`. They selectively mock third-party components outside the test scope, including DataTables, Bootstrap Multiselect and Bootstrap modals.
 
 Tests exercise manager and sidebar behavior, including errors, validation, confirmations, system preferences and keyboard shortcuts. They also check scrollbar changes and fixed-header table positioning. Tests execute the global `site.js` helpers `textToHtml`, `validateForm` and `applyMultiSelectWidth` through exports added by the `expose-site-utilities-for-tests` Vite plugin without copying production code.

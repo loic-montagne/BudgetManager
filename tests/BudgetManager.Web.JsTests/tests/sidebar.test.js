@@ -58,15 +58,41 @@ describe('sidebar.js', () => {
         expect(localStorage.getItem('sidebar-menu')).toBeNull();
     });
 
-    it('opens and closes the responsive sidebar controls', async () => {
+    it('opens and closes the responsive sidebar controls with persistent, idempotent actions', async () => {
+        window.matchMedia = vi.fn(() => ({ matches: true }));
         await loadScript('sidebar.js');
-        $('.sidebar-open-btn').trigger('click');
         expect($('.sidebar').hasClass('close')).toBe(true);
         expect($('.sidebar-open-btn').hasClass('btn-visible')).toBe(true);
-        expect($('.sidebar-close-btn').hasClass('btn-visible')).toBe(true);
-        $('.sidebar-close-btn').trigger('click');
+        expect($('.sidebar-close-btn').hasClass('btn-visible')).toBe(false);
+
+        $('.sidebar-open-btn').trigger('click');
         expect($('.sidebar').hasClass('close')).toBe(false);
         expect($('.sidebar-open-btn').hasClass('btn-visible')).toBe(false);
+        expect($('.sidebar-close-btn').hasClass('btn-visible')).toBe(true);
+        expect(localStorage.getItem('sidebar-state')).toBe('open');
+
+        $('.sidebar-open-btn').trigger('click');
+        expect($('.sidebar').hasClass('close')).toBe(false);
+
+        $('.sidebar-close-btn').trigger('click');
+        expect($('.sidebar').hasClass('close')).toBe(true);
+        expect($('.sidebar-open-btn').hasClass('btn-visible')).toBe(true);
+        expect($('.sidebar-close-btn').hasClass('btn-visible')).toBe(false);
+        expect(localStorage.getItem('sidebar-state')).toBe('closed');
+
+        $('.sidebar-close-btn').trigger('click');
+        expect($('.sidebar').hasClass('close')).toBe(true);
+    });
+
+    it('keeps an open preference in storage when mobile initialization forces a closed sidebar', async () => {
+        window.matchMedia = vi.fn(() => ({ matches: true }));
+        localStorage.setItem('sidebar-state', 'open');
+
+        await loadScript('sidebar.js');
+
+        expect($('.sidebar').hasClass('close')).toBe(true);
+        expect($('.sidebar-open-btn').hasClass('btn-visible')).toBe(true);
+        expect(localStorage.getItem('sidebar-state')).toBe('open');
     });
 
     it('restores the remembered menu when reopening the sidebar with the open button', async () => {
@@ -76,7 +102,9 @@ describe('sidebar.js', () => {
         expect($('.menu').eq(0).hasClass('show')).toBe(true);
 
         $('.sidebar-open-btn').trigger('click');
+        expect($('.sidebar').hasClass('close')).toBe(false);
 
+        $('.sidebar-close-btn').trigger('click');
         expect($('.sidebar').hasClass('close')).toBe(true);
 
         $('.sidebar-open-btn').trigger('click');
@@ -108,14 +136,27 @@ describe('sidebar.js', () => {
         expect($('.sidebar-close-btn').hasClass('btn-visible')).toBe(true);
     });
 
-    it('does not restore a closed sidebar from local storage', async () => {
+    it('restores a closed sidebar from local storage', async () => {
         localStorage.setItem('sidebar-state', 'closed');
 
         await loadScript('sidebar.js');
 
-        expect($('.sidebar').hasClass('close')).toBe(false);
-        expect($('.sidebar-open-btn').hasClass('btn-visible')).toBe(false);
+        expect($('.sidebar').hasClass('close')).toBe(true);
+        expect($('.sidebar-open-btn').hasClass('btn-visible')).toBe(true);
         expect($('.sidebar-close-btn').hasClass('btn-visible')).toBe(false);
+    });
+
+    it('ignores a remembered menu that is no longer available', async () => {
+        localStorage.setItem('sidebar-state', 'open');
+        localStorage.setItem('sidebar-menu', 'administration');
+        document.body.outerHTML = markup().replace(
+            '<li class="menu" data-menu-id="two"><span class="menu-target-2">Two</span></li>',
+            ''
+        ).trim();
+
+        await expect(loadScript('sidebar.js')).resolves.toBeDefined();
+        expect($('.menu').hasClass('show')).toBe(false);
+        expect(localStorage.getItem('sidebar-menu')).toBe('administration');
     });
 
     it('persists the currently open menu', async () => {

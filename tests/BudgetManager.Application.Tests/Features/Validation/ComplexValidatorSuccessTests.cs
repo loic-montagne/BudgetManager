@@ -61,8 +61,10 @@ public sealed class ComplexValidatorSuccessTests
         result.ShouldNotHaveAnyValidationErrors();
     }
 
-    [Fact]
-    public async Task TransferBudgetOwnershipValidator_WhenCommandIsValid_HasNoErrors()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TransferBudgetOwnershipValidator_RequiresConfirmedRecipient(bool confirmed)
     {
         // Arrange
 
@@ -78,6 +80,10 @@ public sealed class ComplexValidatorSuccessTests
         budgetContext.IsOwnerAsync(budgetId, currentUserId, cancellationToken).Returns(true);
         budgetContext.IsNotOwnerAsync(budgetId, targetUserId, cancellationToken).Returns(true);
         userContext.ExistsAsync(targetUserId, cancellationToken).Returns(true);
+
+        userContext.GetAsync(targetUserId, cancellationToken).Returns(
+            new BudgetManager.Application.Features.User.GetById.UserDto(
+                targetUserId, "target", "Last", "First", "target@example.test", confirmed, "fr-FR", null, null, null));
 
         var validator = new TransferBudgetOwnershipCommandValidator(
             budgetContext,
@@ -96,7 +102,11 @@ public sealed class ComplexValidatorSuccessTests
 
         // Assert
 
-        result.ShouldNotHaveAnyValidationErrors();
+        if (confirmed)
+            result.ShouldNotHaveAnyValidationErrors();
+        else
+            result.ShouldHaveValidationErrorFor(x => x.UserId)
+                .WithErrorCode(BudgetManager.Application.Common.Errors.ErrorCodes.UserEmailNotConfirmed);
     }
 
     [Fact]
