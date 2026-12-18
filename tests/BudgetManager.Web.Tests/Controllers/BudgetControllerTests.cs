@@ -32,6 +32,26 @@ namespace BudgetManager.Web.Tests.Controllers;
 public sealed class BudgetControllerTests
 {
     [Fact]
+    public async Task UpdateAccesses_GrantsShareWithoutEditOrLock()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var member = Guid.NewGuid();
+        var model = new BudgetAccessesFormModel
+        {
+            Id = Guid.NewGuid(),
+            Accesses = [new() { UserId = member, CanManage = true, Share = true }]
+        };
+
+        await controller.UpdateAccesses(model);
+
+        await sender.Received(1).Send(Arg.Is<UpdateBudgetAccessesCommand>(command =>
+            command.BudgetId == model.Id && command.Accesses.SequenceEqual(
+                new[] { new BudgetAccessUpdate(member, Permission.View | Permission.Share) })),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public async Task UpdateAccesses_MapsFormPermissionsToApplicationCommand()
     {
         var sender = Substitute.For<ISender>();
@@ -116,8 +136,8 @@ public sealed class BudgetControllerTests
             .Returns((IReadOnlyList<BudgetAccessDto>)
             [
                 new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(currentUserId, "owner@example.test", "Owner", "Current"), false, [Permission.View, Permission.Share]),
-                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(manageableId, "manageable@example.test", "Able", "Manage"), false, [Permission.View]),
                 new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(unmanageableId, "unmanageable@example.test", "Cannot", "Manage"), false, [Permission.View, Permission.Lock]),
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(manageableId, "manageable@example.test", "Able", "Manage"), false, [Permission.View]),
                 new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(sharedId, "shared@example.test", "Can", "Share"), false, [Permission.View, Permission.Share])
             ]);
         var controller = CreateController(sender);
@@ -130,6 +150,10 @@ public sealed class BudgetControllerTests
         Assert.False(model.CurrentUserIsOwner);
         Assert.Equal(Permission.View | Permission.Share, model.CurrentUserPermissions);
         Assert.Equal(4, model.Accesses.Count);
+        Assert.Equal(["Current Owner", "Manage Able", "Manage Cannot", "Share Can"],
+            model.Accesses.Select(access => access.DisplayName));
+        var reader = model.Accesses.Single(access => access.UserId == manageableId);
+        Assert.Equal((true, false, false, false), (reader.View, reader.Edit, reader.Share, reader.Lock));
         Assert.False(model.Accesses.Single(access => access.UserId == currentUserId).CanManage);
         Assert.True(model.Accesses.Single(access => access.UserId == manageableId).CanManage);
         Assert.False(model.Accesses.Single(access => access.UserId == unmanageableId).CanManage);
@@ -149,7 +173,7 @@ public sealed class BudgetControllerTests
         sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
         sender.Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken)
             .Returns((IReadOnlyList<BudgetAccessDto>)[
-                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(ownerId, "owner@example.test", "Owner", "Current"), true, [Permission.View, Permission.Share]),
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(ownerId, "owner@example.test", "Owner", "Zoe"), true, budget.CurrentUserPermissions),
                 new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(recipientId, "recipient@example.test", "Recipient", "Other"), false, [Permission.View, Permission.Share, Permission.Lock])]);
         var controller = CreateController(sender);
         controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
@@ -159,6 +183,9 @@ public sealed class BudgetControllerTests
 
         var model = Assert.IsType<BudgetAccessesFormModel>(result.Model);
         Assert.True(model.CurrentUserIsOwner);
+        Assert.Equal(ownerId, model.Accesses.First().UserId);
+        var recipient = model.Accesses.Single(access => access.UserId == recipientId);
+        Assert.Equal((true, false, true, true), (recipient.View, recipient.Edit, recipient.Share, recipient.Lock));
         Assert.True(model.Accesses.Single(access => access.UserId == recipientId).CanManage);
         Assert.False(model.Accesses.Single(access => access.UserId == ownerId).CanManage);
     }

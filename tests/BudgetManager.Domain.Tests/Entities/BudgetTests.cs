@@ -8,6 +8,53 @@ namespace BudgetManager.Domain.Tests.Entities;
 
 public sealed class BudgetTests
 {
+    [Fact]
+    public void DelegatedManager_CanGrantAndRevokeEditWhilePreservingView()
+    {
+        var owner = Guid.NewGuid();
+        var manager = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        budget.SetPermissions(manager, Permission.View | Permission.Share | Permission.Edit, owner);
+        budget.SetPermissions(member, Permission.View, manager);
+
+        budget.GrantAccess(member, Permission.Edit, manager);
+
+        Assert.True(budget.HasAllPermissions(member, Permission.View | Permission.Edit, owner));
+
+        budget.RevokeAccess(member, Permission.Edit, manager);
+
+        Assert.Equal([Permission.View], budget.GetPermissions(member, owner));
+    }
+
+    [Fact]
+    public void RevokeAccess_WhenEditWouldRemainWithoutView_RejectsChange()
+    {
+        var owner = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        budget.SetPermissions(member, Permission.View | Permission.Edit, owner);
+
+        Assert.Throws<ArgumentException>(() => budget.RevokeAccess(member, Permission.View, owner));
+
+        Assert.True(budget.HasAllPermissions(member, Permission.View | Permission.Edit, owner));
+    }
+
+    [Fact]
+    public void GrantAccess_DelegatedManagerCannotAddShareToExistingMember()
+    {
+        var owner = Guid.NewGuid();
+        var manager = Guid.NewGuid();
+        var member = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        budget.SetPermissions(manager, Permission.View | Permission.Share, owner);
+        budget.SetPermissions(member, Permission.View, owner);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.GrantAccess(member, Permission.Share, manager));
+
+        Assert.Equal([Permission.View], budget.GetPermissions(member, owner));
+    }
+
     private const Permission UnknownPermission = (Permission)(1 << 8);
 
     [Theory]
