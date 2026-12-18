@@ -21,6 +21,24 @@ public sealed class IEnumerableExtensionsTests
     }
 
     [Fact]
+    public void ToSelectListItemsList_WithoutSpecialItemFlags_DoesNotAddSpecialItems()
+    {
+        var values = new[] { new Item("One", "1") };
+
+        var result = values.ToSelectListItemsList(
+            x => x.Text,
+            x => x.Value,
+            addNone: false,
+            noneText: "None",
+            addAll: false,
+            allText: "All").ToArray();
+
+        var item = Assert.Single(result);
+        Assert.Equal("One", item.Text);
+        Assert.Equal("1", item.Value);
+    }
+
+    [Fact]
     public void ToSelectListItemsList_WithNullValues_ReturnsEmpty()
     {
         IEnumerable<Item>? values = null;

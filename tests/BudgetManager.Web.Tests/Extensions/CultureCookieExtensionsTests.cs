@@ -17,6 +17,7 @@ public sealed class CultureCookieExtensionsTests
         var cookie = Assert.Single(context.Response.Headers.SetCookie);
         Assert.Contains(CookieRequestCultureProvider.DefaultCookieName, cookie);
         Assert.Contains(culture, cookie);
+        Assert.Contains("expires=", cookie, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -8,6 +8,7 @@ using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
+using BudgetManager.Application.Features.Budget.TransferOwnership;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
 using BudgetManager.Application.Features.User.FindForBudgetSharing;
 using BudgetManager.Application.Features.User.Common;
@@ -117,6 +118,101 @@ public sealed class BudgetControllerTests
         var model = Assert.IsType<BudgetTransferOwnershipFormModel>(result.Model);
         Assert.Equal(member.Id, Assert.Single(model.Members).Id);
         Assert.Equal(budget.RowVersion, model.RowVersion);
+    }
+
+    [Fact]
+    public async Task FindTransferOwnershipUser_WhenCurrentUserIsNotOwner_ReturnsForbidWithoutSearching()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { IsCurrentUserOwner = false };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<ForbidResult>(
+            await controller.FindTransferOwnershipUser("recipient@example.test", budget.Id));
+
+        await sender.DidNotReceive().Send(
+            new FindUserForBudgetSharingByEmailQuery("recipient@example.test"),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task FindTransferOwnershipUser_WhenRecipientIsConfirmedUserOutsideBudget_ReturnsUser()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget();
+        var currentUserId = Guid.NewGuid();
+        var recipient = new BudgetShareUserDto(Guid.NewGuid(), "recipient@example.test", "Member", "Budget");
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(new GetBudgetByIdQuery(budget.Id), token).Returns(budget);
+        sender.Send(new FindUserForBudgetSharingByEmailQuery(recipient.Email), token).Returns(recipient);
+        var controller = CreateController(sender);
+        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, currentUserId.ToString())], "test"));
+
+        var result = Assert.IsType<JsonResult>(
+            await controller.FindTransferOwnershipUser(recipient.Email, budget.Id));
+
+        Assert.Same(recipient, result.Value);
+    }
+
+    [Fact]
+    public async Task FindTransferOwnershipUser_WhenRecipientIsCurrentOwner_ReturnsConflict()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget();
+        var currentUserId = Guid.NewGuid();
+        var email = "owner@example.test";
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(new GetBudgetByIdQuery(budget.Id), token).Returns(budget);
+        sender.Send(new FindUserForBudgetSharingByEmailQuery(email), token)
+            .Returns(new BudgetShareUserDto(currentUserId, email, "Owner", "Current"));
+        var controller = CreateController(sender);
+        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, currentUserId.ToString())], "test"));
+
+        Assert.IsType<ConflictResult>(await controller.FindTransferOwnershipUser(email, budget.Id));
+    }
+
+    [Fact]
+    public async Task FindTransferOwnershipUser_WhenRecipientDoesNotExist_ReturnsNotFound()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget();
+        var email = "missing@example.test";
+        var token = TestContext.Current.CancellationToken;
+        sender.Send(new GetBudgetByIdQuery(budget.Id), token).Returns(budget);
+        sender.Send(new FindUserForBudgetSharingByEmailQuery(email), token)
+            .Returns((BudgetShareUserDto?)null);
+        var controller = CreateController(sender);
+
+        Assert.IsType<NotFoundResult>(await controller.FindTransferOwnershipUser(email, budget.Id));
+    }
+
+    [Fact]
+    public async Task TransferOwnership_ForwardsSelectedUserAndRowVersionOrEmptyVersion()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var budgetId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        byte[] rowVersion = [1, 2, 3];
+
+        await controller.TransferOwnership(budgetId, userId, rowVersion);
+        await controller.TransferOwnership(budgetId, userId, null);
+
+        await sender.Received(1).Send(
+            Arg.Is<TransferBudgetOwnershipCommand>(command =>
+                command.BudgetId == budgetId
+                && command.UserId == userId
+                && command.RowVersion.SequenceEqual(rowVersion)),
+            TestContext.Current.CancellationToken);
+        await sender.Received(1).Send(
+            Arg.Is<TransferBudgetOwnershipCommand>(command =>
+                command.BudgetId == budgetId
+                && command.UserId == userId
+                && command.RowVersion.Length == 0),
+            TestContext.Current.CancellationToken);
     }
 
     [Fact]
