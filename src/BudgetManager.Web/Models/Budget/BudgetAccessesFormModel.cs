@@ -4,6 +4,7 @@ namespace BudgetManager.Web.Models.Budget;
 
 public sealed class BudgetAccessesFormModel
 {
+    public byte[] RowVersion { get; set; } = [];
     public Guid Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public Guid CurrentUserId { get; set; }

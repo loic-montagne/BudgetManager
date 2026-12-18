@@ -20,6 +20,7 @@
      data-current-user-id="@Model.CurrentUserId"
      data-current-user-permissions="@((int)Model.CurrentUserPermissions)"
      data-is-owner="@Model.CurrentUserIsOwner.ToString().ToLowerInvariant()">
+    <input type="hidden" name="RowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
     <input type="hidden" name="Id" value="@Model.Id" />
     <input type="hidden" name="CurrentUserId" value="@Model.CurrentUserId" />
 

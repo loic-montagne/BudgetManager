@@ -863,6 +863,39 @@ public sealed class RegressionCoverageTests(SqlServerFixture fixture)
     }
 
     [Fact]
+    public async Task BudgetRepository_UpdateAccesses_WhenSecondContextUsesStaleRowVersion_RejectsSecondSave()
+    {
+        var (owner, budget, _, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var firstMember = await TestData.AddUserAsync(Context, "first-share-writer");
+        var secondMember = await TestData.AddUserAsync(Context, "second-share-writer");
+        Context.ChangeTracker.Clear();
+
+        await using var secondContext = CreateContext();
+        var firstRepository = new BudgetRepository(Context);
+        var secondRepository = new BudgetRepository(secondContext);
+        var firstBudget = await firstRepository.GetTrackedByIdAsync(budget.Id, TestContext.Current.CancellationToken);
+        var secondBudget = await secondRepository.GetTrackedByIdAsync(budget.Id, TestContext.Current.CancellationToken);
+        Assert.NotNull(firstBudget);
+        Assert.NotNull(secondBudget);
+        var submittedVersion = secondBudget.RowVersion.ToArray();
+
+        firstBudget.SetPermissions(firstMember.Id, Permission.View, owner.Id);
+        await firstRepository.UpdateAsync(firstBudget, TestContext.Current.CancellationToken);
+
+        secondBudget.SetPermissions(secondMember.Id, Permission.View, owner.Id);
+        Assert.Equal(submittedVersion, secondBudget.RowVersion);
+        await Assert.ThrowsAsync<ConcurrencyException>(() =>
+            secondRepository.UpdateAsync(secondBudget, TestContext.Current.CancellationToken));
+
+        Context.ChangeTracker.Clear();
+        var persistedAccesses = await Context.Set<BudgetManager.Domain.Entities.BudgetAccess>()
+            .Where(access => access.BudgetId == budget.Id)
+            .ToListAsync(TestContext.Current.CancellationToken);
+        Assert.Contains(persistedAccesses, access => access.UserId == firstMember.Id && access.HasPermission(Permission.View));
+        Assert.DoesNotContain(persistedAccesses, access => access.UserId == secondMember.Id);
+    }
+
+    [Fact]
     public async Task BudgetCategoryContext_WhenCategoryIsAssociated_ReturnsTrue()
     {
         // Arrange

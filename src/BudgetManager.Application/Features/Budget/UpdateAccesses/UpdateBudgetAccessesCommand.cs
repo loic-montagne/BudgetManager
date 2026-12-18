@@ -9,5 +9,7 @@ public sealed record BudgetAccessUpdate(Guid UserId, Permission Permissions);
 
 public sealed record UpdateBudgetAccessesCommand(Guid BudgetId, IReadOnlyCollection<BudgetAccessUpdate> Accesses) : ICommand, IAuthorizedRequest
 {
+    public byte[] RowVersion { get; init; } = [];
+
     public IReadOnlyCollection<string> RequiredRoles => ApplicationRoles.All;
 }

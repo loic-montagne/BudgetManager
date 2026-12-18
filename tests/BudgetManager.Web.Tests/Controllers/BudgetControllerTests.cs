@@ -59,6 +59,7 @@ public sealed class BudgetControllerTests
         var userId = Guid.NewGuid();
         var model = new BudgetAccessesFormModel
         {
+            RowVersion = [1, 2, 3],
             Id = Guid.NewGuid(),
             Accesses =
             [
@@ -70,6 +71,7 @@ public sealed class BudgetControllerTests
 
         await sender.Received(1).Send(Arg.Is<UpdateBudgetAccessesCommand>(command =>
             command.BudgetId == model.Id
+            && command.RowVersion.SequenceEqual(model.RowVersion)
             && command.Accesses.SequenceEqual(new[] { new BudgetAccessUpdate(userId, Permission.View | Permission.Edit | Permission.Lock) })),
             TestContext.Current.CancellationToken);
     }

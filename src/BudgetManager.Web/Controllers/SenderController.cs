@@ -1,4 +1,4 @@
-﻿using BudgetManager.Application.Abstractions.Messaging;
+using BudgetManager.Application.Abstractions.Messaging;
 using BudgetManager.Web.Extensions;
 using BudgetManager.Web.Services;
 using MediatR;
@@ -96,6 +96,10 @@ public abstract class SenderController(ISender sender, IStringLocalizer<SharedRe
                         .ToHtml()
                     : null
             };
+        }
+        catch (Application.Exceptions.ConcurrencyException)
+        {
+            return new { Success = false, InvalidControls = Array.Empty<object>(), Error = sharedLocalizer["Error.Concurrency"].Value.ToHtml() };
         }
         catch (Application.Exceptions.Common.ApplicationException ex)
         {

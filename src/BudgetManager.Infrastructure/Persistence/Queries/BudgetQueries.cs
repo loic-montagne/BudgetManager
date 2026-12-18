@@ -1,4 +1,4 @@
-﻿using BudgetManager.Application.Abstractions.Persistence;
+using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Common.Pagination;
 using BudgetManager.Application.Enums;
 using BudgetManager.Domain.Entities;
@@ -48,6 +48,7 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
                             b.Id,
                             b.Name,
                             b.IsLocked,
+                            b.RowVersion,
 
                             Expenses = b.Transactions
                                 .Where(t => t.Type == TransactionType.Expense)
@@ -259,7 +260,7 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
             budget.Budget.CreatedOn,
             budget.Budget.UpdatedBy,
             budget.UpdatedByUser.GetDisplayName(budget.Budget.UpdatedBy),
-            budget.Budget.UpdatedOn);
+            budget.Budget.UpdatedOn) { RowVersion = budget.Budget.RowVersion };
     }
 
     public async Task<PagedResult<Application.Features.Budget.Search.BudgetDto>> SearchAsync(Application.Features.Budget.Search.PagedSearchCriteria criteria, Guid currentUserId, Permission requiredPermission, CancellationToken cancellationToken)

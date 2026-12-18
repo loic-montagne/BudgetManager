@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <root>
   <!-- 
     Microsoft ResX Schema 
@@ -444,4 +444,5 @@
   <data name="Action.SelectAll" xml:space="preserve">
     <value>Select all</value>
   </data>
+<data name="Error.Concurrency" xml:space="preserve"><value>The budget was modified. Reload the access list before saving.</value></data>
 </root>

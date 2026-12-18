@@ -238,6 +238,26 @@ public sealed class CoreCommandHandlerTests
     }
 
     [Fact]
+    public async Task UpdateBudgetAccessesHandler_WhenVersionIsStale_RejectsBeforeChangingAccesses()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        var repository = Substitute.For<IBudgetRepository>();
+        var context = Substitute.For<IBudgetContext>();
+        var token = TestContext.Current.CancellationToken;
+        context.GetRequiredAsync(budget.Id, token).Returns(budget);
+        var handler = new UpdateBudgetAccessesCommandHandler(repository, context,
+            new TestCurrentUser(authenticated: true, userId: owner));
+        var command = new UpdateBudgetAccessesCommand(budget.Id,
+            [new(Guid.NewGuid(), Permission.View)]) { RowVersion = [1] };
+
+        await Assert.ThrowsAsync<BudgetManager.Application.Exceptions.ConcurrencyException>(() => handler.Handle(command, token));
+
+        Assert.Single(budget.Accesses);
+        await repository.DidNotReceive().UpdateAsync(budget, token);
+    }
+
+    [Fact]
     public async Task GetBudgetByIdHandler_WhenBudgetExists_PassesCurrentUserAndViewPermissionToQuery()
     {
         // Arrange

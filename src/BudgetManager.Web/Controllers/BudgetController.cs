@@ -110,6 +110,7 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
         {
             Id = id,
             Name = budget.Name,
+            RowVersion = budget.RowVersion,
             CurrentUserId = currentUserId,
             CurrentUserPermissions = currentUserPermissions,
             CurrentUserIsOwner = currentUserIsOwner,
@@ -224,7 +225,7 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
                     | (access.Share ? Permission.Share : Permission.None)
                     | (access.Lock ? Permission.Lock : Permission.None)))
             .ToArray();
-        return await Send(new UpdateBudgetAccessesCommand(model.Id, updates));
+        return await Send(new UpdateBudgetAccessesCommand(model.Id, updates) { RowVersion = model.RowVersion });
     }
 
 }
