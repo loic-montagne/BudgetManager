@@ -178,7 +178,7 @@ Les actions sont organisées selon les priorités suivantes :
 |---|---:|---|
 | Ajouter une catégorie | 6 | Implémentée |
 | Verrouiller / Déverrouiller | 5 | Implémentée |
-| Partager | 4 | Bouton présent, non raccordé |
+| Partager | 4 | Implémentée |
 | Renommer | 3 | Implémentée |
 | Détails | 2 | Implémentée |
 | Supprimer | 1 | Implémentée |
@@ -247,15 +247,14 @@ Principaux fichiers :
 
 État actuel :
 
-- [x] Présence du bouton dans la barre d'actions.
-- [x] Affichage conditionné par la permission de partage.
-- [x] Présence de mécanismes de gestion des accès dans les couches métier et Application.
-- [ ] Raccordement du bouton à une action fonctionnelle.
-- [ ] Définition et implémentation de l'interface de partage.
-- [ ] Intégration des opérations de gestion des accès.
-- [ ] Tests de l'interface.
-
-Les cas d'utilisation existants doivent être inspectés avant de définir l'interface.
+- [x] Interface de gestion des accès dans une modale.
+- [x] Recherche exacte par adresse e-mail d'un compte confirmé.
+- [x] Affichage des accès et de leurs permissions.
+- [x] Ajout, modification et retrait groupés des accès.
+- [x] Restrictions d'interface alignées sur les permissions du Domain.
+- [x] Vérification serveur de la permission `Share` pour afficher la modale et rechercher un compte.
+- [x] Localisation française et anglaise.
+- [x] Tests des validators, des endpoints du contrôleur et de la recherche, suppression et sauvegarde JavaScript.
 
 ### 9.11. Affichage du contenu du budget
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Share.AddTitle" xml:space="preserve"><value>Add a person</value></data>
+  <data name="Share.EmailPlaceholder" xml:space="preserve"><value>Email address</value></data>
+  <data name="Share.Add" xml:space="preserve"><value>Add</value></data>
+  <data name="Share.AccessList" xml:space="preserve"><value>People with access</value></data>
+  <data name="Share.Owner" xml:space="preserve"><value>Owner</value></data>
+  <data name="Share.OwnerPermissions" xml:space="preserve"><value>All permissions</value></data>
+  <data name="Share.You" xml:space="preserve"><value>you</value></data>
+  <data name="Share.Remove" xml:space="preserve"><value>Remove access</value></data>
+  <data name="Share.ReadOnly" xml:space="preserve"><value>Only the owner can change this access.</value></data>
+  <data name="Share.PendingRemoval" xml:space="preserve"><value>Access will be removed when you save.</value></data>
+  <data name="Share.UndoRemoval" xml:space="preserve"><value>Undo</value></data>
+  <data name="Share.LookupError" xml:space="preserve"><value>No confirmed account matches this address.</value></data>
+  <data name="Share.AlreadyAdded" xml:space="preserve"><value>This person is already listed.</value></data>
+  <data name="Permission.View" xml:space="preserve"><value>View</value></data>
+  <data name="Permission.Edit" xml:space="preserve"><value>Edit</value></data>
+  <data name="Permission.Share" xml:space="preserve"><value>Share</value></data>
+  <data name="Permission.Lock" xml:space="preserve"><value>Lock</value></data>
+</root>

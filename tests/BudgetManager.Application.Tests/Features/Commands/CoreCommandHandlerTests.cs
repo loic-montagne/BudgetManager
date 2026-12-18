@@ -6,6 +6,7 @@ using BudgetManager.Application.Features.Budget.AssociateCategories;
 using BudgetManager.Application.Features.Budget.Create;
 using BudgetManager.Application.Features.Budget.GetById;
 using BudgetManager.Application.Features.Budget.UpdateAccess;
+using BudgetManager.Application.Features.Budget.UpdateAccesses;
 using BudgetManager.Domain.Entities;
 using BudgetManager.Domain.Enums;
 using NSubstitute;
@@ -207,6 +208,33 @@ public sealed class CoreCommandHandlerTests
             .UpdateAsync(
                 budget,
                 cancellationToken);
+    }
+
+    [Fact]
+    public async Task UpdateBudgetAccessesHandler_WhenMultipleAccessesAreProvided_PersistsAggregateOnce()
+    {
+        var ownerId = Guid.NewGuid();
+        var firstUserId = Guid.NewGuid();
+        var secondUserId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+        var repository = Substitute.For<IBudgetRepository>();
+        var context = Substitute.For<IBudgetContext>();
+        var currentUser = new TestCurrentUser(authenticated: true, userId: ownerId);
+        var cancellationToken = TestContext.Current.CancellationToken;
+        context.GetRequiredAsync(budget.Id, cancellationToken).Returns(budget);
+        var handler = new UpdateBudgetAccessesCommandHandler(repository, context, currentUser);
+        var command = new UpdateBudgetAccessesCommand(budget.Id,
+        [
+            new(firstUserId, Permission.View),
+            new(secondUserId, Permission.View | Permission.Edit)
+        ]);
+
+        await handler.Handle(command, cancellationToken);
+
+        Assert.Equal(3, budget.Accesses.Count);
+        Assert.True(budget.HasPermission(firstUserId, Permission.View, ownerId));
+        Assert.True(budget.HasAllPermissions(secondUserId, Permission.View | Permission.Edit, ownerId));
+        await repository.Received(1).UpdateAsync(budget, cancellationToken);
     }
 
     [Fact]

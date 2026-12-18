@@ -14,6 +14,51 @@ public sealed class UserQueriesTests(SqlServerFixture fixture)
     : InfrastructureTestBase(fixture)
 {
     [Fact]
+    public async Task FindForBudgetSharingByEmailAsync_MatchesEmailCaseInsensitively()
+    {
+        var user = await TestData.AddUserAsync(Context, "sharing-search");
+        var queries = new UserQueries(Context, NullLogger<UserQueries>.Instance);
+
+        var result = await queries.FindForBudgetSharingByEmailAsync(
+            user.Email!.ToUpperInvariant(),
+            TestContext.Current.CancellationToken);
+
+        Assert.NotNull(result);
+        Assert.Equal(user.Id, result.Id);
+        Assert.Equal(user.Email, result.Email);
+        Assert.Equal(user.LastName, result.LastName);
+        Assert.Equal(user.FirstName, result.FirstName);
+    }
+
+    [Fact]
+    public async Task FindForBudgetSharingByEmailAsync_DoesNotReturnUnconfirmedUsers()
+    {
+        var user = TestData.User("sharing-pending");
+        user.EmailConfirmed = false;
+        Context.Add(user);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        var queries = new UserQueries(Context, NullLogger<UserQueries>.Instance);
+
+        var result = await queries.FindForBudgetSharingByEmailAsync(
+            user.Email!,
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
+    public async Task FindForBudgetSharingByEmailAsync_WhenEmailDoesNotMatch_ReturnsNull()
+    {
+        var queries = new UserQueries(Context, NullLogger<UserQueries>.Instance);
+
+        var result = await queries.FindForBudgetSharingByEmailAsync(
+            "missing@example.test",
+            TestContext.Current.CancellationToken);
+
+        Assert.Null(result);
+    }
+
+    [Fact]
     public async Task GetCompleteByIdAsync_WhenUserWasDeleted_ReturnsNull()
     {
         var queries = new UserQueries(Context, NullLogger<UserQueries>.Instance);

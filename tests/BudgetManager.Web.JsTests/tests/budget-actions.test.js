@@ -1166,6 +1166,137 @@ describe('budget-actions.js', () => {
         ).toBe('Budget actuel');
     });
 
+    it('looks up and appends a confirmed budget sharing recipient safely', async () => {
+        const container = document.querySelector('[data-budget-actions]');
+        const button = container.querySelector('.fa-users').closest('button');
+        button.dataset.budgetAction = 'share';
+        button.dataset.budgetActionForm = '';
+        button.dataset.budgetActionFormGetUrl = '/Budget/GetAccessesPartial';
+        button.dataset.budgetActionFormPostUrl = '/Budget/UpdateAccesses';
+        button.dataset.budgetActionFormTitle = 'Partager le budget';
+        globalThis.axios = {
+            get: vi.fn((url, options) => {
+                if (url.startsWith('/Budget/GetAccessesPartial')) {
+                    return Promise.resolve({ data: `
+                        <div class="budget-sharing" data-budget-id="42" data-find-user-url="/Budget/FindShareUser"
+                             data-lookup-error="Adresse introuvable" data-duplicate-error="Déjà ajouté"
+                             data-remove-label="Retirer" data-view-label="Consulter" data-edit-label="Modifier"
+                             data-share-label="Partager" data-lock-label="Verrouiller"
+                             data-current-user-permissions="7" data-is-owner="false">
+                            <input class="js-share-email"><button type="button" class="js-share-add">Ajouter</button>
+                            <div class="js-share-error"></div><div class="js-share-list"></div>
+                        </div>` });
+                }
+                return Promise.resolve({ data: { id: 'target-id', email: '<script@example.test>', firstName: 'Sam', lastName: 'Test' } });
+            }),
+            post: vi.fn(() => Promise.resolve({ data: { success: true } }))
+        };
+
+        const content = document.createElement('section');
+        content.className = 'content';
+        content.append(
+            document.querySelector('.js-budget-action-confirm-modal'),
+            document.querySelector('.js-budget-action-form-modal')
+        );
+        document.body.appendChild(content);
+
+        await loadScript('budget-actions.js');
+        expect(document.querySelector('.js-budget-action-form-modal').parentElement).toBe(document.body);
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector('.budget-sharing')).not.toBeNull());
+        const root = document.querySelector('.budget-sharing');
+        const email = root.querySelector('.js-share-email');
+        email.value = 'sam@example.test';
+        email.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+
+        await vi.waitFor(() => expect(root.querySelector('[data-share-user-id="target-id"]')).not.toBeNull());
+        const added = root.querySelector('[data-share-user-id="target-id"]');
+        expect(added.querySelector('.budget-sharing-person strong').textContent).toBe('Sam Test');
+        expect(added.querySelector('[name="Accesses[0].View"]')).toBeNull();
+        expect(added.querySelector('[name="Accesses[0].Edit"]').checked).toBe(false);
+        expect(document.querySelector('.js-budget-action-form-modal').classList.contains('show')).toBe(true);
+        expect(globalThis.axios.post).not.toHaveBeenCalled();
+        added.querySelector('.js-share-remove').click();
+        expect(root.querySelector('[data-share-user-id="target-id"]')).toBe(added);
+        expect(added.classList.contains('is-removed')).toBe(true);
+        expect(added.querySelector('.js-share-removed').value).toBe('true');
+        expect(added.querySelector('.js-share-pending').hidden).toBe(false);
+        added.querySelector('.js-share-undo').click();
+        expect(added.classList.contains('is-removed')).toBe(false);
+        expect(added.querySelector('.js-share-removed').value).toBe('false');
+        added.querySelector('[name="Accesses[0].Edit"][type="checkbox"]').checked = true;
+
+        document.querySelector('.js-budget-action-form-submit').click();
+
+        await vi.waitFor(() => expect(globalThis.axios.post).toHaveBeenCalledTimes(1));
+        const [url, formData] = globalThis.axios.post.mock.calls[0];
+        expect(url).toBe('/Budget/UpdateAccesses');
+        expect(formData).toContain('Accesses%5B0%5D.UserId=target-id');
+        expect(formData).toContain('Accesses%5B0%5D.Edit=true');
+        expect(formData).toContain('Accesses%5B0%5D.IsRemoved=false');
+        expect(globalThis.axios.get).toHaveBeenLastCalledWith('/Budget/FindShareUser', {
+            params: { email: 'sam@example.test', budgetId: '42' }
+        });
+    });
+
+    it('handles empty, duplicate, and failed budget sharing lookups', async () => {
+        const container = document.querySelector('[data-budget-actions]');
+        const button = container.querySelector('.fa-users').closest('button');
+        button.dataset.budgetAction = 'share';
+        button.dataset.budgetActionForm = '';
+        button.dataset.budgetActionFormGetUrl = '/Budget/GetAccessesPartial';
+        button.dataset.budgetActionFormTitle = 'Partager le budget';
+        globalThis.axios = {
+            get: vi.fn((url, options) => {
+                if (url.startsWith('/Budget/GetAccessesPartial')) {
+                    return Promise.resolve({ data: `
+                        <div class="budget-sharing" data-budget-id="42" data-find-user-url="/Budget/FindShareUser"
+                             data-lookup-error="Adresse introuvable" data-duplicate-error="Déjà ajouté"
+                             data-remove-label="Retirer" data-view-label="Consulter" data-edit-label="Modifier"
+                             data-share-label="Partager" data-lock-label="Verrouiller"
+                             data-current-user-permissions="7" data-is-owner="false">
+                            <input class="js-share-email"><button type="button" class="js-share-add">Ajouter</button>
+                            <div class="js-share-error"></div><div class="js-share-list"></div>
+                        </div>` });
+                }
+                if (options.params.email === 'missing@example.test') {
+                    return Promise.reject(new Error('Not found'));
+                }
+                return Promise.resolve({ data: { id: 'target-id', email: 'sam@example.test', firstName: 'Sam', lastName: 'Test' } });
+            })
+        };
+
+        const content = document.createElement('section');
+        content.className = 'content';
+        content.append(
+            document.querySelector('.js-budget-action-confirm-modal'),
+            document.querySelector('.js-budget-action-form-modal')
+        );
+        document.body.appendChild(content);
+
+        await loadScript('budget-actions.js');
+        button.click();
+        await vi.waitFor(() => expect(document.querySelector('.budget-sharing')).not.toBeNull());
+
+        const root = document.querySelector('.budget-sharing');
+        const email = root.querySelector('.js-share-email');
+        const add = root.querySelector('.js-share-add');
+        add.click();
+        expect(globalThis.axios.get).toHaveBeenCalledTimes(1);
+
+        email.value = 'sam@example.test';
+        add.click();
+        await vi.waitFor(() => expect(root.querySelector('[data-share-user-id="target-id"]')).not.toBeNull());
+        email.value = 'sam@example.test';
+        add.click();
+        await vi.waitFor(() => expect(root.querySelector('.js-share-error').textContent).toBe('Déjà ajouté'));
+        expect(root.querySelectorAll('[data-share-user-id="target-id"]')).toHaveLength(1);
+
+        email.value = 'missing@example.test';
+        add.click();
+        await vi.waitFor(() => expect(root.querySelector('.js-share-error').textContent).toBe('Adresse introuvable'));
+    });
+
     it('initializes the category select-all checkbox as unchecked when no category is selected', async () => {
         globalThis.axios = {
             get: vi.fn(() => Promise.resolve({

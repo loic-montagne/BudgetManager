@@ -3,9 +3,13 @@ using BudgetManager.Application.Features.Budget.AssociateCategories;
 using BudgetManager.Application.Features.Budget.Create;
 using BudgetManager.Application.Features.Budget.Delete;
 using BudgetManager.Application.Features.Budget.GetById;
+using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.Update;
+using BudgetManager.Application.Features.Budget.UpdateAccesses;
+using BudgetManager.Application.Features.User.FindForBudgetSharing;
+using BudgetManager.Domain.Enums;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
 using BudgetManager.Web.Models.Budget;
 using BudgetManager.Web.Services;
@@ -13,6 +17,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
+using System.Security.Claims;
 
 namespace BudgetManager.Web.Controllers;
 
@@ -89,6 +94,63 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
         });
     }
 
+    [HttpGet]
+    public async Task<IActionResult> GetAccessesPartial(Guid id)
+    {
+        var budget = await _sender.Send(new GetBudgetByIdQuery(id), HttpContext.RequestAborted);
+        if (!budget.CurrentUserPermissions.Contains(Permission.Share))
+            return Forbid();
+
+        var accesses = await _sender.Send(new GetBudgetAccessesQuery(id), HttpContext.RequestAborted);
+        var currentUserId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var identityId) ? identityId : Guid.Empty;
+        var currentUserPermissions = budget.CurrentUserPermissions.Aggregate(Permission.None, (all, permission) => all | permission);
+        var currentUserIsOwner = accesses.Any(access => access.User.Id == currentUserId && access.IsOwner);
+
+        return PartialView("_AccessesPartial", new BudgetAccessesFormModel
+        {
+            Id = id,
+            Name = budget.Name,
+            CurrentUserId = currentUserId,
+            CurrentUserPermissions = currentUserPermissions,
+            CurrentUserIsOwner = currentUserIsOwner,
+            Accesses = accesses.Select(access =>
+            {
+                var permissions = access.Permissions.Aggregate(Permission.None, (all, permission) => all | permission);
+                var canManage = access.User.Id != currentUserId && !access.IsOwner
+                    && (currentUserIsOwner
+                        || ((currentUserPermissions & Permission.Share) != Permission.None
+                            && !access.Permissions.Contains(Permission.Share)
+                            && (permissions & ~currentUserPermissions) == Permission.None));
+                return new BudgetAccessFormModel
+                {
+                    UserId = access.User.Id,
+                    Email = access.User.UserName,
+                    DisplayName = $"{access.User.FirstName} {access.User.LastName}".Trim(),
+                    IsOwner = access.IsOwner,
+                    CanManage = canManage,
+                    View = (permissions & Permission.View) != Permission.None,
+                    Edit = (permissions & Permission.Edit) != Permission.None,
+                    Share = (permissions & Permission.Share) != Permission.None,
+                    Lock = (permissions & Permission.Lock) != Permission.None
+                };
+            }).OrderByDescending(access => access.IsOwner).ThenBy(access => access.DisplayName).ToList()
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> FindShareUser(string email, Guid budgetId)
+    {
+        var budget = await _sender.Send(new GetBudgetByIdQuery(budgetId), HttpContext.RequestAborted);
+        if (!budget.CurrentUserPermissions.Contains(Permission.Share))
+            return Forbid();
+
+        var accesses = await _sender.Send(new GetBudgetAccessesQuery(budgetId), HttpContext.RequestAborted);
+        var user = await _sender.Send(new FindUserForBudgetSharingByEmailQuery(email), HttpContext.RequestAborted);
+        if (user is null || accesses.Any(access => access.User.Id == user.Id))
+            return NotFound();
+        return Json(user);
+    }
+
 
 
     [HttpPost]
@@ -147,6 +209,22 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
     {
         ArgumentNullException.ThrowIfNull(model);
         return await Send(new AssociateCategoriesCommand(model.Id, model.CategoriesIds));
+    }
+
+    [HttpPost]
+    public async Task<JsonResult> UpdateAccesses(BudgetAccessesFormModel model)
+    {
+        ArgumentNullException.ThrowIfNull(model);
+        var updates = model.Accesses
+            .Where(access => access.CanManage && !access.IsOwner && access.UserId != model.CurrentUserId)
+            .Select(access => new BudgetAccessUpdate(access.UserId, access.IsRemoved
+                ? Permission.None
+                : Permission.View
+                    | (access.Edit ? Permission.Edit : Permission.None)
+                    | (access.Share ? Permission.Share : Permission.None)
+                    | (access.Lock ? Permission.Lock : Permission.None)))
+            .ToArray();
+        return await Send(new UpdateBudgetAccessesCommand(model.Id, updates));
     }
 
 }

@@ -62,6 +62,7 @@ public sealed class BudgetTests
         var member = Guid.NewGuid();
         var target = Guid.NewGuid();
         var budget = Budget.Create("Household", owner);
+        budget.GrantAccess(member, Permission.View, owner);
         budget.GrantAccess(member, Permission.Edit, owner);
         budget.GrantAccess(target, Permission.View, owner);
 
@@ -193,10 +194,10 @@ public sealed class BudgetTests
 
         Assert.True(budget.HasAllPermissions(userId, Permission.View | Permission.Edit, ownerId));
 
-        budget.RevokeAccess(userId, Permission.View, ownerId);
-        Assert.False(budget.HasPermission(userId, Permission.View, ownerId));
-
         budget.RevokeAccess(userId, Permission.Edit, ownerId);
+        Assert.False(budget.HasPermission(userId, Permission.Edit, ownerId));
+
+        budget.RevokeAccess(userId, Permission.View, ownerId);
         Assert.DoesNotContain(budget.Accesses, access => access.UserId == userId);
     }
 
@@ -207,6 +208,7 @@ public sealed class BudgetTests
         var editorId = Guid.NewGuid();
         var thirdUserId = Guid.NewGuid();
         var budget = Budget.Create("Budget", ownerId);
+        budget.GrantAccess(editorId, Permission.View, ownerId);
         budget.GrantAccess(editorId, Permission.Edit, ownerId);
 
         Assert.Throws<UnauthorizedBudgetAccessException>(() =>
@@ -414,9 +416,9 @@ public sealed class BudgetTests
         budget.GrantAccess(userId, Permission.View, ownerId);
         budget.GrantAccess(userId, Permission.Edit, ownerId);
 
-        budget.SetPermissions(userId, Permission.Share, ownerId);
+        budget.SetPermissions(userId, Permission.View | Permission.Share, ownerId);
 
-        Assert.False(
+        Assert.True(
             budget.HasPermission(userId, Permission.View, ownerId));
 
         Assert.False(
@@ -483,16 +485,79 @@ public sealed class BudgetTests
         var targetUserId = Guid.NewGuid();
         var budget = Budget.Create("Budget", ownerId);
 
-        budget.GrantAccess(
-            editorId,
-            Permission.Edit,
-            ownerId);
+        budget.GrantAccess(editorId, Permission.View, ownerId);
+        budget.GrantAccess(editorId, Permission.Edit, ownerId);
 
         Assert.Throws<UnauthorizedBudgetAccessException>(() =>
             budget.SetPermissions(
                 targetUserId,
                 Permission.View,
                 editorId));
+    }
+
+    [Theory]
+    [InlineData(Permission.Edit)]
+    [InlineData(Permission.Share)]
+    [InlineData(Permission.Lock)]
+    public void SetPermissions_RequiresViewForEveryAccess(Permission permissions)
+    {
+        var ownerId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+
+        Assert.Throws<ArgumentException>(() => budget.SetPermissions(Guid.NewGuid(), permissions, ownerId));
+        Assert.Single(budget.Accesses);
+    }
+
+    [Fact]
+    public void SetPermissions_NonOwnerCannotChangeOwnPermissions()
+    {
+        var ownerId = Guid.NewGuid();
+        var memberId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+        budget.SetPermissions(memberId, Permission.View | Permission.Share, ownerId);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.SetPermissions(memberId, Permission.None, memberId));
+        Assert.True(budget.HasPermission(memberId, Permission.Share, ownerId));
+    }
+
+    [Fact]
+    public void SetPermissions_NonOwnerCannotGrantSharePermission()
+    {
+        var ownerId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+        budget.SetPermissions(managerId, Permission.View | Permission.Share, ownerId);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.SetPermissions(targetId, Permission.View | Permission.Share, managerId));
+        Assert.Empty(budget.GetPermissions(targetId, ownerId));
+    }
+
+    [Fact]
+    public void SetPermissions_NonOwnerCannotGrantPermissionTheyDoNotHave()
+    {
+        var ownerId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+        budget.SetPermissions(managerId, Permission.View | Permission.Share, ownerId);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.SetPermissions(targetId, Permission.View | Permission.Lock, managerId));
+        Assert.Empty(budget.GetPermissions(targetId, ownerId));
+    }
+
+    [Fact]
+    public void SetPermissions_NonOwnerCannotManageAccessWithPermissionsTheyDoNotHave()
+    {
+        var ownerId = Guid.NewGuid();
+        var managerId = Guid.NewGuid();
+        var targetId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+        budget.SetPermissions(managerId, Permission.View | Permission.Share, ownerId);
+        budget.SetPermissions(targetId, Permission.View | Permission.Lock, ownerId);
+
+        Assert.Throws<UnauthorizedBudgetAccessException>(() => budget.SetPermissions(targetId, Permission.View, managerId));
+        Assert.True(budget.HasPermission(targetId, Permission.Lock, ownerId));
     }
 
     [Fact]
@@ -603,10 +668,8 @@ public sealed class BudgetTests
             "Budget",
             ownerId);
 
-        budget.GrantAccess(
-            memberId,
-            Permission.Share,
-            ownerId);
+        budget.GrantAccess(memberId, Permission.View, ownerId);
+        budget.GrantAccess(memberId, Permission.Share, ownerId);
 
         // Act
 

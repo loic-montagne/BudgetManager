@@ -152,6 +152,16 @@ Le changement d'adresse e-mail est séparé en deux cas d'utilisation.
 
 `ConfirmEmailChangeUserCommand` est utilisé par la page de confirmation accessible via le lien envoyé par e-mail. Il valide l'identifiant utilisateur, la nouvelle adresse et le token Identity, puis confirme le changement de manière atomique côté Infrastructure afin de conserver l'invariant entre l'adresse e-mail et le nom d'utilisateur.
 
+---
+
+# Partage d'un budget
+
+La modale de partage permet de consulter les accès existants, de rechercher un compte confirmé par son adresse e-mail, puis de regrouper les ajouts, changements de permissions et retraits dans une seule sauvegarde. La recherche évite de révéler si un compte existe déjà dans le budget.
+
+Le serveur vérifie la permission `Share` avant de fournir la modale ou de rechercher un destinataire. Les permissions proposées dans l'interface reflètent les permissions de l'utilisateur courant et ne remplacent pas les validations de l'Application et du Domain lors de la sauvegarde.
+
+Les tests du contrôleur couvrent l'accès autorisé et refusé aux endpoints ainsi que la recherche du destinataire. Les tests JavaScript couvrent la recherche depuis le clavier, l'ajout sans injection HTML, le retrait réversible et la soumission des permissions.
+
 
 ---
 

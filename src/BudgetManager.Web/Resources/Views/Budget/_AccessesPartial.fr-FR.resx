@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Share.AddTitle" xml:space="preserve"><value>Ajouter une personne</value></data>
+  <data name="Share.EmailPlaceholder" xml:space="preserve"><value>Adresse e-mail</value></data>
+  <data name="Share.Add" xml:space="preserve"><value>Ajouter</value></data>
+  <data name="Share.AccessList" xml:space="preserve"><value>Personnes ayant accès</value></data>
+  <data name="Share.Owner" xml:space="preserve"><value>Propriétaire</value></data>
+  <data name="Share.OwnerPermissions" xml:space="preserve"><value>Toutes les permissions</value></data>
+  <data name="Share.You" xml:space="preserve"><value>vous</value></data>
+  <data name="Share.Remove" xml:space="preserve"><value>Retirer l’accès</value></data>
+  <data name="Share.ReadOnly" xml:space="preserve"><value>Seul le propriétaire peut modifier cet accès.</value></data>
+  <data name="Share.PendingRemoval" xml:space="preserve"><value>L’accès sera retiré lors de l’enregistrement.</value></data>
+  <data name="Share.UndoRemoval" xml:space="preserve"><value>Annuler</value></data>
+  <data name="Share.LookupError" xml:space="preserve"><value>Aucun compte confirmé ne correspond à cette adresse.</value></data>
+  <data name="Share.AlreadyAdded" xml:space="preserve"><value>Cette personne figure déjà dans la liste.</value></data>
+  <data name="Permission.View" xml:space="preserve"><value>Consulter</value></data>
+  <data name="Permission.Edit" xml:space="preserve"><value>Modifier</value></data>
+  <data name="Permission.Share" xml:space="preserve"><value>Partager</value></data>
+  <data name="Permission.Lock" xml:space="preserve"><value>Verrouiller</value></data>
+</root>

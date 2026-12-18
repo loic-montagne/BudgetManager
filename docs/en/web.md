@@ -97,6 +97,14 @@ Two use cases handle an email change.
 
 The confirmation page opened from the email link uses `ConfirmEmailChangeUserCommand`. It validates the user ID, new address and Identity token. Infrastructure applies the change atomically to keep the email address and username in sync.
 
+# Sharing a budget
+
+The sharing modal lists existing access, searches for a confirmed account by email address, and submits additions, permission changes and removals together. The lookup avoids revealing whether a matching account is already part of the budget.
+
+The server checks the `Share` permission before returning the modal or searching for a recipient. The permissions shown in the interface reflect the current user's permissions; Application and Domain validation still enforce the rules when changes are saved.
+
+Controller tests cover allowed and denied access to these endpoints and recipient lookup. JavaScript tests cover keyboard search, safe recipient rendering, reversible removal and permission submission.
+
 # Web layer tests
 
 `BudgetManager.Web.Tests` covers presentation-specific C# behavior, including MVC controllers, DataTables integration, extensions, localization, the current user, TagHelpers and testable parts of Identity PageModels.

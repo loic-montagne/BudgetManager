@@ -4,25 +4,225 @@ using BudgetManager.Application.Features.Budget.AssociateCategories;
 using BudgetManager.Application.Features.Budget.Create;
 using BudgetManager.Application.Features.Budget.Delete;
 using BudgetManager.Application.Features.Budget.GetById;
+using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
 using BudgetManager.Application.Features.Budget.Unlock;
+using BudgetManager.Application.Features.Budget.UpdateAccesses;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
+using BudgetManager.Application.Features.User.FindForBudgetSharing;
+using BudgetManager.Application.Features.User.Common;
 using BudgetManager.Web.Controllers;
 using BudgetManager.Web.Models.Budget;
 using BudgetManager.Web.Services;
+using BudgetManager.Domain.Enums;
 using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
+using System.Security.Claims;
 using NSubstitute;
 using Xunit;
 using AvailableCategory = BudgetManager.Application.Features.BudgetCategory.GetAll.BudgetCategoryDto;
 using AssociatedCategory = BudgetManager.Application.Features.Budget.GetById.BudgetCategoryDto;
+using BudgetDto = BudgetManager.Application.Features.Budget.GetById.BudgetDto;
+using BudgetAccessesBudgetDto = BudgetManager.Application.Features.Budget.GetAccesses.BudgetDto;
 
 namespace BudgetManager.Web.Tests.Controllers;
 
 public sealed class BudgetControllerTests
 {
+    [Fact]
+    public async Task UpdateAccesses_MapsFormPermissionsToApplicationCommand()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var userId = Guid.NewGuid();
+        var model = new BudgetAccessesFormModel
+        {
+            Id = Guid.NewGuid(),
+            Accesses =
+            [
+                new BudgetAccessFormModel { UserId = userId, CanManage = true, View = true, Edit = true, Lock = true }
+            ]
+        };
+
+        await controller.UpdateAccesses(model);
+
+        await sender.Received(1).Send(Arg.Is<UpdateBudgetAccessesCommand>(command =>
+            command.BudgetId == model.Id
+            && command.Accesses.SequenceEqual(new[] { new BudgetAccessUpdate(userId, Permission.View | Permission.Edit | Permission.Lock) })),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task UpdateAccesses_ExcludesOwnerSelfAndUnmanageableAccessesAndMapsRemoval()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var removableUserId = Guid.NewGuid();
+        var model = new BudgetAccessesFormModel
+        {
+            Id = Guid.NewGuid(),
+            CurrentUserId = Guid.NewGuid(),
+            Accesses =
+            [
+                new BudgetAccessFormModel { UserId = removableUserId, CanManage = true, IsRemoved = true },
+                new BudgetAccessFormModel { UserId = Guid.NewGuid(), CanManage = false, View = true },
+                new BudgetAccessFormModel { UserId = Guid.NewGuid(), CanManage = true, IsOwner = true, View = true },
+                new BudgetAccessFormModel { UserId = Guid.Empty, CanManage = true, View = true }
+            ]
+        };
+        model.Accesses[^1].UserId = model.CurrentUserId;
+
+        await controller.UpdateAccesses(model);
+
+        await sender.Received(1).Send(Arg.Is<UpdateBudgetAccessesCommand>(command =>
+            command.BudgetId == model.Id
+            && command.Accesses.SequenceEqual(new[] { new BudgetAccessUpdate(removableUserId, Permission.None) })),
+            TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task GetAccessesPartial_WhenCurrentUserCanShare_RendersAccessManagementModel()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View, Permission.Share] };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken)
+            .Returns((IReadOnlyList<BudgetAccessDto>)[]);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetAccessesPartial(budget.Id));
+
+        Assert.Equal("_AccessesPartial", result.ViewName);
+        var model = Assert.IsType<BudgetAccessesFormModel>(result.Model);
+        Assert.Equal(budget.Id, model.Id);
+        Assert.Equal(budget.Name, model.Name);
+        Assert.Equal(Permission.View | Permission.Share, model.CurrentUserPermissions);
+        Assert.Empty(model.Accesses);
+    }
+
+    [Fact]
+    public async Task GetAccessesPartial_MapsCurrentUserAndLimitsDelegatedManagementToGrantedPermissions()
+    {
+        var sender = Substitute.For<ISender>();
+        var currentUserId = Guid.NewGuid();
+        var manageableId = Guid.NewGuid();
+        var unmanageableId = Guid.NewGuid();
+        var sharedId = Guid.NewGuid();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View, Permission.Share] };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken)
+            .Returns((IReadOnlyList<BudgetAccessDto>)
+            [
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(currentUserId, "owner@example.test", "Owner", "Current"), false, [Permission.View, Permission.Share]),
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(manageableId, "manageable@example.test", "Able", "Manage"), false, [Permission.View]),
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(unmanageableId, "unmanageable@example.test", "Cannot", "Manage"), false, [Permission.View, Permission.Lock]),
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(sharedId, "shared@example.test", "Can", "Share"), false, [Permission.View, Permission.Share])
+            ]);
+        var controller = CreateController(sender);
+        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, currentUserId.ToString())], "test"));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetAccessesPartial(budget.Id));
+
+        var model = Assert.IsType<BudgetAccessesFormModel>(result.Model);
+        Assert.False(model.CurrentUserIsOwner);
+        Assert.Equal(Permission.View | Permission.Share, model.CurrentUserPermissions);
+        Assert.Equal(4, model.Accesses.Count);
+        Assert.False(model.Accesses.Single(access => access.UserId == currentUserId).CanManage);
+        Assert.True(model.Accesses.Single(access => access.UserId == manageableId).CanManage);
+        Assert.False(model.Accesses.Single(access => access.UserId == unmanageableId).CanManage);
+        Assert.False(model.Accesses.Single(access => access.UserId == sharedId).CanManage);
+    }
+
+    [Fact]
+    public async Task GetAccessesPartial_AllowsOwnerToManageAnyNonOwnerAccess()
+    {
+        var sender = Substitute.For<ISender>();
+        var ownerId = Guid.NewGuid();
+        var recipientId = Guid.NewGuid();
+        var budget = CreateBudget() with
+        {
+            CurrentUserPermissions = [Permission.View, Permission.Edit, Permission.Share, Permission.Lock]
+        };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken)
+            .Returns((IReadOnlyList<BudgetAccessDto>)[
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(ownerId, "owner@example.test", "Owner", "Current"), true, [Permission.View, Permission.Share]),
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(recipientId, "recipient@example.test", "Recipient", "Other"), false, [Permission.View, Permission.Share, Permission.Lock])]);
+        var controller = CreateController(sender);
+        controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, ownerId.ToString())], "test"));
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetAccessesPartial(budget.Id));
+
+        var model = Assert.IsType<BudgetAccessesFormModel>(result.Model);
+        Assert.True(model.CurrentUserIsOwner);
+        Assert.True(model.Accesses.Single(access => access.UserId == recipientId).CanManage);
+        Assert.False(model.Accesses.Single(access => access.UserId == ownerId).CanManage);
+    }
+
+    [Fact]
+    public async Task GetAccessesPartial_WhenCurrentUserCannotShare_ReturnsForbidWithoutLoadingAccesses()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View] };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<ForbidResult>(await controller.GetAccessesPartial(budget.Id));
+
+        await sender.DidNotReceive().Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task FindShareUser_WhenCurrentUserCannotShare_ReturnsForbidWithoutSearchingForRecipient()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View] };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<ForbidResult>(await controller.FindShareUser("person@example.test", budget.Id));
+
+        await sender.DidNotReceive().Send(new FindUserForBudgetSharingByEmailQuery("person@example.test"), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task FindShareUser_WhenRecipientIsNotAlreadyShared_ReturnsUser()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View, Permission.Share] };
+        var recipient = new BudgetShareUserDto(Guid.NewGuid(), "person@example.test", "Example", "Person");
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken)
+            .Returns((IReadOnlyList<BudgetAccessDto>)[]);
+        sender.Send(new FindUserForBudgetSharingByEmailQuery("person@example.test"), TestContext.Current.CancellationToken)
+            .Returns(recipient);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<JsonResult>(await controller.FindShareUser("person@example.test", budget.Id));
+
+        Assert.Same(recipient, result.Value);
+    }
+
+    [Fact]
+    public async Task FindShareUser_WhenRecipientAlreadyHasAccess_ReturnsNotFound()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View, Permission.Share] };
+        var recipient = new BudgetShareUserDto(Guid.NewGuid(), "person@example.test", "Example", "Person");
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), TestContext.Current.CancellationToken)
+            .Returns((IReadOnlyList<BudgetAccessDto>)[
+                new(new BudgetAccessesBudgetDto(budget.Id, budget.Name), new UserDto(recipient.Id, recipient.Email, recipient.LastName, recipient.FirstName), false, [Permission.View])]);
+        sender.Send(new FindUserForBudgetSharingByEmailQuery(recipient.Email), TestContext.Current.CancellationToken).Returns(recipient);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<NotFoundResult>(await controller.FindShareUser(recipient.Email, budget.Id));
+    }
+
     [Fact]
     public async Task Index_ReturnsTheRequestedBudget()
     {

@@ -12,6 +12,21 @@ namespace BudgetManager.Infrastructure.Persistence.Queries;
 
 internal sealed class UserQueries(ApplicationDbContext context, ILogger<UserQueries> logger) : IUserQueries
 {
+    public async Task<Application.Features.User.FindForBudgetSharing.BudgetShareUserDto?> FindForBudgetSharingByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        var normalizedEmail = email.Trim().ToUpperInvariant();
+        return await context
+            .Set<ApplicationUser>()
+            .AsNoTracking()
+            .Where(user => user.NormalizedEmail == normalizedEmail && user.EmailConfirmed)
+            .Select(user => new Application.Features.User.FindForBudgetSharing.BudgetShareUserDto(
+                user.Id,
+                user.Email ?? string.Empty,
+                user.LastName,
+                user.FirstName))
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
     public async Task<Application.Features.User.GetById.UserDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken)
     {
         return await context

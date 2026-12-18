@@ -89,7 +89,13 @@
         @if (Model.CurrentUserPermissions.Contains(Permission.Share))
         {
             <div class="budget-action" data-action-priority="4">
-                <button type="button" class="btn btn-outline-primary btn-sm">
+                <button type="button"
+                        class="btn btn-outline-primary btn-sm"
+                        data-budget-action="share"
+                        data-budget-action-form
+                        data-budget-action-form-get-url="@Url.Action(nameof(BudgetController.GetAccessesPartial), nameof(BudgetController).ToControllerName())"
+                        data-budget-action-form-post-url="@Url.Action(nameof(BudgetController.UpdateAccesses), nameof(BudgetController).ToControllerName())"
+                        data-budget-action-form-title="@Localizer["Modal.Share.Title"].Value">
                     <i class="fa-solid fa-users"></i>
                     <span class="budget-action-label">@Localizer["Action.Share"]</span>
                 </button>
@@ -185,7 +191,7 @@
     </div>
 </div>
 <div class="modal fade js-budget-action-form-modal" aria-hidden="true">
-    <div class="modal-dialog">
+    <div class="modal-dialog modal-lg">
         <div class="modal-content">
             <div class="modal-header primary">
                 <h5 class="modal-title"></h5>

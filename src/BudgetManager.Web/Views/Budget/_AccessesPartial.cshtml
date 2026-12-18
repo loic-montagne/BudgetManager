@@ -1,0 +1,114 @@
+@using BudgetManager.Domain.Enums
+@using BudgetManager.Web.Models.Budget
+@inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
+@model BudgetAccessesFormModel
+
+<div class="budget-sharing"
+     data-budget-id="@Model.Id"
+     data-find-user-url="@Url.Action("FindShareUser", "Budget")"
+     data-lookup-error="@Localizer["Share.LookupError"].Value"
+     data-duplicate-error="@Localizer["Share.AlreadyAdded"].Value"
+     data-owner-label="@Localizer["Share.Owner"].Value"
+     data-you-label="@Localizer["Share.You"].Value"
+     data-remove-label="@Localizer["Share.Remove"].Value"
+     data-pending-removal-label="@Localizer["Share.PendingRemoval"].Value"
+     data-undo-removal-label="@Localizer["Share.UndoRemoval"].Value"
+     data-view-label="@Localizer["Permission.View"].Value"
+     data-edit-label="@Localizer["Permission.Edit"].Value"
+     data-share-label="@Localizer["Permission.Share"].Value"
+     data-lock-label="@Localizer["Permission.Lock"].Value"
+     data-current-user-id="@Model.CurrentUserId"
+     data-current-user-permissions="@((int)Model.CurrentUserPermissions)"
+     data-is-owner="@Model.CurrentUserIsOwner.ToString().ToLowerInvariant()">
+    <input type="hidden" name="Id" value="@Model.Id" />
+    <input type="hidden" name="CurrentUserId" value="@Model.CurrentUserId" />
+
+    <section class="budget-sharing-add" aria-labelledby="sharing-add-title">
+        <h6 id="sharing-add-title">@Localizer["Share.AddTitle"]</h6>
+        <div class="input-group">
+            <input type="email" class="form-control js-share-email" autocomplete="email"
+                   placeholder="@Localizer["Share.EmailPlaceholder"]" aria-label="@Localizer["Share.EmailPlaceholder"]" />
+            <button type="button" class="btn btn-outline-primary js-share-add">@Localizer["Share.Add"]</button>
+        </div>
+        <div class="invalid-feedback js-share-error" role="alert"></div>
+    </section>
+
+    <h6 class="mt-4">@Localizer["Share.AccessList"] (@Model.Accesses.Count)</h6>
+    <div class="budget-sharing-list js-share-list">
+        @for (var index = 0; index < Model.Accesses.Count; index++)
+        {
+            var access = Model.Accesses[index];
+            <div class="budget-sharing-entry @(access.IsOwner ? "is-owner" : "")" data-share-user-id="@access.UserId">
+                <input type="hidden" name="Accesses[@index].UserId" value="@access.UserId" />
+                <input type="hidden" name="Accesses[@index].Email" value="@access.Email" />
+                <input type="hidden" name="Accesses[@index].DisplayName" value="@access.DisplayName" />
+                <input type="hidden" name="Accesses[@index].IsOwner" value="@access.IsOwner.ToString().ToLowerInvariant()" />
+                <input type="hidden" name="Accesses[@index].CanManage" value="@access.CanManage.ToString().ToLowerInvariant()" />
+                <input type="hidden" name="Accesses[@index].IsRemoved" class="js-share-removed" value="false" />
+                <div class="budget-sharing-person">
+                    <strong>@(string.IsNullOrWhiteSpace(access.DisplayName) ? access.Email : access.DisplayName)</strong>
+                    @if (access.UserId == Model.CurrentUserId)
+                    {
+                        <span class="text-muted">(@Localizer["Share.You"])</span>
+                    }
+                    @if (access.IsOwner)
+                    {
+                        <span class="badge text-bg-primary">@Localizer["Share.Owner"]</span>
+                    }
+                    <div class="small text-muted">@access.Email</div>
+                </div>
+                <div class="budget-sharing-permissions">
+                    @if (access.IsOwner)
+                    {
+                        <span class="text-muted">@Localizer["Share.OwnerPermissions"]</span>
+                    }
+                    else
+                    {
+                        <label><input type="checkbox" checked disabled /> @Localizer["Permission.View"]</label>
+                        @foreach (var permission in new[] { Permission.Edit, Permission.Share, Permission.Lock })
+                        {
+                            var enabled = access.CanManage
+                                && (Model.CurrentUserPermissions & permission) == permission
+                                && (permission != Permission.Share || Model.CurrentUserIsOwner);
+                            var checkedValue = permission switch
+                            {
+                                Permission.Edit => access.Edit,
+                                Permission.Share => access.Share,
+                                _ => access.Lock
+                            };
+                            var field = permission switch { Permission.Edit => "Edit", Permission.Share => "Share", _ => "Lock" };
+                            <label>
+                                @if (enabled)
+                                {
+                                    <input type="checkbox" name="Accesses[@index].@field" value="true" checked="@checkedValue" />
+                                    <input type="hidden" name="Accesses[@index].@field" value="false" />
+                                }
+                                else
+                                {
+                                    <input type="checkbox" checked="@checkedValue" disabled />
+                                    <input type="hidden" name="Accesses[@index].@field" value="@checkedValue.ToString().ToLowerInvariant()" />
+                                }
+                                @Localizer[$"Permission.{field}"]
+                            </label>
+                        }
+                        @if (access.CanManage)
+                        {
+                            <button type="button" class="btn btn-sm btn-outline-danger js-share-remove">@Localizer["Share.Remove"]</button>
+                        }
+                        else if (access.UserId != Model.CurrentUserId)
+                        {
+                            <span class="small text-muted">@Localizer["Share.ReadOnly"]</span>
+                        }
+                    }
+                </div>
+                @if (!access.IsOwner && access.CanManage)
+                {
+                    <div class="budget-sharing-pending js-share-pending" hidden>
+                        <span>@Localizer["Share.PendingRemoval"]</span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary js-share-undo">@Localizer["Share.UndoRemoval"]</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>

@@ -212,7 +212,7 @@ public sealed class BudgetAccessQueriesTests(SqlServerFixture fixture)
 
         budget.SetPermissions(
             second.Id,
-            Permission.Edit | Permission.Share,
+            Permission.View | Permission.Edit | Permission.Share,
             owner.Id);
 
         await Context.SaveChangesAsync(

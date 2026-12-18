@@ -8,6 +8,7 @@ namespace BudgetManager.Application.Abstractions.Persistence;
 /// </summary>
 public interface IUserQueries
 {
+    Task<Features.User.FindForBudgetSharing.BudgetShareUserDto?> FindForBudgetSharingByEmailAsync(string email, CancellationToken cancellationToken);
     Task<Features.User.GetById.UserDto?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<Features.User.GetById.CompleteUserDto?> GetCompleteByIdAsync(Guid id, CancellationToken cancellationToken);
     Task<Features.User.GetCurrent.CurrentUserDto?> GetCurrentAsync(ICurrentUser currentUser, CancellationToken cancellationToken);

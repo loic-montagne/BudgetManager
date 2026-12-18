@@ -165,6 +165,7 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
         permissions.ThrowIfNotValid(nameof(permissions));
 
         var access = GetAccess(userId);
+        EnsureCanManageAccess(userId, permissions, currentUserId, access);
         if (access == null && permissions != Permission.None)
         {
             access = BudgetAccess.Create(Id, userId, false, permissions);
@@ -193,6 +194,8 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
         permission.ThrowIfNotSingle();
 
         var access = GetAccess(userId);
+        var currentPermissions = access?.GetPermissions().Aggregate(Permission.None, (all, item) => all | item) ?? Permission.None;
+        EnsureCanManageAccess(userId, currentPermissions | permission, currentUserId, access);
         if (access == null)
         {
             access = BudgetAccess.Create(Id, userId, false, permission);
@@ -217,6 +220,8 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
         permission.ThrowIfNotSingle();
 
         var access = GetAccess(userId);
+        var currentPermissions = access?.GetPermissions().Aggregate(Permission.None, (all, item) => all | item) ?? Permission.None;
+        EnsureCanManageAccess(userId, currentPermissions & ~permission, currentUserId, access);
         if (access == null)
         {
             throw new PermissionNotGrantedException();
@@ -229,6 +234,32 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
                 _accesses.Remove(access);
             }
         }
+    }
+
+    private void EnsureCanManageAccess(Guid userId, Permission newPermissions, Guid currentUserId, BudgetAccess? access)
+    {
+        var actor = GetAccess(currentUserId)!;
+        if (access?.IsOwner == true)
+            return;
+
+        if (newPermissions != Permission.None && !newPermissions.Includes(Permission.View))
+            throw new ArgumentException("View permission is required for every budget access.", nameof(newPermissions));
+
+        if (actor.IsOwner)
+            return;
+
+        if (userId == currentUserId || access?.IsOwner == true)
+            throw new UnauthorizedBudgetAccessException();
+
+        var actorPermissions = actor.GetPermissions().Aggregate(Permission.None, (all, item) => all | item);
+        var existingPermissions = access?.GetPermissions().Aggregate(Permission.None, (all, item) => all | item) ?? Permission.None;
+
+        if (existingPermissions.Includes(Permission.Share)
+            || (existingPermissions & ~actorPermissions) != Permission.None
+            || (newPermissions & Permission.Share) != Permission.None
+            || (newPermissions & ~actorPermissions) != Permission.None)
+            throw new UnauthorizedBudgetAccessException();
+
     }
     /// <summary>
     /// Transfers ownership of the budget to another user.

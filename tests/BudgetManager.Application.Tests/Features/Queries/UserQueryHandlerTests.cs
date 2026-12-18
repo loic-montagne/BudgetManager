@@ -5,6 +5,7 @@ using BudgetManager.Application.Enums;
 using BudgetManager.Application.Exceptions;
 using BudgetManager.Application.Features.User.GetById;
 using BudgetManager.Application.Features.User.GetCurrent;
+using BudgetManager.Application.Features.User.FindForBudgetSharing;
 using BudgetManager.Application.Features.User.Search;
 using NSubstitute;
 using Xunit;
@@ -15,6 +16,21 @@ namespace BudgetManager.Application.Tests;
 
 public sealed class UserQueryHandlerTests
 {
+    [Fact]
+    public async Task FindUserForBudgetSharingByEmailHandler_ReturnsMatchedProjection()
+    {
+        var queries = Substitute.For<IUserQueries>();
+        var expected = new BudgetShareUserDto(Guid.NewGuid(), "person@example.com", "Family", "Member");
+        var token = TestContext.Current.CancellationToken;
+        queries.FindForBudgetSharingByEmailAsync("person@example.com", token).Returns(expected);
+        var handler = new FindUserForBudgetSharingByEmailQueryHandler(queries);
+
+        var result = await handler.Handle(new FindUserForBudgetSharingByEmailQuery("person@example.com"), token);
+
+        Assert.Same(expected, result);
+        await queries.Received(1).FindForBudgetSharingByEmailAsync("person@example.com", token);
+    }
+
     [Fact]
     public async Task GetUserByIdHandler_WhenUserExists_ReturnsQueryResult()
     {
