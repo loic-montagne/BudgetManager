@@ -2,6 +2,7 @@
 using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Common.Errors;
 using BudgetManager.Application.Extensions;
+using BudgetManager.Domain.Enums;
 using FluentValidation;
 using FluentValidation.Results;
 
@@ -60,6 +61,26 @@ public sealed class UpdateTransactionCommandValidator : AbstractValidator<Update
                     {
                         ErrorCode = ErrorCodes.TransactionNotExistsInBudget
                     });
+                    return;
+                }
+
+                if (transaction.Type != TransactionType.Transfer)
+                    return;
+
+                if (command.Method != PaymentMethod.BankTransfer && Enum.IsDefined(command.Method))
+                {
+                    context.AddFailure(new ValidationFailure(nameof(command.Method), "Transfers require the bank transfer payment method.")
+                    {
+                        ErrorCode = ErrorCodes.TransactionMethodInvalid
+                    });
+                }
+
+                if (command.TransferAccountId is null)
+                {
+                    context.AddFailure(new ValidationFailure(nameof(command.TransferAccountId), "A destination account is required for transfers.")
+                    {
+                        ErrorCode = ErrorCodes.TransactionTransferAccountRequired
+                    });
                 }
             });
 
@@ -107,7 +128,7 @@ public sealed class UpdateTransactionCommandValidator : AbstractValidator<Update
                     });
                 }
             })
-            .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer && command.TransferAccountId.HasValue);
+            .When(command => command.Method == PaymentMethod.BankTransfer && command.TransferAccountId.HasValue);
 
     }
 

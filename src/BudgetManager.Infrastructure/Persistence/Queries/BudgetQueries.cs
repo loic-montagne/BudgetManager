@@ -57,10 +57,9 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
                                 .Where(t => t.Type == TransactionType.Income)
                                 .Sum(t => (decimal)t.Amount),
 
-                            Balance = b.Transactions.Sum(t =>
-                                t.Type == TransactionType.Income
-                                    ? (decimal)t.Amount
-                                    : -(decimal)t.Amount),
+                            Balance = b.Transactions
+                                .Where(t => t.Type != TransactionType.Transfer)
+                                .Sum(t => t.Type == TransactionType.Income ? (decimal)t.Amount : -(decimal)t.Amount),
 
                             CurrentUserAccess = b.Accesses
                                 .Where(x => x.UserId == currentUserId)
@@ -159,7 +158,8 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
                         .Set<Transaction>()
                         .Where(t =>
                             t.BudgetId == id &&
-                            t.CategoryId == x.CategoryId)
+                            t.CategoryId == x.CategoryId &&
+                            t.Type != TransactionType.Transfer)
                         .Sum(t =>
                             t.Type == TransactionType.Income
                                 ? (decimal)t.Amount
@@ -196,16 +196,16 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
                             .Sum(t => (decimal)t.Amount),
                         context
                             .Set<Transaction>()
-                            .Where(t => t.BudgetId == id && t.CategoryId == x.CategoryId)
+                            .Where(t => t.BudgetId == id && t.CategoryId == x.CategoryId && t.Type != TransactionType.Transfer)
                             .Sum(t =>
                                 t.Type == TransactionType.Income
                                     ? (decimal)t.Amount
                                     : -(decimal)t.Amount)),
                         x.Type,
                         x.Amount,
-                        x.Type == TransactionType.Income
-                            ? (decimal)x.Amount
-                            : -(decimal)x.Amount,
+                        x.Type == TransactionType.Expense
+                            ? -(decimal)x.Amount
+                            : x.Type == TransactionType.Income ? (decimal)x.Amount : 0m,
                         x.Method,
                         context
                             .Set<Account>()
@@ -276,7 +276,9 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
                         group.Key.Method,
                         first.OriginAccount,
                         first.DestinationAccount,
-                        group.Sum(transaction => transaction.SignedAmount),
+                        group.Sum(transaction => transaction.Type == TransactionType.Transfer
+                            ? -transaction.Amount
+                            : transaction.SignedAmount),
                         [.. group.OrderBy(transaction => transaction.Category.Order).Select(transaction => transaction.Name)]);
                 })
                 .OrderBy(operation => operation.OriginAccount?.Name, StringComparer.CurrentCulture)

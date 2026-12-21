@@ -261,4 +261,7 @@
   <data name="BankOperations.CashWithdrawal" xml:space="preserve">
     <value>Cash withdrawal</value>
   </data>
+  <data name="Transaction.Type.Transfer" xml:space="preserve">
+    <value>Transfer</value>
+  </data>
 </root>

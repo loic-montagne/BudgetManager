@@ -60,6 +60,8 @@ Une catégorie peut être retirée d'un budget lorsqu'elle n'y contient aucune t
 
 Un virement exige un compte enregistré. Lorsque le second compte est absent, la contrepartie est externe. Le compte enregistré reçoit l'argent pour une entrée et l'envoie pour une dépense. Lorsque les deux comptes sont enregistrés, ils doivent être distincts.
 
+Le type Transfert exige deux comptes internes distincts et utilise le mode de paiement Virement. Une ligne rattachée au budget mensuel débite le compte source et crédite la destination. Elle ne contribue pas aux totaux des entrées, des dépenses ou du solde du budget.
+
 ---
 
 # Autorisations

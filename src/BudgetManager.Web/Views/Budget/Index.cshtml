@@ -320,9 +320,16 @@ else
                                         </button>
                                     }
                                     <span>@transaction.Name</span>
-                                    <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
-                                        @FormatSignedAmount(transaction.SignedAmount)
-                                    </strong>
+                                    @if (transaction.Type == TransactionType.Transfer)
+                                    {
+                                        <strong>@FormatAmount(transaction.Amount)</strong>
+                                    }
+                                    else
+                                    {
+                                        <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
+                                            @FormatSignedAmount(transaction.SignedAmount)
+                                        </strong>
+                                    }
                                     @if (showTransactionMenus)
                                     {
                                         <div class="dropdown budget-transaction-menu">
@@ -369,7 +376,13 @@ else
                                         </div>
                                     }
                                     <span class="budget-transaction-account">
-                                        @if (transaction.Method == PaymentMethod.BankTransfer)
+                                        @if (transaction.Type == TransactionType.Transfer)
+                                        {
+                                            @Localizer["Transaction.Accounts",
+                                                $"{transaction.Account.Name} ({FormatSignedAmount(-transaction.Amount)})",
+                                                $"{transaction.TransferAccount?.Name} ({FormatSignedAmount(transaction.Amount)})"]
+                                        }
+                                        else if (transaction.Method == PaymentMethod.BankTransfer)
                                         {
                                             @Localizer["Transaction.Accounts",
                                                 transaction.OriginAccount?.Name ?? SharedLocalizer["Account.External"].Value,
@@ -379,7 +392,7 @@ else
                                         {
                                             @transaction.Account.Name
                                         }
-                                        · @SharedLocalizer[$"PaymentMethod.{transaction.Method}"]
+                                        · @(transaction.Type == TransactionType.Transfer ? Localizer["Transaction.Type.Transfer"].Value : SharedLocalizer[$"PaymentMethod.{transaction.Method}"].Value)
                                     </span>
                                 </li>
                             }
@@ -428,7 +441,7 @@ else
                             @string.Join(" · ", operation.TransactionNames)
                         </div>
                     </div>
-                    <strong class="@BalanceClass(operation.SignedAmount)">@FormatSignedAmount(operation.SignedAmount)</strong>
+                    <strong>@FormatAmount(Math.Abs(operation.SignedAmount))</strong>
                 </li>
             }
         </ul>

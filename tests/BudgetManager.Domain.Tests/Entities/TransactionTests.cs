@@ -145,6 +145,32 @@ public sealed class TransactionTests
         Assert.Equal(-120m, budget.Balance);
     }
 
+    [Fact]
+    public void InternalTransfer_RequiresDistinctInternalAccountsAndBankTransferMethod()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var source = Guid.NewGuid();
+        var destination = Guid.NewGuid();
+
+        Assert.Throws<ArgumentException>("transferAccountId", () => budget.AddTransaction(category.Id, source,
+            "Savings", TransactionType.Transfer, 120m, PaymentMethod.BankTransfer, null, owner));
+        Assert.Throws<CannotTransferToSameAccountException>(() => budget.AddTransaction(category.Id, source,
+            "Savings", TransactionType.Transfer, 120m, PaymentMethod.BankTransfer, source, owner));
+        Assert.Throws<ArgumentException>("method", () => budget.AddTransaction(category.Id, source,
+            "Savings", TransactionType.Transfer, 120m, PaymentMethod.Cash, destination, owner));
+
+        var transaction = budget.AddTransaction(category.Id, source, "Savings", TransactionType.Transfer,
+            120m, PaymentMethod.BankTransfer, destination, owner);
+
+        Assert.Throws<ArgumentException>("transferAccountId", () =>
+            budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.BankTransfer, null, owner));
+        Assert.Throws<ArgumentException>("method", () =>
+            budget.ChangeTransactionMethod(transaction.Id, PaymentMethod.Cash, destination, owner));
+        Assert.Equal(destination, transaction.TransferAccountId);
+        Assert.Equal(PaymentMethod.BankTransfer, transaction.Method);
+        Assert.Equal(0m, budget.Balance);
+    }
+
     [Theory]
     [InlineData(TransactionType.Expense, "-42.5")]
     [InlineData(TransactionType.Income, "42.5")]

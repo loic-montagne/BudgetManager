@@ -2,6 +2,7 @@
 using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Common.Errors;
 using BudgetManager.Application.Extensions;
+using BudgetManager.Domain.Enums;
 using FluentValidation;
 
 namespace BudgetManager.Application.Features.Transaction.Create;
@@ -75,12 +76,19 @@ public sealed class CreateTransactionCommandValidator : AbstractValidator<Create
                 .WithErrorCode(ErrorCodes.TransactionAmountInvalid);
 
         RuleFor(x => x.Method)
+            .Cascade(CascadeMode.Stop)
             .IsInEnum()
                 .WithMessage(command => "Method is invalid.")
+                .WithErrorCode(ErrorCodes.TransactionMethodInvalid)
+            .Equal(PaymentMethod.BankTransfer)
+                .When(command => command.Type == TransactionType.Transfer, ApplyConditionTo.CurrentValidator)
                 .WithErrorCode(ErrorCodes.TransactionMethodInvalid);
 
         RuleFor(x => x.TransferAccountId)
             .Cascade(CascadeMode.Stop)
+            .NotNull()
+                .WithMessage("A destination account is required for transfers.")
+                .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired)
             .NotEqual(Guid.Empty)
                 .WithMessage("TransferAccountId cannot be empty.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired)
@@ -93,7 +101,8 @@ public sealed class CreateTransactionCommandValidator : AbstractValidator<Create
             .MustAsync((id, cancellationToken) => accountContext.IsOpenedAsync(id!.Value, cancellationToken))
                 .WithMessage("TransferAccount must be opened.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountIsClosed)
-            .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer && command.TransferAccountId.HasValue);
+            .When(command => command.Type == TransactionType.Transfer ||
+                (command.Method == PaymentMethod.BankTransfer && command.TransferAccountId.HasValue));
     }
 
     private async Task<bool> NameMustBeUnique(CreateTransactionCommand command, string name, CancellationToken cancellationToken)

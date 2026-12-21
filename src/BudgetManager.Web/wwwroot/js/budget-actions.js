@@ -125,6 +125,7 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
 
         const method = form.find('[name="Method"]');
         if (!method.length) return;
+        const methodField = form.find('[data-transaction-method-field]');
         const account = form.find('[name="AccountId"]');
         const type = form.find('[name="Type"]');
         const accountLabel = form.find('label[for="AccountId"]');
@@ -132,8 +133,24 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
         const transferLabel = transferField.find('label');
         const transferAccount = transferField.find('select');
         const labels = form[0].dataset;
+        const emptyTransferAccount = transferAccount.find('option[value=""]');
+        let previousMethod = method.val();
+        let wasInternalTransfer = false;
 
         function updateTransferAccount() {
+            const transactionType = type.val() || labels.type;
+            const isInternalTransfer = transactionType === labels.internalTransferType;
+            if (isInternalTransfer && !wasInternalTransfer) {
+                previousMethod = method.val();
+                method.val(labels.transferMethod);
+            } else if (!isInternalTransfer && wasInternalTransfer) {
+                method.val(previousMethod);
+            }
+            wasInternalTransfer = isInternalTransfer;
+            methodField.prop('hidden', isInternalTransfer);
+            emptyTransferAccount.text(isInternalTransfer ? labels.selectAccountLabel : labels.externalAccountLabel);
+            transferAccount.attr('aria-required', isInternalTransfer ? 'true' : null);
+
             const isTransfer = method.val() === labels.transferMethod;
             const sourceId = account.val() || labels.accountId;
             transferField.prop('hidden', !isTransfer);
@@ -143,7 +160,7 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
                 this.disabled = this.value !== '' && this.value === sourceId;
             });
 
-            const isExternalIncome = isTransfer && (type.val() || labels.type) === labels.incomeType && !transferAccount.val();
+            const isExternalIncome = isTransfer && transactionType === labels.incomeType && !transferAccount.val();
             accountLabel.text(isExternalIncome ? labels.destinationLabel : isTransfer ? labels.originLabel : labels.accountLabel);
             transferLabel.text(isExternalIncome ? labels.originLabel : labels.destinationLabel);
         }

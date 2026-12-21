@@ -355,7 +355,7 @@
     <value>The selected account is closed.</value>
   </data>
   <data name="Transaction.TransferAccount.Required" xml:space="preserve">
-    <value>Select a valid account or choose External account.</value>
+    <value>Select a valid account.</value>
   </data>
   <data name="Transaction.TransferAccount.NotExists" xml:space="preserve">
     <value>The selected transfer account does not exist.</value>

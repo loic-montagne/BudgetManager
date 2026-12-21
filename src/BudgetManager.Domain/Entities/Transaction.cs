@@ -15,7 +15,12 @@ public sealed class Transaction : Entity
     public PaymentMethod Method { get; private set; }
     public int Order { get; internal set; }
 
-    public decimal SignedAmount => Amount.ToDecimal() * ((int)Type);
+    public decimal SignedAmount => Type switch
+    {
+        TransactionType.Expense => -Amount.ToDecimal(),
+        TransactionType.Income => Amount.ToDecimal(),
+        _ => 0
+    };
 
     public Guid BudgetId { get; private set; }
     public Budget Budget { get; private set; } = null!;
@@ -30,9 +35,17 @@ public sealed class Transaction : Entity
     {
     }
 
-    private static Guid? ValidateMethod(PaymentMethod method, Guid accountId, Guid? transferAccountId)
+    private static Guid? ValidateMethod(TransactionType type, PaymentMethod method, Guid accountId, Guid? transferAccountId)
     {
         method.ThrowIfNotValid(nameof(method));
+
+        if (type == TransactionType.Transfer)
+        {
+            if (method != PaymentMethod.BankTransfer)
+                throw new ArgumentException("Transfers require the bank transfer payment method.", nameof(method));
+            if (transferAccountId is null)
+                throw new ArgumentException("Transfers require a destination account.", nameof(transferAccountId));
+        }
 
         if (method != PaymentMethod.BankTransfer)
             return null;
@@ -59,7 +72,7 @@ public sealed class Transaction : Entity
         type.ThrowIfNotValid(nameof(type));
         if (amount == 0)
             throw new ArgumentException("Amount must be greater than 0.", nameof(amount));
-        transferAccountId = ValidateMethod(method, accountId, transferAccountId);
+        transferAccountId = ValidateMethod(type, method, accountId, transferAccountId);
 
         return new Transaction
         {
@@ -90,7 +103,7 @@ public sealed class Transaction : Entity
     }
     internal void ChangeMethod(PaymentMethod method, Guid? transferAccountId)
     {
-        transferAccountId = ValidateMethod(method, AccountId, transferAccountId);
+        transferAccountId = ValidateMethod(Type, method, AccountId, transferAccountId);
         Method = method;
         TransferAccountId = transferAccountId;
     }

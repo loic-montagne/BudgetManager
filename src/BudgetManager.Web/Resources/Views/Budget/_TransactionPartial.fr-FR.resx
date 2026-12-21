@@ -36,4 +36,7 @@
   <data name="Field.OriginAccount" xml:space="preserve">
     <value>Compte d’origine</value>
   </data>
+  <data name="Type.Transfer" xml:space="preserve">
+    <value>Transfert</value>
+  </data>
 </root>

@@ -457,14 +457,18 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
     }
 
     [Fact]
-    public async Task GetByIdAsync_WhenBudgetHasIncomeAndExpense_ComputesTotalsInSql()
+    public async Task GetByIdAsync_WhenBudgetHasIncomeExpenseAndTransfer_ExcludesTransferFromTotals()
     {
         // Arrange
 
-        var (owner, budget, category, _, account) =
+        var (owner, budget, category, bank, account) =
             await TestData.AddBudgetGraphAsync(
                 Context,
                 CurrentUser);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        Context.Add(savings);
+        budget.AddTransaction(category.Id, account.Id, "Internal transfer", TransactionType.Transfer,
+            75m, PaymentMethod.BankTransfer, savings.Id, owner.Id);
 
         budget.AddTransaction(
             category.Id,
@@ -537,6 +541,16 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
             result.Transactions,
             x => x.Name == "Rent" &&
                  x.SignedAmount == -1000m);
+
+        var transfer = Assert.Single(result.Transactions, x => x.Type == TransactionType.Transfer);
+        Assert.Equal(0m, transfer.SignedAmount);
+        Assert.Equal(75m, transfer.Amount);
+        Assert.Equal(account.Id, transfer.OriginAccount?.Id);
+        Assert.Equal(savings.Id, transfer.DestinationAccount?.Id);
+        var operation = Assert.Single(result.BankOperations, x => x.TransactionNames.Contains(transfer.Name));
+        Assert.Equal(-75m, operation.SignedAmount);
+        Assert.Equal(account.Id, operation.OriginAccount?.Id);
+        Assert.Equal(savings.Id, operation.DestinationAccount?.Id);
     }
 
     [Fact]

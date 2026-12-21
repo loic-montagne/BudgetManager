@@ -754,6 +754,31 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await page.Locator(".js-budget-action-form-submit").ClickAsync();
         await Expect(card.Locator(".budget-transaction").Last).ToContainTextAsync("Savings transfer");
 
+        await card.Locator("[data-budget-action='add-transaction']").ClickAsync();
+        await form.Locator("[name='Name']").FillAsync("Internal transfer");
+        await form.Locator("[name='Amount']").FillAsync("15");
+        await source.SelectOptionAsync(account.Id.ToString());
+        await form.Locator("[name='Type']").SelectOptionAsync(((int)TransactionType.Transfer).ToString());
+        await Expect(form.Locator("[name='Method']")).ToBeHiddenAsync();
+        await Expect(destination).ToBeVisibleAsync();
+        var selectAccountLabel = await form.GetAttributeAsync("data-select-account-label");
+        Assert.False(string.IsNullOrWhiteSpace(selectAccountLabel));
+        await Expect(destination.Locator("option[value='']")).ToHaveTextAsync(selectAccountLabel);
+        await Expect(destination.Locator($"option[value='{account.Id}']")).ToBeDisabledAsync();
+        await page.Locator(".js-budget-action-form-submit").ClickAsync();
+        await Expect(destination).ToHaveClassAsync(new Regex("is-invalid"));
+        await destination.SelectOptionAsync(savings.Id.ToString());
+        await page.Locator(".js-budget-action-form-submit").ClickAsync();
+
+        var internalTransfer = card.Locator(".budget-transaction").Filter(new() { HasText = "Internal transfer" });
+        await Expect(internalTransfer).ToContainTextAsync("Current Account (-€15.00) → Savings (+€15.00)");
+        await internalTransfer.Locator(".budget-transaction-menu-toggle").ClickAsync();
+        await internalTransfer.Locator("[data-budget-action='edit-transaction']").ClickAsync();
+        await Expect(destination).ToHaveValueAsync(savings.Id.ToString());
+        await form.Locator("[name='Amount']").FillAsync("16");
+        await page.Locator(".js-budget-action-form-submit").ClickAsync();
+        await Expect(internalTransfer).ToContainTextAsync("Current Account (-€16.00) → Savings (+€16.00)");
+
         foreach (var (type, name) in new[] { (TransactionType.Income, "External income"), (TransactionType.Expense, "External expense") })
         {
             await card.Locator("[data-budget-action='add-transaction']").ClickAsync();
@@ -1063,6 +1088,8 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         Assert.Contains("Bank transfer", html);
         Assert.Contains("id=\"budget-bank-operations-title\"", html);
         Assert.Equal(3, Regex.Matches(html, "class=\"budget-bank-operation\"").Count);
+        Assert.Contains("<strong>€2,500.00</strong>", html);
+        Assert.Contains("<strong>€25.00</strong>", html);
         Assert.Matches(@"class=""budget-bank-operation-method"">\s*Bank transfer\s*</span>\s*<strong>\s*Current Account → Savings", html);
         Assert.Matches(@"class=""budget-bank-operation-method"">\s*Cash withdrawal\s*</span>\s*<strong>\s*Current Account", html);
         Assert.Contains("· Cash", html);

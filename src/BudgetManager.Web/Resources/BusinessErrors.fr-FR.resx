@@ -355,7 +355,7 @@
     <value>Le compte sélectionné est clôturé.</value>
   </data>
   <data name="Transaction.TransferAccount.Required" xml:space="preserve">
-    <value>Sélectionnez un compte valide ou choisissez « Compte externe ».</value>
+    <value>Sélectionnez un compte valide.</value>
   </data>
   <data name="Transaction.TransferAccount.NotExists" xml:space="preserve">
     <value>Le compte de transfert sélectionné n’existe pas.</value>

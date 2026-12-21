@@ -28,6 +28,8 @@ A category can be removed from a budget when it contains no transactions in that
 
 A bank transfer requires a registered account. When the second account is omitted, the counterparty is external. The registered account receives the money for income and sends it for an expense. When both accounts are registered, the second account must differ from the first.
 
+The Transfer type requires two distinct internal accounts and uses the Bank Transfer payment method. One transaction in the monthly budget debits the source account and credits the destination. It contributes nothing to the budget income, expense, or balance totals.
+
 # Authorization
 
 The domain always checks business permissions, even when Application has already checked them before running a use case. This prevents incorrect calls from bypassing business rules.

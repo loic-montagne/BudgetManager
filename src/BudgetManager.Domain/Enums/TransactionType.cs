@@ -2,6 +2,7 @@
 
 public enum TransactionType
 {
-    Expense = -1, // utilisé pour SignedAmount
+    Expense = -1,
     Income = 1,
+    Transfer = 2,
 }
