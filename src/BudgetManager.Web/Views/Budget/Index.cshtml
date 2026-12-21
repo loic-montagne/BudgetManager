@@ -2,6 +2,7 @@
 @using BudgetManager.Domain.Enums
 @using BudgetManager.Web.Controllers
 @using BudgetManager.Web.Extensions
+@using System.Globalization
 @inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
 @inject Microsoft.Extensions.Localization.IStringLocalizer<BudgetManager.Web.SharedResource> SharedLocalizer
 
@@ -9,6 +10,34 @@
 
 @{
     ViewData["Title"] = Model.Name;
+    var culture = CultureInfo.CurrentCulture;
+    var currencyFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
+    currencyFormat.CurrencySymbol = "€";
+
+    string FormatAmount(decimal amount) => amount.ToString("C", currencyFormat);
+    string FormatSignedAmount(decimal amount) =>
+        amount > 0 ? currencyFormat.PositiveSign + FormatAmount(amount) : FormatAmount(amount);
+
+    var transactionsByCategory = Model.Transactions
+        .OrderBy(transaction => transaction.Name, StringComparer.CurrentCulture)
+        .ThenBy(transaction => transaction.Id)
+        .ToLookup(transaction => transaction.Category.Id);
+
+    Func<(decimal Expenses, decimal Incomes, decimal Balance), Microsoft.AspNetCore.Html.IHtmlContent> renderTotals =
+        @<span class="budget-totals">
+            <span>
+                <span class="budget-totals-label">@Localizer["Totals.Expenses"]</span>
+                <strong class="budget-expense">@FormatAmount(Math.Abs(item.Expenses))</strong>
+            </span>
+            <span>
+                <span class="budget-totals-label">@Localizer["Totals.Incomes"]</span>
+                <strong class="budget-income">@FormatAmount(item.Incomes)</strong>
+            </span>
+            <span>
+                <span class="budget-totals-label">@Localizer["Totals.Balance"]</span>
+                <strong>@FormatSignedAmount(item.Balance)</strong>
+            </span>
+        </span>;
 }
 
 @section styles
@@ -173,12 +202,62 @@
     </div>
 }
 
-<div class="budget-categories">
-    @foreach (var category in Model.Categories.OrderBy(category => category.Order))
-    {
-        <div>@category.Name</div>
-    }
+<div class="budget-overview" role="group" aria-label="@Localizer["Totals.Budget"]">
+    @renderTotals((Model.Expenses, Model.Incomes, Model.Balance))
 </div>
+
+@if (Model.Categories.Count == 0)
+{
+    <p class="budget-empty">@Localizer["Categories.Empty"]</p>
+}
+else
+{
+    <div class="budget-categories">
+        @foreach (var category in Model.Categories.OrderBy(category => category.Order))
+        {
+            var transactions = transactionsByCategory[category.Id];
+
+            <details class="budget-category" open>
+                <summary class="budget-category-header">
+                    <span class="budget-category-name">
+                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                        <span>@category.Name</span>
+                    </span>
+                    @renderTotals((category.Expenses, category.Incomes, category.Balance))
+                </summary>
+                @if (transactions.Any())
+                {
+                    <ul class="budget-transactions">
+                        @foreach (var transaction in transactions)
+                        {
+                            <li class="budget-transaction">
+                                <span>@transaction.Name</span>
+                                <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
+                                    @FormatSignedAmount(transaction.SignedAmount)
+                                </strong>
+                                <span class="budget-transaction-account">
+                                    @if (transaction.TransferAccount is { } transferAccount)
+                                    {
+                                        @Localizer["Transaction.Accounts", transaction.Account.Name, transferAccount.Name]
+                                    }
+                                    else
+                                    {
+                                        @transaction.Account.Name
+                                    }
+                                    · @Localizer[$"PaymentMethod.{transaction.Method}"]
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <p class="budget-empty">@Localizer["Transactions.Empty"]</p>
+                }
+            </details>
+        }
+    </div>
+}
 
 <!-- Section des div modales -->
 <div class="modal fade js-budget-action-confirm-modal" aria-hidden="true">

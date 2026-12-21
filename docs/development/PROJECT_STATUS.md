@@ -273,12 +273,12 @@ Principaux fichiers :
 
 - [x] Récupération des catégories associées.
 - [x] Tri selon leur ordre.
-- [x] Affichage provisoire de leurs noms.
-- [ ] Conception de la présentation définitive du budget.
+- [x] Affichage des catégories dans des cartes repliables avec leurs transactions.
+- [x] Affichage des dépenses, des entrées et du solde du budget et de chaque catégorie.
+- [ ] Persistance de l'ordre des transactions. La page les trie actuellement par libellé, puis par identifiant.
 - [ ] Intégration des opérations de réorganisation des catégories.
 - [ ] Intégration des opérations de dissociation des catégories.
-- [ ] Présentation des transactions.
-- [ ] Présentation des informations financières pertinentes.
+- [ ] Présentation des opérations bancaires déduites des transactions.
 
 Les cas d'utilisation `ReorderCategories` et `DissociateCategory` sont présents dans l'Application.
 

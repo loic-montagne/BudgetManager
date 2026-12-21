@@ -412,8 +412,17 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await secondCheckbox.CheckAsync();
         await page.Locator(".js-budget-action-form-submit").ClickAsync();
 
-        await Expect(page.Locator(".budget-categories > div"))
+        await Expect(page.Locator(".budget-category-name span"))
             .ToHaveTextAsync(["Existing category", "First category", "Second category"]);
+        var firstCard = page.Locator(".budget-category").First;
+        var header = firstCard.Locator("summary");
+        var emptyState = firstCard.Locator(".budget-empty");
+        await Expect(emptyState).ToBeVisibleAsync();
+        await header.PressAsync("Enter");
+        await Expect(emptyState).ToBeHiddenAsync();
+        await Expect(header.Locator(".budget-totals")).ToBeVisibleAsync();
+        await header.PressAsync("Enter");
+        await Expect(emptyState).ToBeVisibleAsync();
         await add.ClickAsync();
         await Expect(firstCheckbox).ToBeDisabledAsync();
         await Expect(secondCheckbox).ToBeDisabledAsync();
@@ -501,6 +510,32 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         Assert.Equal([existing], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact]
+    public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInNameOrder()
+    {
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        Context.Add(savings);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        budget.AddTransaction(category.Id, account.Id, "Savings transfer", TransactionType.Expense, 50m,
+            PaymentMethod.BankTransfer, savings.Id, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "Groceries", TransactionType.Expense, 25m,
+            PaymentMethod.CreditCard, null, owner.Id);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync(
+            $"/Budget/Index/{budget.Id}?culture=en-US&ui-culture=en-US", TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, Regex.Matches(html, @"<strong class=""budget-expense"">€75\.00</strong>").Count);
+        Assert.Equal(2, Regex.Matches(html, @"<strong class=""budget-income"">€2,500\.00</strong>").Count);
+        Assert.Equal(2, Regex.Matches(html, @"<strong>\+€2,425\.00</strong>").Count);
+        Assert.Contains("Current Account → Savings", html);
+        Assert.Contains("Bank transfer", html);
+        Assert.Matches(@"(?s)<span>Groceries</span>.*<span>Salary</span>.*<span>Savings transfer</span>", html);
     }
 
     [Fact]
