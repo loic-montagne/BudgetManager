@@ -105,8 +105,18 @@ The server checks the `Share` permission before returning the modal or searching
 
 Controller tests cover allowed and denied access to these endpoints and recipient lookup. JavaScript tests cover keyboard search, safe recipient rendering, reversible removal and permission submission.
 
+# Budget page
+
+The budget page shows expenses, income and balances for the budget and for each collapsible category. It includes dedicated empty states for budgets without categories and categories without transactions.
+
+- Users with `Edit` permission can add categories and transactions on an unlocked budget. The category trash button asks for confirmation when the category is empty and explains why removal is blocked when it still contains transactions.
+- Reorder categories across the budget or transactions within their category using the drag handle or arrow keys while the handle has focus. The new order is saved automatically. A rejected save restores the previous order.
+- The transaction menu offers editing and confirmed deletion on editable budgets, and read-only details on locked budgets. Both the edit and details forms show creation and last-update timestamps and authors.
+- Select **External account** as the second account for a transfer involving a third party. The registered account receives the money for income and sends it for an expense.
+- **Bank operations** appear below the categories when at least one group exists. Each line shows the payment method badge, account or account pair, contributing transactions and signed net amount. The block labels cash as **Cash withdrawal**. See [the calculation rules](infrastructure.md#query-services).
+
 # Web layer tests
 
 `BudgetManager.Web.Tests` covers presentation-specific C# behavior, including MVC controllers, DataTables integration, extensions, localization, the current user, TagHelpers and testable parts of Identity PageModels.
 
-Domain and Application tests cover business rules. Infrastructure tests cover Identity and persistence mechanisms. Web xUnit tests exclude Razor views, stylesheets and JavaScript. Browser or end-to-end coverage is reserved for scenarios that warrant it.
+Domain and Application tests cover business rules. Infrastructure tests cover Identity, persistence and HTTP workflows. Selected Razor output is checked in Web tests, application scripts in the JavaScript suite, and budget workflows in [Chromium](testing.md).

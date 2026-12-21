@@ -22,6 +22,8 @@ La solution contient actuellement les couches suivantes :
 
 La couche Web utilise ASP.NET Core Identity pour l'authentification, la gestion du profil, la confirmation d'adresse e-mail, la récupération de mot de passe et la double authentification.
 
+La [page du budget](docs/fr/web.md#page-du-budget) affiche les dépenses, les entrées et les soldes. Les utilisateurs autorisés peuvent gérer et réordonner les catégories et les transactions, saisir des virements vers ou depuis un compte externe et consulter le récapitulatif des opérations bancaires calculées.
+
 ## Documentation
 
 - [Architecture](docs/fr/architecture.md)

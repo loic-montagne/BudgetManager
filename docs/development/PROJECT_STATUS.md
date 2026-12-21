@@ -269,21 +269,20 @@ Principaux fichiers :
 
 ### 9.12. Affichage du contenu du budget
 
-État actuel :
+La page du budget est terminée pour le périmètre convenu. Sa présentation visuelle a été validée par l'utilisateur.
 
 - [x] Récupération des catégories associées.
 - [x] Tri selon leur ordre.
 - [x] Affichage des catégories dans des cartes repliables avec leurs transactions.
 - [x] Affichage des dépenses, des entrées et du solde du budget et de chaque catégorie.
+- [x] États vides pour un budget sans catégorie et une catégorie sans transaction. Pastille de solde colorée selon le signe.
 - [x] Persistance de l'ordre des transactions par catégorie et par budget. La migration initialise les positions par libellé selon un tri français, puis par identifiant. Les nouvelles transactions sont ajoutées en fin de catégorie.
 - [x] Réorganisation des catégories par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
 - [x] Corbeille sur chaque catégorie d'un budget modifiable. Elle ouvre une confirmation si la catégorie est vide ou explique pourquoi le retrait est bloqué si elle contient des transactions.
 - [x] Ajout d'une transaction depuis la carte de sa catégorie.
 - [x] Présentation des opérations bancaires déduites des transactions, par moyen de paiement et couple de comptes, avec leur montant net signé.
 
-Les cas d'utilisation `ReorderCategories`, `DissociateCategory` et `CreateTransaction` sont raccordés à la page.
-
-Leur présence ne signifie pas que leur intégration Web est terminée.
+Les actions sur les transactions sont détaillées dans la section suivante. Le [guide Web](../fr/web.md#page-du-budget) décrit l'utilisation de la page.
 
 ## 10. Transactions
 
@@ -296,8 +295,6 @@ Des tests métier, applicatifs et d'infrastructure sont également présents.
 - [x] Virements reçus d’un compte externe ou envoyés vers un compte externe. Seul le compte interne est enregistré.
 - [x] Suppression des transactions après confirmation dans les budgets modifiables.
 - [x] Réorganisation des transactions au sein de leur catégorie par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
-
-Avant toute intervention, réaliser un inventaire précis des cas d'utilisation existants et des règles métier associées.
 
 ## 11. Tests
 
@@ -357,15 +354,7 @@ La documentation bilingue n'était pas présente lors de l'audit. Depuis, [archi
 
 ## 14. Prochaines évolutions identifiées
 
-Les évolutions suivantes restent à traiter, sans ordre de priorité imposé :
-
-- concevoir la présentation définitive du contenu d'un budget ;
-- intégrer la réorganisation des catégories ;
-- présenter les recettes, les dépenses et les soldes ;
-- poursuivre la localisation et les tests associés ;
-- maintenir les deux versions de la documentation technique.
-
-L'utilisateur décidera de l'ordre de réalisation.
+Les prochaines évolutions fonctionnelles restent à définir avec l'utilisateur. La localisation, les tests et la documentation technique bilingue font partie de la maintenance continue du projet.
 
 ## 15. Migration vers Codex
 

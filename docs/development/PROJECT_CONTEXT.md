@@ -184,6 +184,8 @@ Les catégories sont issues d'un référentiel distinct des budgets.
 
 Une catégorie associée à un budget possède un ordre permettant de définir sa position dans ce budget.
 
+Les transactions ont un ordre d'affichage propre à chaque catégorie et à chaque budget. La [page du budget](../fr/web.md#page-du-budget) affiche les totaux, les cartes de catégorie et le récapitulatif des opérations bancaires calculées.
+
 Le modèle métier gère également les notions de dépenses, de recettes et de solde.
 
 Les règles exactes d'autorisation et de modification doivent être vérifiées dans le Domain et les cas d'utilisation Application correspondants.

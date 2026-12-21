@@ -24,6 +24,10 @@ The main aggregate roots used by Application include Budget, Bank, Account and B
 
 `BudgetCategoryAssociation` links a category to a budget and stores a zero-based `Order` specific to that budget. Adding a category appends it to the list. Removing one shifts subsequent positions down. Reordering requires a complete permutation of the associated categories with no duplicates.
 
+A category can be removed from a budget when it contains no transactions in that budget. Each transaction has an `Order` within its category and budget. New transactions are appended. Reordering requires every transaction in the category exactly once.
+
+A bank transfer requires a registered account. When the second account is omitted, the counterparty is external. The registered account receives the money for income and sends it for an expense. When both accounts are registered, the second account must differ from the first.
+
 # Authorization
 
 The domain always checks business permissions, even when Application has already checked them before running a use case. This prevents incorrect calls from bypassing business rules.

@@ -165,8 +165,20 @@ Les tests du contrôleur couvrent l'accès autorisé et refusé aux endpoints ai
 
 ---
 
+# Page du budget
+
+La page affiche les dépenses, les entrées et le solde du budget et de chaque catégorie repliable. Elle présente un état vide dédié quand le budget ne contient aucune catégorie ou quand une catégorie ne contient aucune transaction.
+
+- Les utilisateurs disposant de la permission `Edit` peuvent ajouter des catégories et des transactions dans un budget déverrouillé. La corbeille demande confirmation pour une catégorie vide. Si celle-ci contient des transactions, un message explique pourquoi le retrait est bloqué.
+- Les poignées permettent de réordonner les catégories dans le budget et les transactions dans leur catégorie, par glisser-déposer ou avec les flèches du clavier. L'ordre est sauvegardé automatiquement. Un refus rétablit l'ordre précédent.
+- Le menu d'une transaction propose la modification et la suppression avec confirmation dans un budget modifiable, et la consultation en lecture seule dans un budget verrouillé. Les modales de consultation et de modification affichent les dates et auteurs de création et de dernière modification.
+- Pour un virement impliquant un tiers, sélectionner **Compte externe** comme second compte. Le compte enregistré reçoit l'argent pour une entrée et l'envoie pour une dépense.
+- Le bloc **Opérations bancaires réalisées** apparaît sous les catégories dès qu'il existe un regroupement. Chaque ligne affiche le moyen de paiement en pastille, le ou les comptes, les transactions contributrices et le montant net signé. Le bloc affiche **Retrait** pour les espèces. Voir les [règles de calcul](infrastructure.md#query-services).
+
+---
+
 # Tests de la couche Web
 
 Le projet `BudgetManager.Web.Tests` vérifie les comportements C# spécifiques à la présentation : contrôleurs MVC, adaptation DataTables, extensions, localisation, utilisateur courant, TagHelpers et éléments testables des PageModels Identity.
 
-Les règles métier restent testées dans Domain/Application et les mécanismes techniques Identity/persistence dans Infrastructure. Les vues Razor, feuilles de style et scripts JavaScript ne sont pas considérés comme couverts par les tests xUnit Web ; un éventuel niveau navigateur/end-to-end sera ajouté uniquement pour des scénarios qui le justifient.
+Les règles métier sont vérifiées dans Domain et Application. Les mécanismes Identity, la persistance et les parcours HTTP sont testés dans Infrastructure. Les tests Web vérifient le rendu de certaines vues Razor, la suite JavaScript couvre les scripts applicatifs et les parcours du budget sont vérifiés dans [Chromium](testing.md).

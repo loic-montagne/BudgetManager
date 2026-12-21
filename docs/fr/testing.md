@@ -405,6 +405,8 @@ Le rapport HTML consolidé généré par ReportGenerator reste celui de la couve
 
 Les parcours Playwright utilisent le démarrage ASP.NET Core réel, les ressources LibMan et la base SQL Server isolée des tests Infrastructure. Chromium vérifie le filtrage des comptes par banque, le tri par IBAN, la pagination, l’association de catégories et la correction d’un nom de budget déjà utilisé. Le workflow CI restaure LibMan et installe Chromium avant d’activer ces parcours.
 
+Les parcours du budget couvrent aussi le retrait d'une catégorie, la création et la modification de transactions avec un compte externe, la consultation en lecture seule, la suppression avec confirmation et le réordonnancement des catégories et des transactions à la souris, au tactile simulé et au clavier. Les tests de lecture et les tests HTTP vérifient le regroupement des opérations bancaires et l'absence du bloc sur un budget vide.
+
 Sous Windows, depuis la racine du dépôt avec Docker démarré :
 
 ```bat

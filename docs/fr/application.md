@@ -220,3 +220,9 @@ L'Application ne connaît ni MailKit, ni MimeKit, ni le protocole SMTP.
 # Ordre des catégories d’un budget
 
 Le cas d’utilisation `Budget/ReorderCategories` reçoit l’identifiant du budget et la collection ordonnée des identifiants de catégories. Le Domain valide et applique l’ordre ; l’Application vérifie au préalable l’existence, l’éditabilité du budget et l’association des catégories.
+
+# Cas d'utilisation des transactions
+
+`Transaction/Create` et `Transaction/Update` acceptent l'absence de second compte pour un virement externe. Lorsqu'un second compte est renseigné pour un virement, l'Application vérifie qu'il existe, qu'il est ouvert et qu'il diffère du compte principal. Une modification conserve la catégorie, le type et le compte principal de la transaction.
+
+`Transaction/Reorder` reçoit l'ordre attendu et le nouvel ordre des transactions d'une catégorie dans un budget modifiable. Le handler rejette une demande fondée sur un ordre périmé. L'agrégat Budget valide et applique la permutation complète.

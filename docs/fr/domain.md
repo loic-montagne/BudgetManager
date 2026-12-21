@@ -56,6 +56,10 @@ Toutes les modifications de ces éléments passent par le Budget.
 
 L’association entre un budget et une catégorie est matérialisée par `BudgetCategoryAssociation`. Elle porte un `Order` 0-based propre au budget. L’ajout place une catégorie en fin de liste, la dissociation compacte les ordres suivants et le réordonnancement exige une permutation complète, sans doublon, des catégories associées.
 
+Une catégorie peut être retirée d'un budget lorsqu'elle n'y contient aucune transaction. Chaque transaction possède un `Order` propre à sa catégorie et à son budget. Les nouvelles transactions sont ajoutées en fin de liste. Le réordonnancement exige exactement une occurrence de chaque transaction de la catégorie.
+
+Un virement exige un compte enregistré. Lorsque le second compte est absent, la contrepartie est externe. Le compte enregistré reçoit l'argent pour une entrée et l'envoie pour une dépense. Lorsque les deux comptes sont enregistrés, ils doivent être distincts.
+
 ---
 
 # Autorisations

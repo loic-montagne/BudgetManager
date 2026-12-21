@@ -135,3 +135,9 @@ IEmailSender
 # Budget category order
 
 `Budget/ReorderCategories` takes a budget ID and an ordered collection of category IDs. Application checks that the budget exists, is editable and has the specified categories. Domain validates and applies the order.
+
+# Transaction use cases
+
+`Transaction/Create` and `Transaction/Update` accept an omitted second account for external transfers. If a second account is supplied for a bank transfer, Application checks that it exists, is open and differs from the primary account. An update preserves the transaction's category, type and primary account.
+
+`Transaction/Reorder` takes both the expected order and the desired order for a category in an editable budget. The handler rejects requests based on a stale order. The budget aggregate validates and applies the complete permutation.

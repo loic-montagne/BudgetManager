@@ -14,6 +14,8 @@ The solution includes Domain, Application, Infrastructure and Web (MVC / Razor P
 
 The Web layer uses ASP.NET Core Identity for authentication, profile management, email confirmation, password recovery and two-factor authentication.
 
+The [budget page](docs/en/web.md#budget-page) shows expenses, income and net balances, and lets authorized users manage and reorder categories and transactions. It supports transfers to and from external accounts and summarizes the bank operations derived from the budget.
+
 ## Documentation
 
 - [Architecture](docs/en/architecture.md)

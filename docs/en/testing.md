@@ -297,6 +297,8 @@ ReportGenerator consolidates .NET coverage separately from Vitest/V8. `test_solu
 
 Playwright uses real ASP.NET Core startup, LibMan assets and the isolated Infrastructure SQL Server database. Chromium checks account filtering by bank, IBAN sorting, pagination, category association and correction of a duplicate budget name. CI restores LibMan and installs Chromium before enabling these scenarios.
 
+The budget scenarios also cover category removal, transaction creation and editing with external accounts, read-only details and confirmed deletion, and reordering categories and transactions by pointer, simulated touch and keyboard. Query and HTTP tests check bank operation grouping and verify that the section is hidden on an empty budget.
+
 On Windows, run from the repository root with Docker running.
 
 ```bat
