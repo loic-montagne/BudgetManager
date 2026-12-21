@@ -126,7 +126,11 @@ public sealed class BudgetControllerTests
         var result = Assert.IsType<PartialViewResult>(await controller.GetTransferOwnershipPartial(budget.Id));
 
         var model = Assert.IsType<BudgetTransferOwnershipFormModel>(result.Model);
-        Assert.Equal(member.Id, Assert.Single(model.Members).Id);
+        Assert.Equal("_TransferOwnershipPartial", result.ViewName);
+        var recipient = Assert.Single(model.Members);
+        Assert.Equal(member.Id, recipient.Id);
+        Assert.Equal("Member Test", recipient.DisplayName);
+        Assert.Equal(member.UserName, recipient.Email);
         Assert.Equal(budget.RowVersion, model.RowVersion);
     }
 
@@ -393,7 +397,11 @@ public sealed class BudgetControllerTests
 
         var result = Assert.IsType<ViewResult>(controller.Create());
 
-        Assert.Null(Assert.IsType<BudgetFormModel>(result.Model).Id);
+        var model = Assert.IsType<BudgetFormModel>(result.Model);
+        Assert.Null(model.Id);
+        Assert.Empty(model.Name);
+        Assert.Empty(model.CreatedBy);
+        Assert.Empty(model.UpdatedBy);
     }
 
     [Fact]
@@ -594,6 +602,7 @@ public sealed class BudgetControllerTests
         var model = Assert.IsType<BudgetTransactionFormModel>(result.Model);
         Assert.Equal("_TransactionPartial", result.ViewName);
         Assert.Equal([second.Id, first.Id, third.Id], model.Accounts.Select(account => account.Id));
+        Assert.Empty(model.AccountLabel);
         Assert.Equal(category.Name, model.CategoryName);
         Assert.Equal(TransactionType.Expense, model.Type);
     }
@@ -659,8 +668,12 @@ public sealed class BudgetControllerTests
         var lockedBudget = budget with { IsLocked = true };
         sender.Send(new GetBudgetByIdQuery(lockedBudget.Id), TestContext.Current.CancellationToken).Returns(lockedBudget);
         Assert.IsType<ForbidResult>(await controller.GetEditTransactionPartial(lockedBudget.Id, transactionId));
+        sender.Send(new GetTransactionByIdQuery(transactionId), TestContext.Current.CancellationToken)
+            .Returns(detail with { CreatedByName = "Alice", UpdatedByName = "Bob" });
         var details = Assert.IsType<PartialViewResult>(await controller.GetTransactionDetailsPartial(lockedBudget.Id, transactionId));
         var detailsModel = Assert.IsType<BudgetTransactionFormModel>(details.Model);
+        Assert.Equal("Alice", detailsModel.CreatedBy);
+        Assert.Equal("Bob", detailsModel.UpdatedBy);
         Assert.True(detailsModel.IsReadOnly);
         Assert.Empty(detailsModel.Accounts);
     }
@@ -742,13 +755,19 @@ public sealed class BudgetControllerTests
         Assert.Contains(nameof(BudgetTransactionFormModel.Amount), invalidNames);
         var amountError = invalidControls.Single(control => (string)control.GetType().GetProperty("Name")!.GetValue(control)! == nameof(BudgetTransactionFormModel.Amount));
         Assert.Equal("Error.TransactionAmountFormat", amountError.GetType().GetProperty("Text")!.GetValue(amountError));
+        Assert.All(invalidControls.Except([amountError]), control =>
+            Assert.Equal("Error.InvalidValue", control.GetType().GetProperty("Text")!.GetValue(control)));
         var mappedControlNames = invalidControls.Select(control => (string)control.GetType().GetProperty("Name")!.GetValue(control)!).ToArray();
         Assert.Equal(3, mappedControlNames.Count(string.IsNullOrEmpty));
 
         var amountLocalizer = Substitute.For<IStringLocalizer<SharedResource>>();
         amountLocalizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
         var invalidAmountController = CreateController(Substitute.For<ISender>(), amountLocalizer);
-        var invalidAmountResult = await invalidAmountController.CreateTransaction(new BudgetTransactionFormModel { Amount = "12.345" });
+        var invalidAmountResult = await invalidAmountController.CreateTransaction(new BudgetTransactionFormModel
+        {
+            Amount = 12.345m.ToString(System.Globalization.CultureInfo.CurrentCulture)
+        });
+        Assert.Equal("Error.TransactionAmountFormat", Assert.Single(invalidAmountController.ModelState["Amount"]!.Errors).ErrorMessage);
         Assert.False((bool)invalidAmountResult.Value!.GetType().GetProperty("Success")!.GetValue(invalidAmountResult.Value)!);
         Assert.Contains(nameof(BudgetTransactionFormModel.Amount), invalidAmountController.ModelState.Keys);
         var amountControls = ((System.Collections.IEnumerable)invalidAmountResult.Value.GetType().GetProperty("InvalidControls")!.GetValue(invalidAmountResult.Value)!)
