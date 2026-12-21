@@ -23,6 +23,13 @@
     string FormatSignedAmount(decimal amount) =>
         amount > 0 ? currencyFormat.PositiveSign + FormatAmount(amount) : FormatAmount(amount);
 
+    string BalanceClass(decimal amount) => amount switch
+    {
+        > 0 => "budget-balance-positive",
+        < 0 => "budget-balance-negative",
+        _ => "budget-balance-neutral"
+    };
+
     var transactionsByCategory = Model.Transactions
         .ToLookup(transaction => transaction.Category.Id);
     var hasReorderableTransactions = canEditBudget && transactionsByCategory.Any(group => group.Count() > 1);
@@ -39,7 +46,7 @@
             </span>
             <span>
                 <span class="budget-totals-label">@Localizer["Totals.Balance"]</span>
-                <strong>@FormatSignedAmount(item.Balance)</strong>
+                <strong class="budget-balance @BalanceClass(item.Balance)">@FormatSignedAmount(item.Balance)</strong>
             </span>
         </span>;
 }
@@ -216,7 +223,12 @@
 
 @if (Model.Categories.Count == 0)
 {
-    <p class="budget-empty">@Localizer["Categories.Empty"]</p>
+    <div class="budget-empty-overview">
+        <span class="budget-empty-icon" aria-hidden="true">
+            <i class="fa-solid fa-folder-open"></i>
+        </span>
+        <p>@Localizer["Categories.Empty"]</p>
+    </div>
 }
 else
 {

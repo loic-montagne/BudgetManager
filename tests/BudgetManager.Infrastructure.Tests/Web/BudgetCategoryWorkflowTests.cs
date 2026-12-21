@@ -129,7 +129,10 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         var location = response.Headers.Location;
         Assert.NotNull(location);
         Assert.Contains(budget.Id.ToString(), location.OriginalString);
-        Assert.Contains(name, await client.GetStringAsync(location, cancellationToken));
+        var budgetPage = await client.GetStringAsync(location, cancellationToken);
+        Assert.Contains(name, budgetPage);
+        Assert.Contains("class=\"budget-empty-overview\"", budgetPage);
+        Assert.Contains("class=\"budget-balance budget-balance-neutral\"", budgetPage);
     }
 
     [Fact]
@@ -418,6 +421,8 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         var header = firstCard.Locator("summary");
         var emptyState = firstCard.Locator(".budget-empty");
         await Expect(emptyState).ToBeVisibleAsync();
+        await Expect(emptyState).ToHaveCSSAsync("text-align", "center");
+        await Expect(emptyState).ToHaveCSSAsync("place-items", "center");
         await header.PressAsync("Enter");
         await Expect(emptyState).ToBeHiddenAsync();
         await Expect(header.Locator(".budget-totals")).ToBeVisibleAsync();
@@ -1000,14 +1005,17 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await Expect(card.Locator(".budget-transaction-handle")).ToHaveCountAsync(0);
     }
 
-    [Fact]
-    public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInStoredOrder()
+    [Theory]
+    [InlineData(50, "€75.00", "+€2,425.00", "positive")]
+    [InlineData(3000, "€3,025.00", "-€525.00", "negative")]
+    public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInStoredOrder(
+        int transferAmount, string expenses, string balance, string balanceClass)
     {
         var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
         var savings = TestData.Account(bank.Id, "Savings", 2);
         Context.Add(savings);
         await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
-        budget.AddTransaction(category.Id, account.Id, "Savings transfer", TransactionType.Expense, 50m,
+        budget.AddTransaction(category.Id, account.Id, "Savings transfer", TransactionType.Expense, transferAmount,
             PaymentMethod.BankTransfer, savings.Id, owner.Id);
         budget.AddTransaction(category.Id, account.Id, "Groceries", TransactionType.Expense, 25m,
             PaymentMethod.CreditCard, null, owner.Id);
@@ -1018,9 +1026,10 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         var html = WebUtility.HtmlDecode(await client.GetStringAsync(
             $"/Budget/Index/{budget.Id}?culture=en-US&ui-culture=en-US", TestContext.Current.CancellationToken));
 
-        Assert.Equal(2, Regex.Matches(html, @"<strong class=""budget-expense"">€75\.00</strong>").Count);
+        Assert.Equal(2, Regex.Matches(html, Regex.Escape($"<strong class=\"budget-expense\">{expenses}</strong>")).Count);
         Assert.Equal(2, Regex.Matches(html, @"<strong class=""budget-income"">€2,500\.00</strong>").Count);
-        Assert.Equal(2, Regex.Matches(html, @"<strong>\+€2,425\.00</strong>").Count);
+        var balanceMarkup = $"<strong class=\"budget-balance budget-balance-{balanceClass}\">{balance}</strong>";
+        Assert.Equal(2, Regex.Matches(html, Regex.Escape(balanceMarkup)).Count);
         Assert.Contains("Current Account → Savings", html);
         Assert.Contains("Bank transfer", html);
         Assert.Matches(@"(?s)<span>Salary</span>.*<span>Savings transfer</span>.*<span>Groceries</span>", html);
