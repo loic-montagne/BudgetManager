@@ -14,6 +14,7 @@
     ViewData["Title"] = Model.Name;
     var canEditBudget = !Model.IsLocked && Model.CurrentUserPermissions.Contains(Permission.Edit);
     var canReorderCategories = canEditBudget && Model.Categories.Count > 1;
+    var showTransactionMenus = Model.IsLocked || canEditBudget;
     var culture = CultureInfo.CurrentCulture;
     var currencyFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
     currencyFormat.CurrencySymbol = "€";
@@ -224,7 +225,7 @@ else
         <p id="budget-category-order-status" class="visually-hidden" role="status"></p>
     }
     <div class="budget-categories"
-         data-budget-card-actions="@(canEditBudget ? string.Empty : null)"
+         data-budget-card-actions="@(showTransactionMenus ? string.Empty : null)"
          data-reorder-url="@(canReorderCategories ? Url.Action(nameof(BudgetController.ReorderCategories), nameof(BudgetController).ToControllerName(), new { id = Model.Id }) : null)"
          data-reorder-saved="@Localizer["CategoryOrder.Saved"]"
          data-reorder-error="@Localizer["CategoryOrder.Error"]">
@@ -279,11 +280,56 @@ else
                         <ul class="budget-transactions">
                             @foreach (var transaction in transactions)
                             {
-                                <li class="budget-transaction">
+                                <li class="budget-transaction" data-transaction-id="@transaction.Id">
                                     <span>@transaction.Name</span>
                                     <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
                                         @FormatSignedAmount(transaction.SignedAmount)
                                     </strong>
+                                    @if (showTransactionMenus)
+                                    {
+                                        <div class="dropdown budget-transaction-menu">
+                                            <button type="button" class="btn btn-sm budget-transaction-menu-toggle"
+                                                    data-bs-toggle="dropdown" data-bs-config='{"popperConfig":{"strategy":"fixed"}}'
+                                                    aria-expanded="false" aria-label="@Localizer["TransactionAction.Menu", transaction.Name]">
+                                                <i class="fa-solid fa-ellipsis-vertical" aria-hidden="true"></i>
+                                            </button>
+                                            <ul class="dropdown-menu dropdown-menu-end">
+                                                @if (Model.IsLocked)
+                                                {
+                                                    <li>
+                                                        <button type="button" class="dropdown-item" data-budget-action="transaction-details"
+                                                                data-budget-action-form data-budget-action-form-readonly
+                                                                data-budget-action-form-get-url="@Url.Action(nameof(BudgetController.GetTransactionDetailsPartial), nameof(BudgetController).ToControllerName())"
+                                                                data-budget-action-form-title="@Localizer["TransactionAction.Details"]">
+                                                            <i class="fa-solid fa-circle-info" aria-hidden="true"></i>
+                                                            @Localizer["Action.Details"]
+                                                        </button>
+                                                    </li>
+                                                }
+                                                else
+                                                {
+                                                    <li>
+                                                        <button type="button" class="dropdown-item" data-budget-action="edit-transaction" data-budget-action-form
+                                                                data-budget-action-form-get-url="@Url.Action(nameof(BudgetController.GetEditTransactionPartial), nameof(BudgetController).ToControllerName())"
+                                                                data-budget-action-form-post-url="@Url.Action(nameof(BudgetController.UpdateTransaction), nameof(BudgetController).ToControllerName())"
+                                                                data-budget-action-form-title="@Localizer["TransactionAction.Edit"]">
+                                                            <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                                                            @SharedLocalizer["Action.Edit"]
+                                                        </button>
+                                                    </li>
+                                                    <li>
+                                                        <button type="button" class="dropdown-item" data-budget-action="delete-transaction" data-budget-action-confirm
+                                                                data-budget-action-post-url="@Url.Action(nameof(BudgetController.DeleteTransaction), nameof(BudgetController).ToControllerName())"
+                                                                data-budget-action-confirm-title="@Localizer["TransactionAction.Delete"]"
+                                                                data-budget-action-confirmation-text="@Localizer["TransactionAction.Delete.Confirmation", transaction.Name]">
+                                                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                                                            @SharedLocalizer["Action.Delete"]
+                                                        </button>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        </div>
+                                    }
                                     <span class="budget-transaction-account">
                                         @if (transaction.TransferAccount is { } transferAccount)
                                         {

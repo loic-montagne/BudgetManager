@@ -291,7 +291,9 @@ Le Domain, l'Application et l'Infrastructure contiennent déjà des éléments r
 
 Des tests métier, applicatifs et d'infrastructure sont également présents.
 
-L'intégration complète des transactions dans l'interface utilisateur reste à analyser et à développer.
+- [x] Consultation des transactions avec les informations d'audit dans les budgets verrouillés.
+- [x] Modification des transactions avec les informations d'audit dans les budgets modifiables.
+- [x] Suppression des transactions après confirmation dans les budgets modifiables.
 
 Avant toute intervention, réaliser un inventaire précis des cas d'utilisation existants et des règles métier associées.
 
@@ -357,7 +359,6 @@ Les évolutions suivantes restent à traiter, sans ordre de priorité imposé :
 
 - concevoir la présentation définitive du contenu d'un budget ;
 - intégrer la réorganisation des catégories ;
-- intégrer la consultation, la modification et la suppression des transactions ;
 - présenter les recettes, les dépenses et les soldes ;
 - poursuivre la localisation et les tests associés ;
 - maintenir les deux versions de la documentation technique.

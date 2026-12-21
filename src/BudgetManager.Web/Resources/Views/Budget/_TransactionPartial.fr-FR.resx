@@ -1,33 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="Accounts.Empty" xml:space="preserve">
-    <value>No open accounts are available for this transaction.</value>
+    <value>Aucun compte ouvert n’est disponible pour cette transaction.</value>
   </data>
   <data name="Field.Type" xml:space="preserve">
     <value>Type</value>
   </data>
   <data name="Type.Expense" xml:space="preserve">
-    <value>Expense</value>
+    <value>Dépense</value>
   </data>
   <data name="Type.Income" xml:space="preserve">
-    <value>Income</value>
+    <value>Entrée</value>
   </data>
   <data name="Field.Amount" xml:space="preserve">
-    <value>Amount (€)</value>
+    <value>Montant (€)</value>
   </data>
   <data name="Field.Account" xml:space="preserve">
-    <value>Account</value>
+    <value>Compte</value>
   </data>
   <data name="Account.Select" xml:space="preserve">
-    <value>Select an account</value>
+    <value>Sélectionner un compte</value>
   </data>
   <data name="Field.Method" xml:space="preserve">
-    <value>Payment method</value>
+    <value>Moyen de paiement</value>
   </data>
   <data name="Method.Select" xml:space="preserve">
-    <value>Select a payment method</value>
+    <value>Sélectionner un moyen de paiement</value>
   </data>
   <data name="Field.TransferAccount" xml:space="preserve">
-    <value>Destination account</value>
+    <value>Compte de destination</value>
+  </data>
+  <data name="Account.Closed" xml:space="preserve">
+    <value>{0} ({1}, fermé)</value>
   </data>
 </root>

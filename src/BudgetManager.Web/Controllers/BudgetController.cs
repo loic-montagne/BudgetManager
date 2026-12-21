@@ -14,6 +14,9 @@ using BudgetManager.Application.Features.Budget.UpdateAccesses;
 using BudgetManager.Application.Features.Budget.TransferOwnership;
 using BudgetManager.Application.Features.User.FindForBudgetSharing;
 using BudgetManager.Application.Features.Transaction.Create;
+using BudgetManager.Application.Features.Transaction.Delete;
+using BudgetManager.Application.Features.Transaction.GetById;
+using BudgetManager.Application.Features.Transaction.Update;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
 using BudgetManager.Web.Models.Budget;
@@ -113,7 +116,7 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
             return NotFound();
 
         var accounts = await _sender.Send(new GetAllAccountsQuery(), cancellationToken);
-        return PartialView("_CreateTransactionPartial", new CreateBudgetTransactionFormModel
+        return PartialView("_TransactionPartial", new BudgetTransactionFormModel
         {
             BudgetId = id,
             CategoryId = categoryId,
@@ -123,6 +126,14 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
                 .OrderBy(account => account.Name).ThenBy(account => account.BankName).ThenBy(account => account.Id)]
         });
     }
+
+    [HttpGet]
+    public Task<IActionResult> GetEditTransactionPartial(Guid id, Guid transactionId) =>
+        GetTransactionPartial(id, transactionId, readOnly: false);
+
+    [HttpGet]
+    public Task<IActionResult> GetTransactionDetailsPartial(Guid id, Guid transactionId) =>
+        GetTransactionPartial(id, transactionId, readOnly: true);
 
     [HttpGet]
     public async Task<IActionResult> GetAccessesPartial(Guid id)
@@ -285,33 +296,36 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
     }
 
     [HttpPost]
-    public async Task<JsonResult> CreateTransaction(CreateBudgetTransactionFormModel model)
+    public async Task<JsonResult> CreateTransaction(BudgetTransactionFormModel model)
     {
-        const NumberStyles amountStyles = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
-        var amount = 0m;
-        if (!string.IsNullOrWhiteSpace(model.Amount) &&
-            (!decimal.TryParse(model.Amount.Trim(), amountStyles, CultureInfo.CurrentCulture, out amount)
-                || amount > 9_999_999_999_999_999.99m || decimal.Round(amount, 2) != amount))
-        {
-            ModelState.AddModelError(nameof(model.Amount), _sharedLocalizer["Error.TransactionAmountFormat"]);
-        }
-
+        var amount = ReadTransactionAmount(model.Amount);
         if (!ModelState.IsValid)
-        {
-            return Json(new
-            {
-                Success = false,
-                InvalidControls = ModelState.Where(field => field.Value?.Errors.Count > 0).Select(field => new
-                {
-                    Name = field.Key,
-                    Text = _sharedLocalizer[field.Key == nameof(model.Amount) ? "Error.TransactionAmountFormat" : "Error.InvalidValue"].Value
-                })
-            });
-        }
+            return TransactionFormErrors();
 
         return await Send(new CreateTransactionCommand(model.BudgetId, model.CategoryId, model.AccountId,
             model.Name ?? string.Empty, model.Type, amount, model.Method ?? (PaymentMethod)(-1), model.TransferAccountId),
-            propertyName => propertyName is nameof(model.BudgetId) or nameof(model.CategoryId) ? string.Empty : propertyName);
+            TransactionFormField);
+    }
+
+    [HttpPost]
+    public async Task<JsonResult> UpdateTransaction(BudgetTransactionFormModel model)
+    {
+        var amount = ReadTransactionAmount(model.Amount);
+        if (!ModelState.IsValid)
+            return TransactionFormErrors();
+
+        return await Send(new UpdateTransactionCommand(model.BudgetId, model.TransactionId ?? Guid.Empty,
+            model.Name ?? string.Empty, amount, model.Method ?? (PaymentMethod)(-1), model.TransferAccountId),
+            TransactionFormField);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DeleteTransaction(Guid id, Guid transactionId)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest();
+
+        return await Send(new DeleteTransactionCommand(id, transactionId));
     }
 
     [HttpPost]
@@ -350,4 +364,69 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
         return await Send(new UpdateBudgetAccessesCommand(model.Id, updates) { RowVersion = model.RowVersion });
     }
 
+    private async Task<IActionResult> GetTransactionPartial(Guid id, Guid transactionId, bool readOnly)
+    {
+        var cancellationToken = HttpContext.RequestAborted;
+        var budget = await _sender.Send(new GetBudgetByIdQuery(id), cancellationToken);
+        if (readOnly ? !budget.IsLocked : budget.IsLocked || !budget.CurrentUserPermissions.Contains(Permission.Edit))
+            return Forbid();
+
+        if (!budget.Transactions.Any(transaction => transaction.Id == transactionId))
+            return NotFound();
+
+        var transaction = await _sender.Send(new GetTransactionByIdQuery(transactionId), cancellationToken);
+        var accounts = readOnly ? [] : await _sender.Send(new GetAllAccountsQuery(), cancellationToken);
+
+        ViewData["Edit"] = true;
+        return PartialView("_TransactionPartial", new BudgetTransactionFormModel
+        {
+            BudgetId = id,
+            TransactionId = transaction.Id,
+            CategoryName = transaction.Category.Name,
+            AccountId = transaction.Account.Id,
+            AccountLabel = $"{transaction.Account.Name} ({transaction.Account.BankName})",
+            Name = transaction.Name,
+            Type = transaction.Type,
+            Amount = transaction.Amount.ToString("F2", CultureInfo.CurrentCulture),
+            Method = transaction.Method,
+            TransferAccountId = transaction.TransferAccount?.Id,
+            TransferAccountLabel = transaction.TransferAccount is { } transfer ? $"{transfer.Name} ({transfer.BankName})" : null,
+            Accounts = [.. accounts.Where(account => !account.IsClosed || account.Id == transaction.TransferAccount?.Id)
+                .OrderBy(account => account.Name).ThenBy(account => account.BankName).ThenBy(account => account.Id)],
+            IsReadOnly = readOnly,
+            CreatedBy = string.IsNullOrWhiteSpace(transaction.CreatedByName) ? _sharedLocalizer["Value.User.System"] : transaction.CreatedByName,
+            CreatedOn = transaction.CreatedOn,
+            UpdatedBy = string.IsNullOrWhiteSpace(transaction.UpdatedByName) ? _sharedLocalizer["Value.User.System"] : transaction.UpdatedByName,
+            UpdatedOn = transaction.UpdatedOn
+        });
+    }
+
+    private JsonResult TransactionFormErrors() => Json(new
+    {
+        Success = false,
+        InvalidControls = ModelState.Where(field => field.Value?.Errors.Count > 0).Select(field => new
+        {
+            Name = TransactionFormField(field.Key),
+            Text = _sharedLocalizer[field.Key == nameof(BudgetTransactionFormModel.Amount) ? "Error.TransactionAmountFormat" : "Error.InvalidValue"].Value
+        })
+    });
+
+    private decimal ReadTransactionAmount(string? value)
+    {
+        const NumberStyles amountStyles = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
+        var amount = 0m;
+        if (!string.IsNullOrWhiteSpace(value) &&
+            (!decimal.TryParse(value.Trim(), amountStyles, CultureInfo.CurrentCulture, out amount)
+                || amount > 9_999_999_999_999_999.99m || decimal.Round(amount, 2) != amount))
+        {
+            ModelState.AddModelError(nameof(BudgetTransactionFormModel.Amount), _sharedLocalizer["Error.TransactionAmountFormat"]);
+        }
+
+        return amount;
+    }
+
+    private static string TransactionFormField(string propertyName) =>
+        propertyName is nameof(BudgetTransactionFormModel.BudgetId)
+            or nameof(BudgetTransactionFormModel.CategoryId)
+            or nameof(BudgetTransactionFormModel.TransactionId) ? string.Empty : propertyName;
 }

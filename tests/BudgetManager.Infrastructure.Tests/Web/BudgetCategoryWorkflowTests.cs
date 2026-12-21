@@ -732,7 +732,7 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await Expect(page.Locator(".swal2-title")).ToContainTextAsync("This category still contains transactions");
         await Expect(page.Locator(".js-budget-action-confirm-modal")).ToBeHiddenAsync();
         await card.Locator("[data-budget-action='add-transaction']").ClickAsync();
-        var form = page.Locator("[data-transaction-create]");
+        var form = page.Locator("[data-transaction-form]");
         await Expect(form).ToBeVisibleAsync();
         var source = form.Locator("[name='AccountId']");
         var destination = form.Locator("[name='TransferAccountId']");
@@ -762,6 +762,115 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         Assert.Equal([category.Id], await ReadCategoryIdsAsync(budget.Id));
         Assert.True(await Context.Set<BudgetCategory>().AnyAsync(
             item => item.Id == empty.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task TransactionPartials_WhenRequestedWithAnotherBudget_ReturnNotFound()
+    {
+        var (owner, budget, _, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var transaction = Assert.Single(budget.Transactions);
+        var otherBudget = Budget.Create("Other budget", owner.Id);
+        Context.Add(otherBudget);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+
+        using var edit = await client.GetAsync(
+            $"/Budget/GetEditTransactionPartial/{otherBudget.Id}?transactionId={transaction.Id}", TestContext.Current.CancellationToken);
+        var token = await GetTokenAsync(client, otherBudget.Id);
+        using var locked = await PostActionAsync(client, "Lock", otherBudget.Id, token);
+        Assert.True(await ReadSuccessAsync(locked));
+        using var details = await client.GetAsync(
+            $"/Budget/GetTransactionDetailsPartial/{otherBudget.Id}?transactionId={transaction.Id}", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.NotFound, edit.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, details.StatusCode);
+    }
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 to run Chromium browser tests.",
+        SkipType = typeof(AccountTableBrowserTests), SkipUnless = nameof(AccountTableBrowserTests.BrowserTestsEnabled))]
+    public async Task Index_WhenTransactionMenuIsUsed_EditsViewsAuditAndConfirmsDeletion()
+    {
+        var (owner, budget, _, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var transaction = Assert.Single(budget.Transactions);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        Context.Add(savings);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions
+        {
+            ViewportSize = new ViewportSize { Width = 390, Height = 844 }
+        });
+        var url = new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}");
+        Assert.True((await page.GotoAsync(url.ToString()))?.Ok);
+
+        var row = page.Locator($"[data-transaction-id='{transaction.Id}']");
+        var menu = row.Locator(".budget-transaction-menu-toggle");
+        var details = row.Locator("[data-budget-action='transaction-details']");
+        var edit = row.Locator("[data-budget-action='edit-transaction']");
+        var delete = row.Locator("[data-budget-action='delete-transaction']");
+        var form = page.Locator("[data-transaction-form]");
+        var audit = form.Locator(".budget-transaction-audit input");
+        var editSave = page.Locator(".js-budget-action-form-submit");
+
+        await Expect(details).ToHaveCountAsync(0);
+        await menu.ClickAsync();
+        await edit.ClickAsync();
+        await Expect(form.Locator("#Name")).ToHaveValueAsync("Salary");
+        await Expect(form.Locator("#Type")).ToHaveJSPropertyAsync("readOnly", true);
+        await Expect(form.Locator("#AccountId")).ToHaveJSPropertyAsync("readOnly", true);
+        await Expect(audit).ToHaveCountAsync(4);
+        var createdOn = await audit.Nth(1).InputValueAsync();
+        var updatedOn = await audit.Nth(3).InputValueAsync();
+        Assert.NotEmpty(createdOn);
+        Assert.NotEmpty(updatedOn);
+
+        await form.Locator("#Name").FillAsync("<b>Updated salary</b>");
+        await form.Locator("#Amount").FillAsync("12");
+        await form.Locator("#Method").SelectOptionAsync(((int)PaymentMethod.BankTransfer).ToString());
+        var destination = form.Locator("#TransferAccountId");
+        await Expect(destination.Locator($"option[value='{account.Id}']")).ToBeDisabledAsync();
+        await destination.SelectOptionAsync(savings.Id.ToString());
+        await editSave.ClickAsync();
+        await Expect(row).ToContainTextAsync("<b>Updated salary</b>");
+
+        var token = await GetTokenAsync(client, budget.Id);
+        using var locked = await PostActionAsync(client, "Lock", budget.Id, token);
+        Assert.True(await ReadSuccessAsync(locked));
+        await page.ReloadAsync();
+        await Expect(edit).ToHaveCountAsync(0);
+        await Expect(delete).ToHaveCountAsync(0);
+        await menu.ClickAsync();
+        await details.ClickAsync();
+        await Expect(form.Locator("#Name")).ToHaveJSPropertyAsync("readOnly", true);
+        await Expect(form.Locator("#Name")).ToHaveValueAsync("<b>Updated salary</b>");
+        await Expect(form.Locator("#TransferAccountId")).ToHaveValueAsync("Savings (Main Bank)");
+        await Expect(editSave).ToBeHiddenAsync();
+        await Expect(audit.Nth(1)).ToHaveValueAsync(createdOn);
+        await Expect(audit.Nth(3)).Not.ToHaveValueAsync(updatedOn);
+        await page.Locator(".js-budget-action-form-close").ClickAsync();
+
+        using var unlocked = await PostActionAsync(client, "Unlock", budget.Id, token);
+        Assert.True(await ReadSuccessAsync(unlocked));
+        await page.ReloadAsync();
+        await menu.ClickAsync();
+        await delete.ClickAsync();
+        var confirmation = page.Locator(".js-budget-action-confirm-modal");
+        await Expect(confirmation.Locator(".modal-body")).ToContainTextAsync("<b>Updated salary</b>");
+        await Expect(confirmation.Locator(".modal-body b")).ToHaveCountAsync(0);
+        await confirmation.Locator(".js-budget-action-confirm-cancel").ClickAsync();
+        await Expect(row).ToBeVisibleAsync();
+        await menu.ClickAsync();
+        await delete.ClickAsync();
+        await confirmation.Locator(".js-budget-action-confirm").ClickAsync();
+        await Expect(row).ToHaveCountAsync(0);
+
+        await using var verification = CreateContext();
+        Assert.False(await verification.Transactions.AnyAsync(item => item.Id == transaction.Id, TestContext.Current.CancellationToken));
     }
 
     [Fact]

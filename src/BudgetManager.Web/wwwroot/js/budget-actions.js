@@ -102,7 +102,7 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
                 initializeShareManagement(formModalContent, formSaveButton, lookupError);
                 initializeOwnershipTransfer(formModalContent, formSaveButton, formCancelButton, cancelLabel, lookupError);
                 initializeCategoriesSelection();
-                initializeCreateTransaction();
+                initializeTransactionForm();
                 formModal.modal('show');
             })
             .catch(function () {
@@ -115,8 +115,8 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
             });
     }
 
-    function initializeCreateTransaction() {
-        const form = formModalContent.find('[data-transaction-create]');
+    function initializeTransactionForm() {
+        const form = formModalContent.find('[data-transaction-form]');
         if (!form.length) return;
         if (form.find('[data-transaction-no-accounts]').length) {
             formSaveButton.prop('disabled', true);
@@ -124,13 +124,14 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
         }
 
         const method = form.find('[name="Method"]');
+        if (!method.length) return;
         const account = form.find('[name="AccountId"]');
         const transferField = form.find('[data-transaction-transfer-account]');
         const transferAccount = transferField.find('select');
 
         function updateTransferAccount() {
             const isTransfer = method.val() === form[0].dataset.transferMethod;
-            const sourceId = account.val();
+            const sourceId = account.val() || form[0].dataset.accountId;
             transferField.prop('hidden', !isTransfer);
             transferAccount.prop('disabled', !isTransfer);
             if (sourceId && transferAccount.val() === sourceId) transferAccount.val('');
@@ -235,8 +236,11 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
     }
 
     function actionQuery(budgetId, button) {
-        const categoryId = button?.closest('[data-category-id]')?.dataset.categoryId;
         const query = '?id=' + encodeURIComponent(budgetId);
+        const transactionId = button?.closest('[data-transaction-id]')?.dataset.transactionId;
+        if (transactionId) return query + '&transactionId=' + encodeURIComponent(transactionId);
+
+        const categoryId = button?.closest('[data-category-id]')?.dataset.categoryId;
         return categoryId ? query + '&categoryId=' + encodeURIComponent(categoryId) : query;
     }
 
@@ -499,7 +503,8 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
         confirmCancelButton.prop('disabled', false);
     });
     confirmModal.on('shown.bs.modal', function () {
-        const defaultButton = pendingConfirmation?.action === 'dissociate-category' ? confirmCancelButton : confirmButton;
+        const action = pendingConfirmation?.action;
+        const defaultButton = action === 'dissociate-category' || action === 'delete-transaction' ? confirmCancelButton : confirmButton;
         defaultButton.trigger('focus');
     });
 

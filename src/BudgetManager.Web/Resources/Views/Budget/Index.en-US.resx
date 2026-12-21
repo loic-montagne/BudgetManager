@@ -225,4 +225,19 @@
   <data name="CategoryAction.Dissociate.Confirmation" xml:space="preserve">
     <value>Remove the category “{0}” from this budget?</value>
   </data>
+  <data name="TransactionAction.Menu" xml:space="preserve">
+    <value>Actions for transaction {0}</value>
+  </data>
+  <data name="TransactionAction.Details" xml:space="preserve">
+    <value>Transaction details</value>
+  </data>
+  <data name="TransactionAction.Edit" xml:space="preserve">
+    <value>Edit transaction</value>
+  </data>
+  <data name="TransactionAction.Delete" xml:space="preserve">
+    <value>Delete transaction</value>
+  </data>
+  <data name="TransactionAction.Delete.Confirmation" xml:space="preserve">
+    <value>Delete the transaction “{0}” from this budget?</value>
+  </data>
 </root>

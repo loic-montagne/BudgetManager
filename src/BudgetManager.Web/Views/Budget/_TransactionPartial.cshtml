@@ -1,0 +1,127 @@
+@using BudgetManager.Domain.Common
+@using BudgetManager.Domain.Enums
+@inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BudgetManager.Web.SharedResource> SharedLocalizer
+@model BudgetManager.Web.Models.Budget.BudgetTransactionFormModel
+
+@{
+    var isCreate = Model.TransactionId is null;
+}
+
+<div data-transaction-form data-transfer-method="@((int)PaymentMethod.BankTransfer)" data-account-id="@Model.AccountId">
+    <p class="fw-semibold">@Model.CategoryName</p>
+    @if (isCreate && Model.Accounts.Count == 0)
+    {
+        <p data-transaction-no-accounts>@Localizer["Accounts.Empty"]</p>
+    }
+    else
+    {
+        @if (!Model.IsReadOnly)
+        {
+            <input asp-for="BudgetId" type="hidden" />
+            @if (isCreate)
+            {
+                <input asp-for="CategoryId" type="hidden" />
+            }
+            else
+            {
+                <input asp-for="TransactionId" type="hidden" />
+            }
+        }
+
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Name" class="form-label">@SharedLocalizer["Field.Name"]</label>
+                <input asp-for="Name" class="form-control" maxlength="@StringPropertyLengths.NameLength" readonly="@Model.IsReadOnly" aria-required="@(!Model.IsReadOnly ? "true" : null)" />
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Type" class="form-label">@Localizer["Field.Type"]</label>
+                @if (isCreate)
+                {
+                    <select asp-for="Type" class="form-select">
+                        <option value="@((int)TransactionType.Expense)">@Localizer["Type.Expense"]</option>
+                        <option value="@((int)TransactionType.Income)">@Localizer["Type.Income"]</option>
+                    </select>
+                }
+                else
+                {
+                    <input id="Type" value="@Localizer[$"Type.{Model.Type}"]" class="form-control" readonly />
+                }
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Amount" class="form-label">@Localizer["Field.Amount"]</label>
+                <input asp-for="Amount" class="form-control" inputmode="decimal" placeholder="@(0m.ToString("F2"))" readonly="@Model.IsReadOnly" aria-required="@(!Model.IsReadOnly ? "true" : null)" />
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="AccountId" class="form-label">@Localizer["Field.Account"]</label>
+                @if (isCreate)
+                {
+                    <select asp-for="AccountId" class="form-select" aria-required="true">
+                        <option value="@Guid.Empty">@Localizer["Account.Select"]</option>
+                        @foreach (var account in Model.Accounts)
+                        {
+                            <option value="@account.Id">@account.Name (@account.BankName)</option>
+                        }
+                    </select>
+                }
+                else
+                {
+                    <input id="AccountId" value="@Model.AccountLabel" class="form-control" readonly />
+                }
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Method" class="form-label">@Localizer["Field.Method"]</label>
+                @if (Model.IsReadOnly)
+                {
+                    <input id="Method" value="@SharedLocalizer[$"PaymentMethod.{Model.Method}"]" class="form-control" readonly />
+                }
+                else
+                {
+                    <select asp-for="Method" class="form-select" aria-required="true">
+                        <option value="">@Localizer["Method.Select"]</option>
+                        @foreach (var method in Enum.GetValues<PaymentMethod>())
+                        {
+                            <option value="@((int)method)">@SharedLocalizer[$"PaymentMethod.{method}"]</option>
+                        }
+                    </select>
+                }
+                <div class="invalid-feedback"></div>
+            </div>
+            @if (Model.IsReadOnly)
+            {
+                @if (Model.TransferAccountLabel is not null)
+                {
+                    <div class="col-12">
+                        <label asp-for="TransferAccountId" class="form-label">@Localizer["Field.TransferAccount"]</label>
+                        <input id="TransferAccountId" value="@Model.TransferAccountLabel" class="form-control" readonly />
+                    </div>
+                }
+            }
+            else
+            {
+                <div class="col-12" data-transaction-transfer-account hidden>
+                    <label asp-for="TransferAccountId" class="form-label">@Localizer["Field.TransferAccount"]</label>
+                    <select asp-for="TransferAccountId" class="form-select" aria-required="true" disabled>
+                        <option value="">@Localizer["Account.Select"]</option>
+                        @foreach (var account in Model.Accounts)
+                        {
+                            <option value="@account.Id">@(account.IsClosed ? Localizer["Account.Closed", account.Name, account.BankName].Value : $"{account.Name} ({account.BankName})")</option>
+                        }
+                    </select>
+                    <div class="invalid-feedback"></div>
+                </div>
+            }
+        </div>
+
+        @if (!isCreate)
+        {
+            <div class="budget-transaction-audit">
+                <partial name="_AuditablePartial" model="Model" />
+            </div>
+        }
+    }
+</div>

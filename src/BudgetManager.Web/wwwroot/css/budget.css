@@ -35,7 +35,8 @@
     display: none;
 }
 
-.budget-actions-overflow .dropdown-menu {
+.budget-actions-overflow .dropdown-menu,
+.budget-transaction-menu .dropdown-menu {
     background-color: var(--color-surface);
     color: var(--color-text);
     border: 1px solid var(--color-border);
@@ -45,7 +46,8 @@
     padding: 8px;
 }
 
-.budget-actions-overflow .dropdown-item {
+.budget-actions-overflow .dropdown-item,
+.budget-transaction-menu .dropdown-item {
     display: flex;
     align-items: center;
     gap: .75rem;
@@ -60,13 +62,16 @@
 }
 
 .budget-actions-overflow .dropdown-item:hover,
-.budget-actions-overflow .dropdown-item:focus-visible {
+.budget-actions-overflow .dropdown-item:focus-visible,
+.budget-transaction-menu .dropdown-item:hover,
+.budget-transaction-menu .dropdown-item:focus-visible {
     background-color: var(--color-hover);
     color: var(--color-primary);
     outline: none;
 }
 
-.budget-actions-overflow .dropdown-item i {
+.budget-actions-overflow .dropdown-item i,
+.budget-transaction-menu .dropdown-item i {
     width: 18px;
     color: var(--color-text-muted);
     text-align: center;
@@ -74,7 +79,9 @@
 }
 
 .budget-actions-overflow .dropdown-item:hover i,
-.budget-actions-overflow .dropdown-item:focus-visible i {
+.budget-actions-overflow .dropdown-item:focus-visible i,
+.budget-transaction-menu .dropdown-item:hover i,
+.budget-transaction-menu .dropdown-item:focus-visible i {
     color: var(--color-primary);
 }
 
@@ -496,6 +503,21 @@ body.dark .budget-income {
 
 .budget-transaction + .budget-transaction {
     border-top: 1px solid var(--color-border);
+}
+
+.budget-transaction:has(.budget-transaction-menu) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.budget-transaction-menu-toggle {
+    color: var(--color-text-muted);
+    padding: 0 .5rem;
+}
+
+.budget-transaction-menu-toggle:hover,
+.budget-transaction-menu-toggle:focus-visible {
+    background-color: var(--color-hover);
+    color: var(--color-text);
 }
 
 .budget-transaction strong {
