@@ -292,7 +292,8 @@
 /* ===== Budget content ===== */
 
 .budget-overview,
-.budget-category {
+.budget-category,
+.budget-bank-operations {
     background-color: var(--color-surface);
     color: var(--color-text);
     border: 1px solid var(--color-border);
@@ -624,4 +625,56 @@ body.dark .budget-balance-neutral {
     background-color: var(--color-surface-secondary);
     color: var(--color-text-muted);
     font-size: 1.125rem;
+}
+
+.budget-bank-operations {
+    margin-block-start: 1rem;
+    padding: .875rem;
+}
+
+.budget-bank-operations-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+}
+
+.budget-bank-operations-header p,
+.budget-bank-operation-contributors {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: .875rem;
+}
+
+.budget-bank-operation-list {
+    list-style: none;
+    margin: .625rem 0 0;
+    padding: 0;
+}
+
+.budget-bank-operation {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: .75rem;
+    padding-block: .625rem;
+    border-block-start: 1px solid var(--color-border);
+    overflow-wrap: anywhere;
+}
+
+.budget-bank-operation > strong {
+    text-align: end;
+    font-variant-numeric: tabular-nums;
+}
+
+.budget-bank-operation-method {
+    display: inline-block;
+    margin-inline-end: .25rem;
+    padding: .0625rem .5rem;
+    border-radius: 999px;
+    background-color: var(--color-surface-secondary);
+    color: var(--color-text);
+    font-size: .8125rem;
+    font-weight: 600;
 }

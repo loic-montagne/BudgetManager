@@ -310,6 +310,51 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
     }
 
     [Fact]
+    public async Task GetByIdAsync_GroupsBankOperationsByMethodAndDirectedAccountsAcrossCategories()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var otherCategory = TestData.Category("Other");
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        var reserve = TestData.Account(bank.Id, "Reserve", 3);
+        Context.AddRange(otherCategory, savings, reserve);
+        budget.AssociateCategory(otherCategory.Id, owner.Id);
+        await Context.SaveChangesAsync(token);
+
+        budget.AddTransaction(category.Id, account.Id, "Savings transfer", TransactionType.Expense, 120m,
+            PaymentMethod.BankTransfer, savings.Id, owner.Id);
+        budget.AddTransaction(otherCategory.Id, account.Id, "Savings adjustment", TransactionType.Income, 20m,
+            PaymentMethod.BankTransfer, savings.Id, owner.Id);
+        budget.AddTransaction(category.Id, savings.Id, "Return transfer", TransactionType.Expense, 60m,
+            PaymentMethod.BankTransfer, account.Id, owner.Id);
+        budget.AddTransaction(otherCategory.Id, savings.Id, "Return adjustment", TransactionType.Income, 60m,
+            PaymentMethod.BankTransfer, account.Id, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "Reserve transfer", TransactionType.Expense, 30m,
+            PaymentMethod.BankTransfer, reserve.Id, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "Card payment", TransactionType.Expense, 12m,
+            PaymentMethod.CreditCard, null, owner.Id);
+        budget.AddTransaction(category.Id, savings.Id, "Cash expense", TransactionType.Expense, 15m,
+            PaymentMethod.Cash, null, owner.Id);
+        await Context.SaveChangesAsync(token);
+
+        var queries = new BudgetQueries(Context, NullLogger<BudgetQueries>.Instance);
+        var result = await queries.GetByIdAsync(budget.Id, owner.Id, Permission.View, token);
+
+        Assert.NotNull(result);
+        var operations = result.BankOperations.ToDictionary(
+            operation => (operation.Method, operation.OriginAccount.Id, operation.DestinationAccount?.Id));
+        Assert.Equal(6, operations.Count);
+        var savingsOperation = operations[(PaymentMethod.BankTransfer, account.Id, savings.Id)];
+        Assert.Equal(-100m, savingsOperation.SignedAmount);
+        Assert.Equal(["Savings transfer", "Savings adjustment"], savingsOperation.TransactionNames);
+        Assert.Equal(0m, operations[(PaymentMethod.BankTransfer, savings.Id, account.Id)].SignedAmount);
+        Assert.Equal(-30m, operations[(PaymentMethod.BankTransfer, account.Id, reserve.Id)].SignedAmount);
+        Assert.Equal(-12m, operations[(PaymentMethod.CreditCard, account.Id, null)].SignedAmount);
+        Assert.Equal(2500m, operations[(PaymentMethod.Cash, account.Id, null)].SignedAmount);
+        Assert.Equal(-15m, operations[(PaymentMethod.Cash, savings.Id, null)].SignedAmount);
+    }
+
+    [Fact]
     public async Task GetByIdAsync_WhenTransactionIsBankTransfer_ProjectsTransferAccount()
     {
         // Arrange

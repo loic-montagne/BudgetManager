@@ -263,7 +263,27 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
             budget.Budget.CreatedOn,
             budget.Budget.UpdatedBy,
             budget.UpdatedByUser.GetDisplayName(budget.Budget.UpdatedBy),
-            budget.Budget.UpdatedOn) { RowVersion = budget.Budget.RowVersion };
+            budget.Budget.UpdatedOn)
+        {
+            RowVersion = budget.Budget.RowVersion,
+            BankOperations = [.. transactions
+                .GroupBy(transaction => new { transaction.Method, OriginId = transaction.Account.Id, DestinationId = transaction.TransferAccount?.Id })
+                .Select(group =>
+                {
+                    var first = group.First();
+                    return new Application.Features.Budget.GetById.BankOperationDto(
+                        group.Key.Method,
+                        first.Account,
+                        first.TransferAccount,
+                        group.Sum(transaction => transaction.SignedAmount),
+                        [.. group.OrderBy(transaction => transaction.Category.Order).Select(transaction => transaction.Name)]);
+                })
+                .OrderBy(operation => operation.OriginAccount.Name, StringComparer.CurrentCulture)
+                .ThenBy(operation => operation.Method)
+                .ThenBy(operation => operation.DestinationAccount?.Name, StringComparer.CurrentCulture)
+                .ThenBy(operation => operation.OriginAccount.Id)
+                .ThenBy(operation => operation.DestinationAccount?.Id)]
+        };
     }
 
     public async Task<PagedResult<Application.Features.Budget.Search.BudgetDto>> SearchAsync(Application.Features.Budget.Search.PagedSearchCriteria criteria, Guid currentUserId, Permission requiredPermission, CancellationToken cancellationToken)

@@ -393,6 +393,44 @@ else
     </div>
 }
 
+@if (Model.BankOperations.Count > 0)
+{
+    <section class="budget-bank-operations" aria-labelledby="budget-bank-operations-title">
+        <div class="budget-bank-operations-header">
+            <h2 id="budget-bank-operations-title" class="h5 mb-0">@Localizer["BankOperations.Title"]</h2>
+            <p>@Localizer["BankOperations.Description"]</p>
+        </div>
+        <ul class="budget-bank-operation-list" role="list">
+            @foreach (var operation in Model.BankOperations)
+            {
+                <li class="budget-bank-operation">
+                    <div class="budget-bank-operation-details">
+                        <span class="budget-bank-operation-method">
+                            @(operation.Method == PaymentMethod.Cash
+                                ? Localizer["BankOperations.CashWithdrawal"].Value
+                                : SharedLocalizer[$"PaymentMethod.{operation.Method}"].Value)
+                        </span>
+                        <strong>
+                            @if (operation.DestinationAccount is { } destination)
+                            {
+                                @Localizer["Transaction.Accounts", operation.OriginAccount.Name, destination.Name]
+                            }
+                            else
+                            {
+                                @operation.OriginAccount.Name
+                            }
+                        </strong>
+                        <div class="budget-bank-operation-contributors">
+                            @string.Join(" · ", operation.TransactionNames)
+                        </div>
+                    </div>
+                    <strong class="@BalanceClass(operation.SignedAmount)">@FormatSignedAmount(operation.SignedAmount)</strong>
+                </li>
+            }
+        </ul>
+    </section>
+}
+
 <!-- Section des div modales -->
 <div class="modal fade js-budget-action-confirm-modal" aria-hidden="true">
     <div class="modal-dialog">

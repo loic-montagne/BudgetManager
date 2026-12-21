@@ -279,7 +279,7 @@ Principaux fichiers :
 - [x] Réorganisation des catégories par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
 - [x] Corbeille sur chaque catégorie d'un budget modifiable. Elle ouvre une confirmation si la catégorie est vide ou explique pourquoi le retrait est bloqué si elle contient des transactions.
 - [x] Ajout d'une transaction depuis la carte de sa catégorie.
-- [ ] Présentation des opérations bancaires déduites des transactions.
+- [x] Présentation des opérations bancaires déduites des transactions, par moyen de paiement et couple de comptes, avec leur montant net signé.
 
 Les cas d'utilisation `ReorderCategories`, `DissociateCategory` et `CreateTransaction` sont raccordés à la page.
 

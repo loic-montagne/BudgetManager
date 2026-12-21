@@ -252,4 +252,13 @@
   <data name="TransactionOrder.Error" xml:space="preserve">
     <value>Could not save the transaction order. The previous order was restored. Reload the page before trying again.</value>
   </data>
+  <data name="BankOperations.Title" xml:space="preserve">
+    <value>Bank operations</value>
+  </data>
+  <data name="BankOperations.Description" xml:space="preserve">
+    <value>Derived from the budget transactions</value>
+  </data>
+  <data name="BankOperations.CashWithdrawal" xml:space="preserve">
+    <value>Cash withdrawal</value>
+  </data>
 </root>

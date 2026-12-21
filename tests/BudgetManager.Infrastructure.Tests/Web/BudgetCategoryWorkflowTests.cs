@@ -133,6 +133,7 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         Assert.Contains(name, budgetPage);
         Assert.Contains("class=\"budget-empty-overview\"", budgetPage);
         Assert.Contains("class=\"budget-balance budget-balance-neutral\"", budgetPage);
+        Assert.DoesNotContain("id=\"budget-bank-operations-title\"", budgetPage);
     }
 
     [Fact]
@@ -1032,7 +1033,17 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         Assert.Equal(2, Regex.Matches(html, Regex.Escape(balanceMarkup)).Count);
         Assert.Contains("Current Account → Savings", html);
         Assert.Contains("Bank transfer", html);
+        Assert.Contains("id=\"budget-bank-operations-title\"", html);
+        Assert.Equal(3, Regex.Matches(html, "class=\"budget-bank-operation\"").Count);
+        Assert.Matches(@"class=""budget-bank-operation-method"">\s*Bank transfer\s*</span>\s*<strong>\s*Current Account → Savings", html);
+        Assert.Matches(@"class=""budget-bank-operation-method"">\s*Cash withdrawal\s*</span>\s*<strong>\s*Current Account", html);
+        Assert.Contains("· Cash", html);
         Assert.Matches(@"(?s)<span>Salary</span>.*<span>Savings transfer</span>.*<span>Groceries</span>", html);
+
+        var frenchHtml = WebUtility.HtmlDecode(await client.GetStringAsync(
+            $"/Budget/Index/{budget.Id}?culture=fr-FR&ui-culture=fr-FR", TestContext.Current.CancellationToken));
+        Assert.Matches(@"class=""budget-bank-operation-method"">\s*Retrait\s*</span>", frenchHtml);
+        Assert.Contains("· Espèces", frenchHtml);
     }
 
     [Fact]

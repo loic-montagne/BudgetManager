@@ -252,4 +252,13 @@
   <data name="TransactionOrder.Error" xml:space="preserve">
     <value>Impossible d’enregistrer l’ordre des transactions. L’ordre précédent a été rétabli. Rechargez la page avant de réessayer.</value>
   </data>
+  <data name="BankOperations.Title" xml:space="preserve">
+    <value>Opérations bancaires réalisées</value>
+  </data>
+  <data name="BankOperations.Description" xml:space="preserve">
+    <value>Déduites des transactions du budget</value>
+  </data>
+  <data name="BankOperations.CashWithdrawal" xml:space="preserve">
+    <value>Retrait</value>
+  </data>
 </root>
