@@ -213,4 +213,16 @@
   <data name="PaymentMethod.DirectDebit" xml:space="preserve">
     <value>Direct debit</value>
   </data>
+  <data name="CategoryOrder.Handle" xml:space="preserve">
+    <value>Move category {0}</value>
+  </data>
+  <data name="CategoryOrder.Help" xml:space="preserve">
+    <value>Use the arrow keys to move the category. Each move is saved automatically.</value>
+  </data>
+  <data name="CategoryOrder.Saved" xml:space="preserve">
+    <value>Category order saved.</value>
+  </data>
+  <data name="CategoryOrder.Error" xml:space="preserve">
+    <value>Could not save the order. The previous order was restored. Reload the page before trying again.</value>
+  </data>
 </root>

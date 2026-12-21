@@ -10,6 +10,7 @@
 
 @{
     ViewData["Title"] = Model.Name;
+    var canReorderCategories = !Model.IsLocked && Model.CurrentUserPermissions.Contains(Permission.Edit) && Model.Categories.Count > 1;
     var culture = CultureInfo.CurrentCulture;
     var currencyFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
     currencyFormat.CurrencySymbol = "€";
@@ -46,6 +47,10 @@
 @section scripts
 {
     <script src="@Url.Content("~/js/budget-actions.js")" type="module" asp-append-version="true"></script>
+    @if (canReorderCategories)
+    {
+        <script src="@Url.Content("~/js/budget-category-order.js")" type="module" asp-append-version="true"></script>
+    }
 }
 
 @section title_indicators
@@ -210,49 +215,67 @@
 }
 else
 {
-    <div class="budget-categories">
+    @if (canReorderCategories)
+    {
+        <p id="budget-category-order-help" class="visually-hidden">@Localizer["CategoryOrder.Help"]</p>
+        <p id="budget-category-order-status" class="visually-hidden" role="status"></p>
+    }
+    <div class="budget-categories"
+         data-reorder-url="@(canReorderCategories ? Url.Action(nameof(BudgetController.ReorderCategories), nameof(BudgetController).ToControllerName(), new { id = Model.Id }) : null)"
+         data-reorder-saved="@Localizer["CategoryOrder.Saved"]"
+         data-reorder-error="@Localizer["CategoryOrder.Error"]">
         @foreach (var category in Model.Categories.OrderBy(category => category.Order))
         {
             var transactions = transactionsByCategory[category.Id];
 
-            <details class="budget-category" open>
-                <summary class="budget-category-header">
-                    <span class="budget-category-name">
-                        <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
-                        <span>@category.Name</span>
-                    </span>
-                    @renderTotals((category.Expenses, category.Incomes, category.Balance))
-                </summary>
-                @if (transactions.Any())
+            <div class="budget-category-card" data-category-id="@category.Id">
+                @if (canReorderCategories)
                 {
-                    <ul class="budget-transactions">
-                        @foreach (var transaction in transactions)
-                        {
-                            <li class="budget-transaction">
-                                <span>@transaction.Name</span>
-                                <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
-                                    @FormatSignedAmount(transaction.SignedAmount)
-                                </strong>
-                                <span class="budget-transaction-account">
-                                    @if (transaction.TransferAccount is { } transferAccount)
-                                    {
-                                        @Localizer["Transaction.Accounts", transaction.Account.Name, transferAccount.Name]
-                                    }
-                                    else
-                                    {
-                                        @transaction.Account.Name
-                                    }
-                                    · @Localizer[$"PaymentMethod.{transaction.Method}"]
-                                </span>
-                            </li>
-                        }
-                    </ul>
+                    <button type="button" class="budget-category-handle"
+                            aria-label="@Localizer["CategoryOrder.Handle", category.Name]"
+                            aria-describedby="budget-category-order-help">
+                        <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
+                    </button>
                 }
-                else
-                {
-                    <p class="budget-empty">@Localizer["Transactions.Empty"]</p>
-                }
-            </details>
+                <details class="budget-category" open>
+                    <summary class="budget-category-header">
+                        <span class="budget-category-name">
+                            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            <span>@category.Name</span>
+                        </span>
+                        @renderTotals((category.Expenses, category.Incomes, category.Balance))
+                    </summary>
+                    @if (transactions.Any())
+                    {
+                        <ul class="budget-transactions">
+                            @foreach (var transaction in transactions)
+                            {
+                                <li class="budget-transaction">
+                                    <span>@transaction.Name</span>
+                                    <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
+                                        @FormatSignedAmount(transaction.SignedAmount)
+                                    </strong>
+                                    <span class="budget-transaction-account">
+                                        @if (transaction.TransferAccount is { } transferAccount)
+                                        {
+                                            @Localizer["Transaction.Accounts", transaction.Account.Name, transferAccount.Name]
+                                        }
+                                        else
+                                        {
+                                            @transaction.Account.Name
+                                        }
+                                        · @Localizer[$"PaymentMethod.{transaction.Method}"]
+                                    </span>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    else
+                    {
+                        <p class="budget-empty">@Localizer["Transactions.Empty"]</p>
+                    }
+                </details>
+            </div>
         }
     </div>
 }

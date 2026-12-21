@@ -276,11 +276,11 @@ Principaux fichiers :
 - [x] Affichage des catégories dans des cartes repliables avec leurs transactions.
 - [x] Affichage des dépenses, des entrées et du solde du budget et de chaque catégorie.
 - [x] Persistance de l'ordre des transactions par catégorie et par budget. La migration initialise les positions par libellé selon un tri français, puis par identifiant. Les nouvelles transactions sont ajoutées en fin de catégorie.
-- [ ] Intégration des opérations de réorganisation des catégories.
+- [x] Réorganisation des catégories par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
 - [ ] Intégration des opérations de dissociation des catégories.
 - [ ] Présentation des opérations bancaires déduites des transactions.
 
-Les cas d'utilisation `ReorderCategories` et `DissociateCategory` sont présents dans l'Application.
+Le cas d'utilisation `ReorderCategories` est raccordé à la page. `DissociateCategory` est disponible dans l'Application.
 
 Leur présence ne signifie pas que leur intégration Web est terminée.
 

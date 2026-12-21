@@ -429,6 +429,140 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
     }
 
     [Fact]
+    public async Task ReorderCategories_WhenSubmittedOrderIsStale_PreservesTheSavedOrder()
+    {
+        var (budget, ownerId, existing, first, second) = await SeedBudgetAsync();
+        budget.AssociateCategory(first, ownerId);
+        budget.AssociateCategory(second, ownerId);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+
+        using var saved = await PostCategoryOrderAsync(client, budget.Id, [second, existing, first], [existing, first, second], token);
+        using var stale = await PostCategoryOrderAsync(client, budget.Id, [first, existing, second], [existing, first, second], token);
+
+        Assert.True(await ReadSuccessAsync(saved));
+        Assert.False(await ReadSuccessAsync(stale));
+        Assert.Equal([second, existing, first], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ReorderCategories_WhenBudgetCannotBeEdited_PreservesTheSavedOrder(bool locked)
+    {
+        var (budget, ownerId, existing, first, _) = await SeedBudgetAsync();
+        budget.AssociateCategory(first, ownerId);
+        var userId = ownerId;
+        if (locked)
+        {
+            budget.Lock(ownerId);
+        }
+        else
+        {
+            var viewer = await TestData.AddUserAsync(Context, "viewer");
+            userId = viewer.Id;
+            budget.SetPermissions(userId, Permission.View, ownerId);
+        }
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, userId);
+        using var client = CreateClient(factory);
+        var html = await client.GetStringAsync($"/Budget/Index/{budget.Id}", TestContext.Current.CancellationToken);
+
+        using var response = await PostCategoryOrderAsync(client, budget.Id, [first, existing], [existing, first], ExtractToken(html));
+
+        Assert.DoesNotContain("budget-category-handle", html);
+        Assert.False(await ReadSuccessAsync(response));
+        Assert.Equal([existing, first], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 to run Chromium browser tests.",
+        SkipType = typeof(AccountTableBrowserTests), SkipUnless = nameof(AccountTableBrowserTests.BrowserTestsEnabled))]
+    public async Task Index_WhenCategoriesAreMoved_SavesPointerAndKeyboardOrderAndRestoresRejectedMoves()
+    {
+        var (budget, ownerId, existing, first, second) = await SeedBudgetAsync();
+        budget.AssociateCategory(first, ownerId);
+        budget.AssociateCategory(second, ownerId);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions
+        {
+            HasTouch = true,
+            ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
+        });
+        var url = new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}?culture=en-US&ui-culture=en-US");
+        Assert.True((await page.GotoAsync(url.ToString()))?.Ok);
+
+        var existingCard = page.Locator($"[data-category-id='{existing}']");
+        var handle = existingCard.Locator(".budget-category-handle");
+        var secondCard = page.Locator($"[data-category-id='{second}']");
+        var status = page.Locator("#budget-category-order-status");
+        var names = page.Locator(".budget-categories .budget-category-name span");
+
+        await Expect(handle).ToHaveCSSAsync("cursor", "move");
+        var start = (await handle.BoundingBoxAsync())!;
+        var source = (await existingCard.BoundingBoxAsync())!;
+        var destination = (await secondCard.BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(start.X + start.Width / 2, start.Y + start.Height / 2);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(destination.X + destination.Width / 2, destination.Y + destination.Height / 2,
+            new MouseMoveOptions { Steps = 10 });
+        var preview = page.Locator(".budget-category-drag-preview");
+        await Expect(preview).ToBeVisibleAsync();
+        await Expect(secondCard.Locator("summary")).ToHaveCSSAsync("cursor", "move");
+        await Expect(names).ToHaveTextAsync(["First category", "Second category", "Existing category"]);
+        var previewBounds = (await preview.BoundingBoxAsync())!;
+        var expectedPreviewX = destination.X + destination.Width / 2 - (start.X + start.Width / 2 - source.X);
+        Assert.InRange(previewBounds.X, expectedPreviewX - 1, expectedPreviewX + 1);
+        Assert.Equal([existing, first, second], await ReadCategoryIdsAsync(budget.Id));
+        await page.Mouse.UpAsync();
+        await Expect(status).ToHaveTextAsync("Category order saved.");
+        await Expect(names).ToHaveTextAsync(["First category", "Second category", "Existing category"]);
+        await Expect(preview).ToHaveCountAsync(0);
+
+        await handle.PressAsync("ArrowLeft");
+        await Expect(status).ToHaveTextAsync("Category order saved.");
+        await Expect(handle).ToBeFocusedAsync();
+        Assert.Equal([first, existing, second], await ReadCategoryIdsAsync(budget.Id));
+
+        await page.SetViewportSizeAsync(390, 844);
+        var firstCard = page.Locator($"[data-category-id='{first}']");
+        start = (await handle.BoundingBoxAsync())!;
+        destination = (await firstCard.BoundingBoxAsync())!;
+        var touch = await page.Context.NewCDPSessionAsync(page);
+        await touch.SendAsync("Input.dispatchTouchEvent", new()
+        {
+            ["type"] = "touchStart", ["touchPoints"] = new[] { new { x = start.X + start.Width / 2, y = start.Y + start.Height / 2 } }
+        });
+        await touch.SendAsync("Input.dispatchTouchEvent", new()
+        {
+            ["type"] = "touchMove", ["touchPoints"] = new[] { new { x = destination.X + destination.Width / 2, y = destination.Y + destination.Height / 2 } }
+        });
+        await touch.SendAsync("Input.dispatchTouchEvent", new()
+        {
+            ["type"] = "touchEnd", ["touchPoints"] = Array.Empty<object>()
+        });
+        await Expect(status).ToHaveTextAsync("Category order saved.");
+        Assert.Equal([existing, first, second], await ReadCategoryIdsAsync(budget.Id));
+
+        await page.ReloadAsync();
+        await Expect(names).ToHaveTextAsync(["Existing category", "First category", "Second category"]);
+
+        var token = await GetTokenAsync(client, budget.Id);
+        using var locked = await PostActionAsync(client, "Lock", budget.Id, token);
+        Assert.True(await ReadSuccessAsync(locked));
+        await handle.PressAsync("ArrowDown");
+        await Expect(status).ToContainTextAsync("The previous order was restored.");
+        await Expect(names).ToHaveTextAsync(["Existing category", "First category", "Second category"]);
+        await Expect(handle).ToBeFocusedAsync();
+    }
+
+    [Fact]
     public async Task AssociateCategories_WhenTwoCategoriesAreSelected_AppendsBothInSubmittedOrder()
     {
         var (budget, ownerId, existing, first, second) = await SeedBudgetAsync();
@@ -606,6 +740,19 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
 
         using var content = new FormUrlEncodedContent(values);
         return await client.PostAsync("/Budget/AssociateCategories", content, TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<HttpResponseMessage> PostCategoryOrderAsync(
+        HttpClient client, Guid budgetId, Guid[] categoryIds, Guid[] expectedIds, string token)
+    {
+        var values = categoryIds.Select(id => new KeyValuePair<string, string>("categoriesIds", id.ToString()))
+            .Concat(expectedIds.Select(id => new KeyValuePair<string, string>("expectedCategoriesIds", id.ToString())));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/Budget/ReorderCategories/{budgetId}")
+        {
+            Content = new FormUrlEncodedContent(values)
+        };
+        request.Headers.Add("XSRF-TOKEN", token);
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
     private static async Task<bool> ReadSuccessAsync(HttpResponseMessage response)

@@ -5,6 +5,7 @@ using BudgetManager.Application.Features.Budget.Delete;
 using BudgetManager.Application.Features.Budget.GetById;
 using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
+using BudgetManager.Application.Features.Budget.ReorderCategories;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.Update;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
@@ -253,6 +254,18 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
     {
         ArgumentNullException.ThrowIfNull(model);
         return await Send(new AssociateCategoriesCommand(model.Id, model.CategoriesIds));
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ReorderCategories(Guid id, [FromForm] Guid[] categoriesIds, [FromForm] Guid[] expectedCategoriesIds)
+    {
+        if (!ModelState.IsValid || categoriesIds.Length != expectedCategoriesIds.Length)
+            return BadRequest();
+
+        return await Send(new ReorderCategoriesCommand(id, categoriesIds)
+        {
+            ExpectedCategoriesIds = expectedCategoriesIds
+        });
     }
 
     [HttpPost]

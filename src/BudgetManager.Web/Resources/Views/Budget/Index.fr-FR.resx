@@ -213,4 +213,16 @@
   <data name="PaymentMethod.DirectDebit" xml:space="preserve">
     <value>Prélèvement</value>
   </data>
+  <data name="CategoryOrder.Handle" xml:space="preserve">
+    <value>Déplacer la catégorie {0}</value>
+  </data>
+  <data name="CategoryOrder.Help" xml:space="preserve">
+    <value>Utilisez les flèches du clavier pour déplacer la catégorie. Chaque déplacement est enregistré automatiquement.</value>
+  </data>
+  <data name="CategoryOrder.Saved" xml:space="preserve">
+    <value>Ordre des catégories enregistré.</value>
+  </data>
+  <data name="CategoryOrder.Error" xml:space="preserve">
+    <value>Impossible d’enregistrer l’ordre. L’ordre précédent a été rétabli. Rechargez la page avant de réessayer.</value>
+  </data>
 </root>
