@@ -25,6 +25,7 @@
 
     var transactionsByCategory = Model.Transactions
         .ToLookup(transaction => transaction.Category.Id);
+    var hasReorderableTransactions = canEditBudget && transactionsByCategory.Any(group => group.Count() > 1);
 
     Func<(decimal Expenses, decimal Incomes, decimal Balance), Microsoft.AspNetCore.Html.IHtmlContent> renderTotals =
         @<span class="budget-totals">
@@ -51,9 +52,9 @@
 @section scripts
 {
     <script src="@Url.Content("~/js/budget-actions.js")" type="module" asp-append-version="true"></script>
-    @if (canReorderCategories)
+    @if (canReorderCategories || hasReorderableTransactions)
     {
-        <script src="@Url.Content("~/js/budget-category-order.js")" type="module" asp-append-version="true"></script>
+        <script src="@Url.Content("~/js/budget-order.js")" type="module" asp-append-version="true"></script>
     }
 }
 
@@ -224,8 +225,14 @@ else
         <p id="budget-category-order-help" class="visually-hidden">@Localizer["CategoryOrder.Help"]</p>
         <p id="budget-category-order-status" class="visually-hidden" role="status"></p>
     }
+    @if (hasReorderableTransactions)
+    {
+        <p id="budget-transaction-order-help" class="visually-hidden">@Localizer["TransactionOrder.Help"]</p>
+    }
     <div class="budget-categories"
          data-budget-card-actions="@(showTransactionMenus ? string.Empty : null)"
+         data-reorder-list="budget-category-order-status"
+         data-reorder-field="CategoriesIds"
          data-reorder-url="@(canReorderCategories ? Url.Action(nameof(BudgetController.ReorderCategories), nameof(BudgetController).ToControllerName(), new { id = Model.Id }) : null)"
          data-reorder-saved="@Localizer["CategoryOrder.Saved"]"
          data-reorder-error="@Localizer["CategoryOrder.Error"]">
@@ -233,14 +240,16 @@ else
         {
             var transactions = transactionsByCategory[category.Id];
             var hasTransactions = transactions.Any();
+            var canReorderTransactions = canEditBudget && transactions.Skip(1).Any();
+            var transactionOrderStatusId = $"transaction-order-status-{category.Id}";
 
-            <div class="budget-category-card" data-category-id="@category.Id">
+            <div class="budget-category-card" data-category-id="@category.Id" data-reorder-item="@category.Id">
                 @if (canEditBudget)
                 {
                     <div class="budget-category-tools">
                         @if (canReorderCategories)
                         {
-                            <button type="button" class="budget-category-tool budget-category-handle"
+                            <button type="button" class="budget-category-tool budget-category-handle" data-reorder-handle
                                     aria-label="@Localizer["CategoryOrder.Handle", category.Name]"
                                     aria-describedby="budget-category-order-help">
                                 <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
@@ -277,10 +286,27 @@ else
                     </summary>
                     @if (hasTransactions)
                     {
-                        <ul class="budget-transactions">
+                        @if (canReorderTransactions)
+                        {
+                            <p id="@transactionOrderStatusId" class="visually-hidden" role="status"></p>
+                        }
+                        <ul class="budget-transactions"
+                            data-reorder-list="@transactionOrderStatusId"
+                            data-reorder-field="TransactionsIds"
+                            data-reorder-url="@(canReorderTransactions ? Url.Action(nameof(BudgetController.ReorderTransactions), nameof(BudgetController).ToControllerName(), new { id = Model.Id, categoryId = category.Id }) : null)"
+                            data-reorder-saved="@Localizer["TransactionOrder.Saved"]"
+                            data-reorder-error="@Localizer["TransactionOrder.Error"]">
                             @foreach (var transaction in transactions)
                             {
-                                <li class="budget-transaction" data-transaction-id="@transaction.Id">
+                                <li class="budget-transaction" data-transaction-id="@transaction.Id" data-reorder-item="@transaction.Id">
+                                    @if (canReorderTransactions)
+                                    {
+                                        <button type="button" class="btn btn-sm budget-transaction-handle" data-reorder-handle
+                                                aria-label="@Localizer["TransactionOrder.Handle", transaction.Name]"
+                                                aria-describedby="budget-transaction-order-help">
+                                            <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
+                                        </button>
+                                    }
                                     <span>@transaction.Name</span>
                                     <strong class="@(transaction.Type == TransactionType.Expense ? "budget-expense" : "budget-income")">
                                         @FormatSignedAmount(transaction.SignedAmount)

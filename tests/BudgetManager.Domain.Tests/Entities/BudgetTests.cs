@@ -874,6 +874,51 @@ public sealed class BudgetTests
     }
 
     [Fact]
+    public void ReorderTransactions_WhenOrderIsValid_UpdatesOnlyTheSelectedCategory()
+    {
+        var owner = Guid.NewGuid();
+        var category = Guid.NewGuid();
+        var otherCategory = Guid.NewGuid();
+        var account = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        budget.AssociateCategory(category, owner);
+        budget.AssociateCategory(otherCategory, owner);
+        var first = budget.AddTransaction(category, account, "First", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+        var second = budget.AddTransaction(category, account, "Second", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+        var other = budget.AddTransaction(otherCategory, account, "Other", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+
+        budget.ReorderTransactions(category, [second.Id, first.Id], owner);
+
+        Assert.Equal(0, second.Order);
+        Assert.Equal(1, first.Order);
+        Assert.Equal(0, other.Order);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReorderTransactions_WhenOrderContainsAnInvalidIdOrDuplicate_PreservesPositions(bool duplicate)
+    {
+        var owner = Guid.NewGuid();
+        var category = Guid.NewGuid();
+        var otherCategory = Guid.NewGuid();
+        var account = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        budget.AssociateCategory(category, owner);
+        budget.AssociateCategory(otherCategory, owner);
+        var first = budget.AddTransaction(category, account, "First", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+        var second = budget.AddTransaction(category, account, "Second", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+        var other = budget.AddTransaction(otherCategory, account, "Other", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+
+        Assert.Throws<ArgumentException>("transactionIds",
+            () => budget.ReorderTransactions(category, [second.Id, duplicate ? second.Id : other.Id], owner));
+
+        Assert.Equal(0, first.Order);
+        Assert.Equal(1, second.Order);
+        Assert.Equal(0, other.Order);
+    }
+
+    [Fact]
     public void RemoveTransaction_WhenTransactionIsNotAssociated_Throws()
     {
         // Arrange

@@ -294,6 +294,7 @@ Des tests métier, applicatifs et d'infrastructure sont également présents.
 - [x] Consultation des transactions avec les informations d'audit dans les budgets verrouillés.
 - [x] Modification des transactions avec les informations d'audit dans les budgets modifiables.
 - [x] Suppression des transactions après confirmation dans les budgets modifiables.
+- [x] Réorganisation des transactions au sein de leur catégorie par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
 
 Avant toute intervention, réaliser un inventaire précis des cas d'utilisation existants et des règles métier associées.
 

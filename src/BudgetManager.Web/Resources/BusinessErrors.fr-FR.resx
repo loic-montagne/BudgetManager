@@ -510,4 +510,7 @@
   <data name="Budget.Category.MustBeUnique" xml:space="preserve">
     <value>Une catégorie de budget ne peut être sélectionnée qu'une seule fois.</value>
   </data>
+  <data name="Transaction.Order.Invalid" xml:space="preserve">
+    <value>L’ordre doit contenir exactement une fois chaque transaction de la catégorie.</value>
+  </data>
 </root>

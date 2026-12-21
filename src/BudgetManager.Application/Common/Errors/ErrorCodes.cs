@@ -91,6 +91,7 @@ public static class ErrorCodes
     // Transaction entity
     public const string TransactionNotExists = "Transaction.NotExists";
     public const string TransactionNotExistsInBudget = "Transaction.NotExistsInBudget";
+    public const string TransactionOrderInvalid = "Transaction.Order.Invalid";
     public const string TransactionIdRequired = "Transaction.Id.Required";
     public const string TransactionCategoryRequired = "Transaction.Category.Required";
     public const string TransactionCategoryNotExists = "Transaction.Category.NotExists";

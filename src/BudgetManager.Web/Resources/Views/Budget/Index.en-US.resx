@@ -240,4 +240,16 @@
   <data name="TransactionAction.Delete.Confirmation" xml:space="preserve">
     <value>Delete the transaction “{0}” from this budget?</value>
   </data>
+  <data name="TransactionOrder.Handle" xml:space="preserve">
+    <value>Move transaction {0}</value>
+  </data>
+  <data name="TransactionOrder.Help" xml:space="preserve">
+    <value>Use the arrow keys to move the transaction within its category. Each move is saved automatically.</value>
+  </data>
+  <data name="TransactionOrder.Saved" xml:space="preserve">
+    <value>Transaction order saved.</value>
+  </data>
+  <data name="TransactionOrder.Error" xml:space="preserve">
+    <value>Could not save the transaction order. The previous order was restored. Reload the page before trying again.</value>
+  </data>
 </root>

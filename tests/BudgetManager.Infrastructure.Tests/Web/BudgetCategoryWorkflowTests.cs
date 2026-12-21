@@ -512,7 +512,7 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await page.Mouse.DownAsync();
         await page.Mouse.MoveAsync(destination.X + destination.Width / 2, destination.Y + destination.Height / 2,
             new MouseMoveOptions { Steps = 10 });
-        var preview = page.Locator(".budget-category-drag-preview");
+        var preview = page.Locator(".budget-reorder-preview");
         await Expect(preview).ToBeVisibleAsync();
         await Expect(secondCard.Locator("summary")).ToHaveCSSAsync("cursor", "move");
         await Expect(names).ToHaveTextAsync(["First category", "Second category", "Existing category"]);
@@ -874,6 +874,133 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
     }
 
     [Fact]
+    public async Task ReorderTransactions_WhenRequestIsStaleOrContainsAnotherCategory_PreservesTheSavedOrder()
+    {
+        var (owner, budget, category, _, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var first = Assert.Single(budget.Transactions);
+        var otherCategory = TestData.Category("Other category");
+        Context.Add(otherCategory);
+        budget.AssociateCategory(otherCategory.Id, owner.Id);
+        var second = budget.AddTransaction(category.Id, account.Id, "Groceries", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        var other = budget.AddTransaction(otherCategory.Id, account.Id, "Other", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+
+        using var saved = await PostTransactionOrderAsync(client, budget.Id, category.Id, [second.Id, first.Id], [first.Id, second.Id], token);
+        using var stale = await PostTransactionOrderAsync(client, budget.Id, category.Id, [first.Id, second.Id], [first.Id, second.Id], token);
+        using var foreign = await PostTransactionOrderAsync(client, budget.Id, category.Id, [first.Id, other.Id], [second.Id, first.Id], token);
+
+        Assert.True(await ReadSuccessAsync(saved));
+        Assert.False(await ReadSuccessAsync(stale));
+        Assert.False(await ReadSuccessAsync(foreign));
+        Assert.Equal([second.Id, first.Id], await ReadTransactionIdsAsync(budget.Id, category.Id));
+        Assert.Equal([other.Id], await ReadTransactionIdsAsync(budget.Id, otherCategory.Id));
+    }
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 to run Chromium browser tests.",
+        SkipType = typeof(AccountTableBrowserTests), SkipUnless = nameof(AccountTableBrowserTests.BrowserTestsEnabled))]
+    public async Task Index_WhenTransactionsAreMoved_SavesOnlyDropsAndKeyboardMovesWithinTheCategory()
+    {
+        var (owner, budget, category, _, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var first = Assert.Single(budget.Transactions);
+        var otherCategory = TestData.Category("Other category");
+        Context.Add(otherCategory);
+        budget.AssociateCategory(otherCategory.Id, owner.Id);
+        var second = budget.AddTransaction(category.Id, account.Id, "Groceries", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        var third = budget.AddTransaction(category.Id, account.Id, "Savings", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        var other = budget.AddTransaction(otherCategory.Id, account.Id, "Other", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync(new BrowserNewPageOptions
+        {
+            HasTouch = true,
+            ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
+        });
+        var url = new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}?culture=en-US&ui-culture=en-US");
+        Assert.True((await page.GotoAsync(url.ToString()))?.Ok);
+
+        var card = page.Locator($"[data-category-id='{category.Id}']");
+        var rows = card.Locator(".budget-transaction");
+        var handle = card.Locator($"[data-transaction-id='{first.Id}'] .budget-transaction-handle");
+        var lastRow = card.Locator($"[data-transaction-id='{third.Id}']");
+        var foreignRow = page.Locator($"[data-transaction-id='{other.Id}']");
+        var status = page.Locator($"#transaction-order-status-{category.Id}");
+        var preview = page.Locator(".budget-reorder-preview");
+
+        var start = (await handle.BoundingBoxAsync())!;
+        var destination = (await lastRow.BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(start.X + start.Width / 2, start.Y + start.Height / 2);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(start.X + start.Width / 2, destination.Y + destination.Height / 2,
+            new MouseMoveOptions { Steps = 10 });
+        await Expect(preview).ToBeVisibleAsync();
+        await Expect(rows.Last).ToContainTextAsync("Salary");
+        Assert.Equal([first.Id, second.Id, third.Id], await ReadTransactionIdsAsync(budget.Id, category.Id));
+
+        destination = (await foreignRow.BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(destination.X + destination.Width / 2, destination.Y + destination.Height / 2);
+        await page.Mouse.UpAsync();
+        await Expect(preview).ToHaveCountAsync(0);
+        await Expect(rows.First).ToContainTextAsync("Salary");
+
+        start = (await handle.BoundingBoxAsync())!;
+        destination = (await lastRow.BoundingBoxAsync())!;
+        await page.Mouse.MoveAsync(start.X + start.Width / 2, start.Y + start.Height / 2);
+        await page.Mouse.DownAsync();
+        await page.Mouse.MoveAsync(start.X + start.Width / 2, destination.Y + destination.Height / 2,
+            new MouseMoveOptions { Steps = 10 });
+        await page.Mouse.UpAsync();
+        await Expect(status).ToHaveTextAsync("Transaction order saved.");
+        Assert.Equal([second.Id, third.Id, first.Id], await ReadTransactionIdsAsync(budget.Id, category.Id));
+
+        await handle.PressAsync("ArrowUp");
+        await Expect(status).ToHaveTextAsync("Transaction order saved.");
+        await Expect(handle).ToBeFocusedAsync();
+        Assert.Equal([second.Id, first.Id, third.Id], await ReadTransactionIdsAsync(budget.Id, category.Id));
+
+        await page.SetViewportSizeAsync(390, 844);
+        await page.ReloadAsync();
+        await Expect(rows.First).ToContainTextAsync("Groceries");
+        start = (await handle.BoundingBoxAsync())!;
+        destination = (await rows.First.BoundingBoxAsync())!;
+        var touch = await page.Context.NewCDPSessionAsync(page);
+        await touch.SendAsync("Input.dispatchTouchEvent", new()
+        {
+            ["type"] = "touchStart", ["touchPoints"] = new[] { new { x = start.X + start.Width / 2, y = start.Y + start.Height / 2 } }
+        });
+        await touch.SendAsync("Input.dispatchTouchEvent", new()
+        {
+            ["type"] = "touchMove", ["touchPoints"] = new[] { new { x = start.X + start.Width / 2, y = destination.Y + destination.Height / 2 } }
+        });
+        await Expect(preview).ToBeVisibleAsync();
+        await Expect(rows.First).ToContainTextAsync("Salary");
+        await touch.SendAsync("Input.dispatchTouchEvent", new()
+        {
+            ["type"] = "touchEnd", ["touchPoints"] = Array.Empty<object>()
+        });
+        await Expect(status).ToHaveTextAsync("Transaction order saved.");
+        Assert.Equal([first.Id, second.Id, third.Id], await ReadTransactionIdsAsync(budget.Id, category.Id));
+        Assert.Equal([other.Id], await ReadTransactionIdsAsync(budget.Id, otherCategory.Id));
+
+        await page.ReloadAsync();
+        await Expect(rows.First).ToContainTextAsync("Salary");
+        var token = await GetTokenAsync(client, budget.Id);
+        using var locked = await PostActionAsync(client, "Lock", budget.Id, token);
+        Assert.True(await ReadSuccessAsync(locked));
+        await handle.PressAsync("ArrowDown");
+        await Expect(status).ToContainTextAsync("The previous order was restored.");
+        await Expect(rows.First).ToContainTextAsync("Salary");
+        await page.ReloadAsync();
+        await Expect(card.Locator(".budget-transaction-handle")).ToHaveCountAsync(0);
+    }
+
+    [Fact]
     public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInStoredOrder()
     {
         var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
@@ -982,6 +1109,19 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         return await client.SendAsync(request, TestContext.Current.CancellationToken);
     }
 
+    private static async Task<HttpResponseMessage> PostTransactionOrderAsync(
+        HttpClient client, Guid budgetId, Guid categoryId, Guid[] transactionIds, Guid[] expectedIds, string token)
+    {
+        var values = transactionIds.Select(id => new KeyValuePair<string, string>("TransactionsIds", id.ToString()))
+            .Concat(expectedIds.Select(id => new KeyValuePair<string, string>("ExpectedTransactionsIds", id.ToString())));
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/Budget/ReorderTransactions/{budgetId}?categoryId={categoryId}")
+        {
+            Content = new FormUrlEncodedContent(values)
+        };
+        request.Headers.Add("XSRF-TOKEN", token);
+        return await client.SendAsync(request, TestContext.Current.CancellationToken);
+    }
+
     private static async Task<bool> ReadSuccessAsync(HttpResponseMessage response)
     {
         response.EnsureSuccessStatusCode();
@@ -997,6 +1137,16 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
             .Where(association => association.BudgetId == budgetId)
             .OrderBy(association => association.Order)
             .Select(association => association.CategoryId)
+            .ToArrayAsync(TestContext.Current.CancellationToken);
+    }
+
+    private async Task<Guid[]> ReadTransactionIdsAsync(Guid budgetId, Guid categoryId)
+    {
+        await using var verificationContext = CreateContext();
+        return await verificationContext.Transactions
+            .Where(transaction => transaction.BudgetId == budgetId && transaction.CategoryId == categoryId)
+            .OrderBy(transaction => transaction.Order)
+            .Select(transaction => transaction.Id)
             .ToArrayAsync(TestContext.Current.CancellationToken);
     }
 }

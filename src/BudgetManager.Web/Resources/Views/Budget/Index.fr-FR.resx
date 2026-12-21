@@ -240,4 +240,16 @@
   <data name="TransactionAction.Delete.Confirmation" xml:space="preserve">
     <value>Supprimer la transaction « {0} » de ce budget ?</value>
   </data>
+  <data name="TransactionOrder.Handle" xml:space="preserve">
+    <value>Déplacer la transaction {0}</value>
+  </data>
+  <data name="TransactionOrder.Help" xml:space="preserve">
+    <value>Utilisez les flèches du clavier pour déplacer la transaction dans sa catégorie. Chaque déplacement est enregistré automatiquement.</value>
+  </data>
+  <data name="TransactionOrder.Saved" xml:space="preserve">
+    <value>Ordre des transactions enregistré.</value>
+  </data>
+  <data name="TransactionOrder.Error" xml:space="preserve">
+    <value>Impossible d’enregistrer l’ordre des transactions. L’ordre précédent a été rétabli. Rechargez la page avant de réessayer.</value>
+  </data>
 </root>

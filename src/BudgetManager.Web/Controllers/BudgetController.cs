@@ -16,6 +16,7 @@ using BudgetManager.Application.Features.User.FindForBudgetSharing;
 using BudgetManager.Application.Features.Transaction.Create;
 using BudgetManager.Application.Features.Transaction.Delete;
 using BudgetManager.Application.Features.Transaction.GetById;
+using BudgetManager.Application.Features.Transaction.Reorder;
 using BudgetManager.Application.Features.Transaction.Update;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
@@ -347,6 +348,15 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
         {
             ExpectedCategoriesIds = expectedCategoriesIds
         });
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> ReorderTransactions(Guid id, Guid categoryId, [FromForm] Guid[] transactionsIds, [FromForm] Guid[] expectedTransactionsIds)
+    {
+        if (!ModelState.IsValid || transactionsIds.Length != expectedTransactionsIds.Length)
+            return BadRequest();
+
+        return await Send(new ReorderTransactionsCommand(id, categoryId, transactionsIds, expectedTransactionsIds));
     }
 
     [HttpPost]

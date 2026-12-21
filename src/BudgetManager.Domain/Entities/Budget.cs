@@ -393,6 +393,23 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
         var transaction = GetRequiredTransaction(transactionId);
         _transactions.Remove(transaction);
     }
+    public void ReorderTransactions(Guid categoryId, IReadOnlyList<Guid> transactionIds, Guid currentUserId)
+    {
+        ArgumentNullException.ThrowIfNull(transactionIds);
+        EnsureEditable(currentUserId);
+
+        if (!_associatedCategories.Any(category => category.CategoryId == categoryId))
+            throw new BudgetCategoryNotAssociatedException();
+
+        var transactions = _transactions.Where(transaction => transaction.CategoryId == categoryId)
+            .ToDictionary(transaction => transaction.Id);
+        if (transactionIds.Count == 0 || transactionIds.Count != transactions.Count ||
+            !transactionIds.ToHashSet().SetEquals(transactions.Keys))
+            throw new ArgumentException("The order must contain each transaction in the category exactly once.", nameof(transactionIds));
+
+        for (var order = 0; order < transactionIds.Count; order++)
+            transactions[transactionIds[order]].Order = order;
+    }
     public void RenameTransaction(Guid transactionId, string name, Guid currentUserId)
     {
         if (currentUserId == Guid.Empty)

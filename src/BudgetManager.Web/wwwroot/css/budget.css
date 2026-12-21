@@ -398,7 +398,7 @@ body.dark .budget-income {
     outline: 2px solid var(--color-primary);
 }
 
-.budget-category-handle[aria-disabled="true"] {
+.budget-category-card [data-reorder-handle][aria-disabled="true"] {
     cursor: wait;
 }
 
@@ -414,27 +414,27 @@ body.dark .budget-income {
     padding-inline-end: 6.25rem;
 }
 
-.budget-categories-dragging {
+.budget-reorder-active {
     cursor: move;
     user-select: none;
 }
 
-.budget-categories-dragging .budget-category-header {
+.budget-reorder-active .budget-category-header {
     cursor: inherit;
 }
 
-.budget-category-dragging {
+.budget-reorder-placeholder {
     background-color: var(--color-hover);
     border-radius: var(--radius-md);
     outline: 2px dashed var(--color-primary);
     outline-offset: -2px;
 }
 
-.budget-category-dragging > * {
+.budget-reorder-placeholder > * {
     opacity: 0;
 }
 
-.budget-category-drag-preview {
+.budget-reorder-preview {
     position: fixed;
     inset: 0 auto auto 0;
     z-index: 1050;
@@ -488,6 +488,7 @@ body.dark .budget-income {
 }
 
 .budget-transactions {
+    position: relative;
     list-style: none;
     margin: 0;
     padding: 0 .75rem;
@@ -509,13 +510,34 @@ body.dark .budget-income {
     grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
-.budget-transaction-menu-toggle {
+.budget-transaction:has(.budget-transaction-handle) {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.budget-transaction:has(.budget-transaction-handle) .budget-transaction-account {
+    grid-column-start: 2;
+}
+
+.budget-transaction.budget-reorder-preview {
+    background-color: var(--color-surface);
+    padding-inline: .5rem;
+}
+
+.budget-transaction .budget-transaction-handle {
+    cursor: move;
+    touch-action: none;
+}
+
+.budget-transaction-menu-toggle,
+.budget-transaction-handle {
     color: var(--color-text-muted);
     padding: 0 .5rem;
 }
 
 .budget-transaction-menu-toggle:hover,
-.budget-transaction-menu-toggle:focus-visible {
+.budget-transaction-menu-toggle:focus-visible,
+.budget-transaction-handle:hover,
+.budget-transaction-handle:focus-visible {
     background-color: var(--color-hover);
     color: var(--color-text);
 }
