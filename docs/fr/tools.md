@@ -188,6 +188,11 @@ Le script `tools/test_solution.bat` accepte les sélecteurs combinables `--domai
 - Pour les groupes .NET, il remplace `tests_results`, restaure NuGet et LibMan, compile et exécute les tests sélectionnés puis consolide la couverture Cobertura avec ReportGenerator. Il installe cet outil si nécessaire et ouvre le rapport HTML sauf avec `--no-open`.
 - Pour le groupe JavaScript, il remplace le rapport Vitest, restaure les dépendances avec `npm ci`, exécute les tests et vérifie la couverture V8.
 
+La sortie des tests est résumée par défaut pour garder la console lisible. Les
+logs complets s'affichent automatiquement si une commande de test échoue.
+Ajoutez `--verbose` pour afficher tous les logs pendant l'exécution, notamment
+ceux émis par Docker et SQL Server.
+
 Utilisation :
 
 ```bat
@@ -204,6 +209,12 @@ Pour inclure les parcours Chromium dans le rapport consolidé, avec Docker déma
 
 ```bat
 tools\test_solution.bat --with-browser --no-open
+```
+
+Pour afficher toute la sortie des tests :
+
+```bat
+tools\test_solution.bat --infrastructure --verbose
 ```
 
 Le script réutilise la restauration LibMan habituelle, compile le projet Infrastructure, prépare Chromium avec Playwright et active les tests navigateur. Combinée à des sélecteurs, l’option ajoute le groupe Infrastructure à la sélection.

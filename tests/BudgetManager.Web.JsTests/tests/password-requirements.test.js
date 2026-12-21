@@ -70,6 +70,20 @@ describe('password-requirements.js', () => {
         expect(unknown.querySelector('i').classList.contains('fa-circle')).toBe(true);
     });
 
+    it('updates rule validity when the rule has no icon', async () => {
+        document.querySelector('[data-password-rule="length"]')
+            .replaceChildren(document.createTextNode('Length'));
+
+        await loadScriptOnDomContentLoaded('password-requirements.js');
+
+        const input = document.getElementById('password');
+        input.value = 'longEnough1!';
+        input.dispatchEvent(new Event('input'));
+
+        expect(rule('length').classList.contains('valid')).toBe(true);
+        expect(rule('length').querySelector('i')).toBeNull();
+    });
+
     it('does nothing when the input is not inside a form', async () => {
         document.body.innerHTML = '<input data-password-requirements>';
         await expect(loadScriptOnDomContentLoaded('password-requirements.js')).resolves.toBeUndefined();

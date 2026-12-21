@@ -62,6 +62,9 @@ tools\test_solution.bat --js
 
 By default, `tools\test_solution.bat --js` opens `coverage\index.html` after a successful run. Add `--no-open` to suppress this behavior.
 
+Test output is summarized by default. Add `--verbose` to show the full Vitest
+output; if the test command fails, its full logs are printed automatically.
+
 > **Vitest 5 configuration** uses explicit ESM (`.mjs`). Coverage settings belong under `test.coverage` in `vitest.config.mjs`.
 
 Vitest enforces a minimum of `0.01` for statements, branches, functions and lines. This catches runs that cover no production code without setting a substantive coverage target yet.

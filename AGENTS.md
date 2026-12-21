@@ -239,6 +239,10 @@ Sélecteurs disponibles :
 
 Utiliser `--no-open` pour éviter l'ouverture automatique du rapport HTML .NET. Selon les groupes sélectionnés, le script peut remplacer les rapports précédents, restaurer les dépendances JavaScript avec `npm ci` et installer ReportGenerator s'il manque. Pour un diagnostic en lecture seule, inspecter le script et vérifier la disponibilité des outils sans le lancer.
 
+La sortie des tests est résumée par défaut. Utiliser `--verbose` pour afficher
+tous les logs, ou compter sur l'affichage automatique des logs complets si une
+commande de test échoue.
+
 Exécuter les groupes de tests pertinents en fonction des modifications.
 
 Ne jamais affirmer qu'un test passe sans l'avoir exécuté ou sans disposer d'un résultat explicitement fourni par l'utilisateur.

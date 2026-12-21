@@ -83,4 +83,8 @@ tools\test_solution.bat --web --js --no-open
 
 Sans sélecteur, tous les groupes de tests sont exécutés.
 
+La sortie des tests est résumée par défaut. Ajoutez `--verbose` pour afficher
+tous les logs, notamment ceux de Docker et SQL Server. Les logs complets
+s'affichent automatiquement en cas d'échec d'une commande de test.
+
 Pour évaluer la capacité des tests à détecter des modifications du code, lancez `tools\mutation_test_solution.bat` avec `--domain`, `--application`, `--infrastructure` ou `--web`. Les tests de mutation Infrastructure et Web s'exécutent sans Docker ni SQL Server. Voir les [tests de mutation avec Stryker.NET](docs/fr/testing.md#tests-de-mutation-avec-strykernet).

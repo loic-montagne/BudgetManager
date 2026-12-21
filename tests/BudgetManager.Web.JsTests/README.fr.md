@@ -71,6 +71,10 @@ nettement plus long que la suite JavaScript.
 
 Par défaut, `tools\test_solution.bat --js` ouvre `coverage\index.html` à la fin d'une exécution réussie. Ajoutez `--no-open` pour empêcher cette ouverture automatique.
 
+La sortie des tests est résumée par défaut. Ajoutez `--verbose` pour afficher
+toute la sortie de Vitest; en cas d'échec, les logs complets s'affichent
+automatiquement.
+
 
 > **Configuration Vitest 5 :** les options de couverture sont placées dans `test.coverage` dans `vitest.config.mjs`. La configuration utilise le format ESM explicite (`.mjs`) et place les options de couverture dans `test.coverage`.
 

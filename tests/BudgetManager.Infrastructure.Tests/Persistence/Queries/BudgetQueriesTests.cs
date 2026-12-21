@@ -101,6 +101,24 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
     }
 
     [Fact]
+    public async Task GetAllAsync_WhenBudgetContainsInternalTransfer_ReturnsBudgetSummary()
+    {
+        var (owner, budget, category, bank, account) =
+            await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        Context.Add(savings);
+        budget.AddTransaction(category.Id, account.Id, "Internal transfer", TransactionType.Transfer,
+            75m, PaymentMethod.BankTransfer, savings.Id, owner.Id);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+
+        var queries = new BudgetQueries(Context, NullLogger<BudgetQueries>.Instance);
+        var result = await queries.GetAllAsync(owner.Id, Permission.View, TestContext.Current.CancellationToken);
+
+        var summary = Assert.Single(result);
+        Assert.Equal(budget.Id, summary.Id);
+    }
+
+    [Fact]
     public async Task GetAllAsync_WhenUserHasRequiredPermission_ReturnsBudget()
     {
         // Arrange

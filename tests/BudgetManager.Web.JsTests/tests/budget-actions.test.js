@@ -238,6 +238,205 @@ describe('budget-actions.js', () => {
             };
     });
 
+    it('sets internal transfer requirements and restores the selected method when switching back', async () => {
+        globalThis.axios = {
+            get: vi.fn().mockResolvedValue({ data: `
+                <div data-transaction-form data-account-id="source" data-type="-1"
+                    data-transfer-method="3" data-internal-transfer-type="2" data-income-type="1"
+                    data-account-label="Account" data-origin-label="Origin" data-destination-label="Destination"
+                    data-select-account-label="Select account" data-external-account-label="External account">
+                    <div data-transaction-method-field><select name="Method"><option value="2">Cash</option><option value="3">Transfer</option></select></div>
+                    <select name="Type"><option value="-1">Expense</option><option value="2">Transfer</option></select>
+                    <select name="AccountId"><option value="source">Source</option></select>
+                    <label for="AccountId"></label>
+                    <div data-transaction-transfer-account><label></label><select name="TransferAccountId"><option value="">External account</option><option value="source">Source</option><option value="destination">Destination</option></select></div>
+                </div>` }),
+            post: vi.fn()
+        };
+        const container = document.querySelector('[data-budget-actions]');
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+        const modal = document.querySelector('.js-budget-action-form-modal');
+        const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, { once: true }));
+        container.querySelector('[data-budget-action="rename"]').click();
+        await shown;
+
+        const method = modal.querySelector('[name="Method"]');
+        const type = modal.querySelector('[name="Type"]');
+        const destination = modal.querySelector('[name="TransferAccountId"]');
+        expect(method.value).toBe('2');
+        type.value = '2';
+        $(type).trigger('change');
+        expect(method.value).toBe('3');
+        expect(method.closest('[data-transaction-method-field]').hidden).toBe(true);
+        expect(destination.getAttribute('aria-required')).toBe('true');
+        expect(destination.options[0].textContent).toBe('Select account');
+
+        type.value = '-1';
+        $(type).trigger('change');
+        expect(method.value).toBe('2');
+        expect(destination.hasAttribute('aria-required')).toBe(false);
+    });
+
+    it('labels an external income transfer and prevents selecting its source account', async () => {
+        globalThis.axios = {
+            get: vi.fn().mockResolvedValue({ data: `
+                <div data-transaction-form data-account-id="source" data-type="1"
+                    data-transfer-method="3" data-internal-transfer-type="2" data-income-type="1"
+                    data-account-label="Account" data-origin-label="Origin" data-destination-label="Destination"
+                    data-select-account-label="Select account" data-external-account-label="External account">
+                    <div data-transaction-method-field><select name="Method"><option value="2">Cash</option><option value="3" selected>Transfer</option></select></div>
+                    <select name="Type"><option value="" selected>Use default</option><option value="1">Income</option><option value="2">Transfer</option></select>
+                    <select name="AccountId"><option value="source" selected>Source</option></select>
+                    <label for="AccountId"></label>
+                    <div data-transaction-transfer-account><label></label><select name="TransferAccountId"><option value="">External account</option><option value="source" selected>Source</option><option value="destination">Destination</option></select></div>
+                </div>` })
+        };
+        const container = document.querySelector('[data-budget-actions]');
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+        const modal = document.querySelector('.js-budget-action-form-modal');
+        const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, { once: true }));
+        container.querySelector('[data-budget-action="rename"]').click();
+        await shown;
+
+        const account = modal.querySelector('[name="AccountId"]');
+        const transferAccount = modal.querySelector('[name="TransferAccountId"]');
+        expect(transferAccount.value).toBe('');
+        expect(modal.querySelector('label[for="AccountId"]').textContent).toBe('Destination');
+        expect(modal.querySelector('[data-transaction-transfer-account] label').textContent).toBe('Origin');
+        expect(transferAccount.options[1].disabled).toBe(true);
+
+        account.value = '';
+        $(account).trigger('change');
+        transferAccount.value = 'destination';
+        $(transferAccount).trigger('change');
+        expect(modal.querySelector('label[for="AccountId"]').textContent).toBe('Origin');
+        expect(modal.querySelector('[data-transaction-transfer-account] label').textContent).toBe('Destination');
+    });
+
+    it('leaves a transaction form alone when it has no method selector', async () => {
+        globalThis.axios = {
+            get: vi.fn().mockResolvedValue({ data: '<div data-transaction-form><input name="Description"></div>' }),
+            post: vi.fn()
+        };
+        const container = document.querySelector('[data-budget-actions]');
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+        const modal = document.querySelector('.js-budget-action-form-modal');
+        const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, { once: true }));
+        container.querySelector('[data-budget-action="rename"]').click();
+        await shown;
+
+        expect(modal.querySelector('.js-budget-action-form-submit').disabled).toBe(false);
+        expect(axios.post).not.toHaveBeenCalled();
+    });
+
+    it('posts a budget transfer only from its confirmation step', async () => {
+        const { member, next } = await openTransfer();
+
+        member.click();
+        next.click();
+        expect(next.textContent).toBe('Transférer');
+        next.click();
+
+        expect(globalThis.axios.post).toHaveBeenCalledTimes(1);
+        expect(globalThis.axios.post).toHaveBeenCalledWith(
+            '/Budget/TransferOwnership',
+            expect.any(String)
+        );
+    });
+
+    it('does not post a transfer from an unconfirmed step', async () => {
+        const { member, next } = await openTransfer();
+        member.click();
+        document.querySelector('.budget-transfer').dataset.transferStep = 'review';
+
+        next.click();
+
+        expect(globalThis.axios.post).not.toHaveBeenCalled();
+    });
+
+    it('includes a transaction id in a transaction action request', async () => {
+        globalThis.axios = {
+            post: vi.fn().mockResolvedValue({ data: { success: true } })
+        };
+        vi.stubGlobal('location', { reload: vi.fn() });
+        const container = document.querySelector('[data-budget-actions]');
+        const row = document.createElement('div');
+        row.dataset.transactionId = 'transaction 3';
+        row.innerHTML = '<button type="button" data-budget-action="archive" data-budget-action-post-url="/Transaction/Archive"></button>';
+        container.appendChild(row);
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+
+        row.querySelector('button').click();
+
+        await vi.waitFor(() => expect(globalThis.axios.post).toHaveBeenCalledTimes(1));
+        expect(globalThis.axios.post).toHaveBeenCalledWith(
+            '/Transaction/Archive?id=42&transactionId=transaction%203',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
+        );
+    });
+
+    it('initializes actions in the budget card action area', async () => {
+        globalThis.Toast = { fire: vi.fn() };
+        const card = document.createElement('div');
+        card.dataset.budgetCardActions = '';
+        card.innerHTML = '<button type="button" data-budget-action="delete" data-budget-action-blocked-message="Unavailable"></button>';
+        document.body.appendChild(card);
+        const container = document.querySelector('[data-budget-actions]');
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+
+        card.querySelector('button').click();
+
+        expect(globalThis.Toast.fire).toHaveBeenCalledWith({ icon: 'error', titleText: 'Unavailable' });
+    });
+
+    it('disables submission when the transaction form has no available accounts', async () => {
+        globalThis.axios = {
+            get: vi.fn().mockResolvedValue({ data: '<div data-transaction-form><p data-transaction-no-accounts>No accounts</p></div>' }),
+            post: vi.fn()
+        };
+        const container = document.querySelector('[data-budget-actions]');
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+        const modal = document.querySelector('.js-budget-action-form-modal');
+        const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, { once: true }));
+
+        container.querySelector('[data-budget-action="rename"]').click();
+        await shown;
+
+        const save = modal.querySelector('.js-budget-action-form-submit');
+        expect(save.disabled).toBe(true);
+        save.click();
+        expect(axios.post).not.toHaveBeenCalled();
+    });
+
+    it('renders plain confirmation text as text and blocks unavailable actions', async () => {
+        globalThis.Toast = { fire: vi.fn() };
+        globalThis.axios = { post: vi.fn() };
+        const container = document.querySelector('[data-budget-actions]');
+        const confirmation = container.querySelector('[data-budget-action="lock"]');
+        confirmation.setAttribute('data-budget-action-confirmation-text', '<em>Confirm?</em>');
+        const blocked = document.createElement('button');
+        blocked.dataset.budgetAction = 'delete';
+        blocked.dataset.budgetActionBlockedMessage = 'Action unavailable';
+        container.append(blocked);
+        await loadScript('budget-actions.js');
+
+        confirmation.click();
+        const body = document.querySelector('.js-budget-action-confirm-modal .modal-body');
+        expect(body.textContent).toBe('<em>Confirm?</em>');
+        expect(body.querySelector('em')).toBeNull();
+
+        blocked.click();
+        expect(Toast.fire).toHaveBeenCalledWith({ icon: 'error', titleText: 'Action unavailable' });
+        expect(axios.post).not.toHaveBeenCalled();
+    });
+
     it('does nothing when no budget actions container exists', async () => {
         document.body.innerHTML = '';
 
@@ -1552,6 +1751,8 @@ describe('budget-actions.js', () => {
     });
 
     it('looks up and appends a confirmed budget sharing recipient safely', async () => {
+        const reload = vi.fn();
+        vi.stubGlobal('location', { reload });
         const container = document.querySelector('[data-budget-actions]');
         const button = container.querySelector('.fa-users').closest('button');
         button.dataset.budgetAction = 'share';
@@ -1619,6 +1820,7 @@ describe('budget-actions.js', () => {
         expect(formData).toContain('Accesses%5B0%5D.UserId=target-id');
         expect(formData).toContain('Accesses%5B0%5D.Edit=true');
         expect(formData).toContain('Accesses%5B0%5D.IsRemoved=false');
+        expect(reload).toHaveBeenCalledOnce();
         expect(globalThis.axios.get).toHaveBeenLastCalledWith('/Budget/FindShareUser', {
             params: { email: 'sam@example.test', budgetId: '42' }
         });
@@ -2648,6 +2850,37 @@ describe('budget-actions.js', () => {
         actionButton.click();
 
         expect(globalThis.axios.post).not.toHaveBeenCalled();
+    });
+
+    it('posts category actions with their category id and keeps cancel as the default focus', async () => {
+        globalThis.axios = {
+            post: vi.fn().mockResolvedValue({ data: { success: true } })
+        };
+        vi.stubGlobal('location', { reload: vi.fn() });
+
+        const container = document.querySelector('[data-budget-actions]');
+        const category = document.createElement('div');
+        category.dataset.categoryId = 'category 7';
+        category.innerHTML = '<button type="button" data-budget-action="dissociate-category" data-budget-action-confirm data-budget-action-confirm-title="Dissocier" data-budget-action-confirmation="Confirmer"></button>';
+        category.querySelector('button').dataset.budgetActionPostUrl = '/Budget/Dissociate';
+        container.appendChild(category);
+        setDimensions(container, 700);
+        await loadScript('budget-actions.js');
+
+        const modal = document.querySelector('.js-budget-action-confirm-modal');
+        const shown = new Promise(resolve => modal.addEventListener('shown.bs.modal', resolve, { once: true }));
+        category.querySelector('button').click();
+        await shown;
+
+        expect(document.activeElement).toBe(modal.querySelector('.js-budget-action-confirm-cancel'));
+        modal.querySelector('.js-budget-action-confirm').click();
+
+        await vi.waitFor(() => expect(globalThis.axios.post).toHaveBeenCalledTimes(1));
+        expect(globalThis.axios.post).toHaveBeenCalledWith(
+            '/Budget/Dissociate?id=42&categoryId=category%207',
+            null,
+            { headers: { 'XSRF-TOKEN': 'budget-token' } }
+        );
     });
 
     it('displays action errors returned by the server', async () => {

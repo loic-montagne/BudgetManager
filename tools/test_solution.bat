@@ -21,12 +21,14 @@ rem Autres options :
 rem   --all       execute explicitement tous les tests
 rem   --with-browser   prepare et active les tests Chromium
 rem   --no-open   n'ouvre pas le rapport HTML .NET
+rem   --verbose   affiche toute la sortie des commandes de test
 rem   --help      affiche l'aide
 rem
 rem Exemples :
 rem   tools\test_solution.bat
 rem   tools\test_solution.bat --js
 rem   tools\test_solution.bat --web --js --no-open
+rem   tools\test_solution.bat --infrastructure --verbose
 rem   tools\test_solution.bat --domain --application
 rem   tools\test_solution.bat --with-browser --no-open
 rem ============================================================================
@@ -51,6 +53,8 @@ set "JS_COVERAGE_DIR=%JS_TEST_DIR%\coverage"
 
 set "CONFIGURATION=Debug"
 set "OPEN_REPORT=1"
+set "SHOW_FULL_OUTPUT=0"
+set "TEST_LOG_FILE=%TEMP%\BudgetManager-test_solution-%RANDOM%-%RANDOM%.log"
 
 set "RUN_DOMAIN=0"
 set "RUN_APPLICATION=0"
@@ -113,6 +117,11 @@ if /I "%~1"=="--with-browser" (
     shift
     goto parse_args
 )
+if /I "%~1"=="--verbose" (
+    set "SHOW_FULL_OUTPUT=1"
+    shift
+    goto parse_args
+)
 if /I "%~1"=="--help" goto show_help
 if /I "%~1"=="-h" goto show_help
 if /I "%~1"=="/?" goto show_help
@@ -143,6 +152,7 @@ echo BudgetManager - Tests et couverture
 echo ============================================================
 echo Racine        : %ROOT_DIR%
 echo Configuration : %CONFIGURATION%
+if "%SHOW_FULL_OUTPUT%"=="1" ( echo Sortie         : complete ) else ( echo Sortie         : resumee ^(--verbose pour tout afficher^) )
 echo.
 echo Groupes selectionnes :
 if "%RUN_DOMAIN%"=="1" ( echo   [X] Domain ) else ( echo   [ ] Domain )
@@ -272,15 +282,21 @@ if "%RUN_JS%"=="1" (
     echo [TEST] JavaScript et couverture...
 
     pushd "%JS_TEST_DIR%"
-    call npm.cmd run test:coverage
+    if "%SHOW_FULL_OUTPUT%"=="1" (
+        call npm.cmd run test:coverage
+    ) else (
+        call npm.cmd run test:coverage > "%TEST_LOG_FILE%" 2>&1
+    )
     set "NPM_TEST_EXIT=!ERRORLEVEL!"
     popd
 
     if not "!NPM_TEST_EXIT!"=="0" (
         echo.
         echo [ERREUR] Un ou plusieurs tests JavaScript ont echoue.
+        if "%SHOW_FULL_OUTPUT%"=="0" if exist "%TEST_LOG_FILE%" type "%TEST_LOG_FILE%"
         exit /b 1
     )
+    if "%SHOW_FULL_OUTPUT%"=="0" echo [OK] Tests JavaScript et couverture termines. Utilisez --verbose pour afficher tous les logs.
 
 )
 
@@ -404,23 +420,38 @@ set "TEST_PROJECT=%~2"
 echo.
 echo [TEST] %TEST_GROUP% .NET et couverture...
 
-dotnet test "%TEST_PROJECT%" ^
-    --configuration "%CONFIGURATION%" ^
-    --no-restore ^
-    --results-directory "%TEST_RESULTS_DIR%" ^
-    -- ^
-    --report-xunit-trx ^
-    --coverlet ^
-    --coverlet-output-format cobertura ^
-    --coverlet-include "[BudgetManager.*]*"
+if "%SHOW_FULL_OUTPUT%"=="1" (
+    dotnet test "%TEST_PROJECT%" ^
+        --configuration "%CONFIGURATION%" ^
+        --no-restore ^
+        --results-directory "%TEST_RESULTS_DIR%" ^
+        -- ^
+        --report-xunit-trx ^
+        --coverlet ^
+        --coverlet-output-format cobertura ^
+        --coverlet-include "[BudgetManager.*]*"
+) else (
+    dotnet test "%TEST_PROJECT%" ^
+        --configuration "%CONFIGURATION%" ^
+        --no-restore ^
+        --results-directory "%TEST_RESULTS_DIR%" ^
+        -- ^
+        --report-xunit-trx ^
+        --coverlet ^
+        --coverlet-output-format cobertura ^
+        --coverlet-include "[BudgetManager.*]*" > "%TEST_LOG_FILE%" 2>&1
+)
+set "DOTNET_TEST_EXIT=!ERRORLEVEL!"
 
-if errorlevel 1 (
+if not "!DOTNET_TEST_EXIT!"=="0" (
     echo.
     echo [ERREUR] La compilation ou un ou plusieurs tests %TEST_GROUP% ont echoue.
+    if "%SHOW_FULL_OUTPUT%"=="0" if exist "%TEST_LOG_FILE%" type "%TEST_LOG_FILE%"
     echo Resultats disponibles :
     echo   %TEST_RESULTS_DIR%
     exit /b 1
 )
+if "%SHOW_FULL_OUTPUT%"=="0" echo [OK] Tests %TEST_GROUP% termines. Utilisez --verbose pour afficher tous les logs.
 
 exit /b 0
 
@@ -444,11 +475,13 @@ echo.
 echo Options :
 echo   --with-browser    preparer Chromium et activer les tests Infrastructure du navigateur
 echo   --no-open         ne pas ouvrir le rapport HTML .NET
+echo   --verbose         afficher toute la sortie des commandes de test
 echo   --help            afficher cette aide
 echo.
 echo Exemples :
 echo   tools\test_solution.bat --js
 echo   tools\test_solution.bat --web --js --no-open
+echo   tools\test_solution.bat --infrastructure --verbose
 echo   tools\test_solution.bat --domain --application
 echo   tools\test_solution.bat --with-browser --no-open
 echo.

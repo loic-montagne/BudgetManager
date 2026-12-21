@@ -401,6 +401,10 @@ tests\BudgetManager.Web.JsTests\coverage\index.html
 
 Le rapport HTML consolidé généré par ReportGenerator reste celui de la couverture .NET ; la couverture JavaScript est produite séparément par Vitest/V8. `test_solution.bat` vérifie également que le résumé Vitest contient bien des lignes instrumentées afin d'éviter qu'une exécution à 0 % due à un problème d'instrumentation soit considérée comme valide.
 
+La console affiche un résumé par défaut. Utilisez `--verbose` pour afficher les
+logs complets des tests, dont ceux de Docker et SQL Server. En cas d'échec,
+`test_solution.bat` affiche automatiquement les logs de la commande concernée.
+
 ## Parcours navigateur
 
 Les parcours Playwright utilisent le démarrage ASP.NET Core réel, les ressources LibMan et la base SQL Server isolée des tests Infrastructure. Chromium vérifie le filtrage des comptes par banque, le tri par IBAN, la pagination, l’association de catégories et la correction d’un nom de budget déjà utilisé. Le workflow CI restaure LibMan et installe Chromium avant d’activer ces parcours.

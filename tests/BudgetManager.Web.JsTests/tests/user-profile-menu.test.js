@@ -60,6 +60,22 @@ describe('user-profile-menu.js', () => {
         expect(menu.hidden).toBe(false);
     });
 
+    it('keeps the menu open for other keys and ignores Escape while already closed', async () => {
+        const toggle = document.querySelector('.user-profile-menu-toggle');
+        const menu = document.querySelector('.user-profile-menu');
+        const focus = vi.spyOn(toggle, 'focus');
+
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        expect(menu.hidden).toBe(true);
+        expect(focus).not.toHaveBeenCalled();
+
+        toggle.click();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+        expect(menu.hidden).toBe(false);
+        expect(focus).not.toHaveBeenCalled();
+    });
+
 
     it('does nothing when toggle or menu is missing', async () => {
         document.body.innerHTML = '<div class="user-profile-menu-container"><div class="user-profile-menu"></div></div>';

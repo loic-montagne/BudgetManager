@@ -51,6 +51,20 @@ describe('account-manager.js', () => {
         expect(data.banksIds).toBe('');
     });
 
+    it('treats a missing bank selection as no selected banks', () => {
+        const originalVal = $.fn.val;
+        const value = vi.spyOn($.fn, 'val').mockImplementation(function (...args) {
+            if (this.is('.js-account-bank-filter') && args.length === 0) return null;
+            return originalVal.apply(this, args);
+        });
+        const data = {};
+
+        options.ajaxData(data);
+
+        expect(data).toEqual({ isClosed: 'open', banksIds: '' });
+        value.mockRestore();
+    });
+
     it('renders account state and every button state', () => {
         expect(options.columns[1].render('1')).toContain('fa-check');
         expect(options.columns[1].render('0')).toBe('');

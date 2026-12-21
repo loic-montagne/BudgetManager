@@ -138,6 +138,10 @@ For each excluded project, the script skips `src\<Project>` and its correspondin
 - For .NET groups, the script replaces `tests_results`, restores NuGet and LibMan, builds and runs selected tests and merges Cobertura reports with ReportGenerator. It installs ReportGenerator if needed and opens the HTML report unless you pass `--no-open`.
 - For JavaScript, it replaces the Vitest report, restores dependencies with `npm ci`, runs tests and checks V8 coverage.
 
+Test output is summarized by default to keep the console readable. Full logs are
+shown automatically if a test command fails. Pass `--verbose` to display all
+test output while it runs, including Docker and SQL Server logs.
+
 Run the full suite with the default settings.
 
 ```bat
@@ -154,6 +158,12 @@ With Docker running, include Chromium scenarios in the consolidated report.
 
 ```bat
 tools\test_solution.bat --with-browser --no-open
+```
+
+To display the full test output, use `--verbose`:
+
+```bat
+tools\test_solution.bat --infrastructure --verbose
 ```
 
 The script uses the usual LibMan restore, builds the Infrastructure project, prepares Chromium with Playwright and enables browser tests. With selectors, this option adds Infrastructure to the selected groups.

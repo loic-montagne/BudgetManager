@@ -185,6 +185,20 @@ public sealed class TransactionValidatorRegressionTests
     }
 
     [Fact]
+    public async Task CreateTransactionValidator_WhenInternalTransferHasNoDestinationOrBankTransferMethod_ReturnsExpectedErrors()
+    {
+        var fixture = CreateCreateFixture();
+        var command = fixture.Command with { Type = TransactionType.Transfer };
+
+        var result = await fixture.Validator.TestValidateAsync(command, cancellationToken: fixture.CancellationToken);
+
+        result.ShouldHaveValidationErrorFor(x => x.Method)
+            .WithErrorCode(ErrorCodes.TransactionMethodInvalid);
+        result.ShouldHaveValidationErrorFor(x => x.TransferAccountId)
+            .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired);
+    }
+
+    [Fact]
     public async Task UpdateTransactionValidator_WhenNameAlreadyExists_ReturnsExpectedError()
     {
         var fixture = CreateUpdateFixture();
@@ -259,6 +273,20 @@ public sealed class TransactionValidatorRegressionTests
             .ShouldHaveValidationErrorFor(x => x.TransferAccountId)
             .WithErrorCode(ErrorCodes.TransactionTransferAccountEqualToAccount)
             .WithErrorMessage("TransferAccountId cannot be equal to AccountId.");
+    }
+
+    [Fact]
+    public async Task UpdateTransactionValidator_WhenInternalTransferHasNoDestinationOrBankTransferMethod_ReturnsExpectedErrors()
+    {
+        var fixture = CreateUpdateFixtureForInternalTransfer();
+        var command = fixture.Command with { Method = PaymentMethod.Cash, TransferAccountId = null };
+
+        var result = await fixture.Validator.TestValidateAsync(command, cancellationToken: fixture.CancellationToken);
+
+        result.ShouldHaveValidationErrorFor(x => x.Method)
+            .WithErrorCode(ErrorCodes.TransactionMethodInvalid);
+        result.ShouldHaveValidationErrorFor(x => x.TransferAccountId)
+            .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired);
     }
 
     [Theory]
@@ -519,6 +547,38 @@ public sealed class TransactionValidatorRegressionTests
             transaction,
             transferAccountId,
             cancellationToken);
+    }
+
+    private static UpdateFixture CreateUpdateFixtureForInternalTransfer()
+    {
+        var fixture = CreateUpdateFixture(PaymentMethod.BankTransfer);
+        var owner = Guid.NewGuid();
+        var category = BudgetCategory.Create("Internal transfer category", "Description");
+        var budget = Budget.Create("Internal transfer budget", owner);
+        budget.AssociateCategory(category.Id, owner);
+        var sourceAccountId = Guid.NewGuid();
+        var destinationAccountId = Guid.NewGuid();
+        var transfer = budget.AddTransaction(category.Id, sourceAccountId, "Internal transfer",
+            TransactionType.Transfer, 10m, PaymentMethod.BankTransfer, destinationAccountId, owner);
+
+        fixture.BudgetContext.GetAsync(budget.Id, fixture.CancellationToken).Returns(budget);
+        fixture.BudgetContext.ExistsAsync(budget.Id, fixture.CancellationToken).Returns(true);
+        fixture.BudgetContext.IsEditableAsync(budget.Id, fixture.CancellationToken).Returns(BudgetEditableStatus.Editable);
+        fixture.TransactionContext.ExistsAsync(transfer.Id, fixture.CancellationToken).Returns(true);
+        fixture.TransactionContext.GetAsync(transfer.Id, fixture.CancellationToken).Returns(transfer);
+        fixture.AccountContext.ExistsAsync(destinationAccountId, fixture.CancellationToken).Returns(true);
+        fixture.AccountContext.IsOpenedAsync(destinationAccountId, fixture.CancellationToken).Returns(true);
+        fixture.TransactionRepository.IsNameUniqueAsync(Arg.Any<string>(), budget.Id, category.Id, transfer.Id,
+            fixture.CancellationToken).Returns(true);
+
+        return fixture with
+        {
+            Command = new UpdateTransactionCommand(budget.Id, transfer.Id, "Updated transfer", 20m,
+                PaymentMethod.BankTransfer, destinationAccountId),
+            BudgetId = budget.Id,
+            Transaction = transfer,
+            TransferAccountId = destinationAccountId
+        };
     }
 
     private sealed record CreateFixture(

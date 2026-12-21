@@ -293,6 +293,10 @@ tests\BudgetManager.Web.JsTests\coverage\index.html
 
 ReportGenerator consolidates .NET coverage separately from Vitest/V8. `test_solution.bat` checks that the Vitest summary contains instrumented lines so instrumentation failures cannot pass as valid zero-coverage runs.
 
+The console shows a summary by default. Use `--verbose` to display full test
+logs, including Docker and SQL Server output. If a test command fails,
+`test_solution.bat` prints that command's full logs automatically.
+
 ## Browser workflows
 
 Playwright uses real ASP.NET Core startup, LibMan assets and the isolated Infrastructure SQL Server database. Chromium checks account filtering by bank, IBAN sorting, pagination, category association and correction of a duplicate budget name. CI restores LibMan and installs Chromium before enabling these scenarios.

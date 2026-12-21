@@ -758,9 +758,16 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await form.Locator("[name='Name']").FillAsync("Internal transfer");
         await form.Locator("[name='Amount']").FillAsync("15");
         await source.SelectOptionAsync(account.Id.ToString());
+        var previousMethod = await form.Locator("[name='Method']").InputValueAsync();
         await form.Locator("[name='Type']").SelectOptionAsync(((int)TransactionType.Transfer).ToString());
         await Expect(form.Locator("[name='Method']")).ToBeHiddenAsync();
         await Expect(destination).ToBeVisibleAsync();
+        await form.Locator("[name='Type']").SelectOptionAsync(((int)TransactionType.Expense).ToString());
+        await Expect(form.Locator("[name='Method']")).ToBeVisibleAsync();
+        await Expect(form.Locator("[name='Method']")).ToHaveValueAsync(previousMethod);
+        await Expect(destination).ToBeHiddenAsync();
+        await form.Locator("[name='Type']").SelectOptionAsync(((int)TransactionType.Transfer).ToString());
+        await Expect(form.Locator("[name='Method']")).ToBeHiddenAsync();
         var selectAccountLabel = await form.GetAttributeAsync("data-select-account-label");
         Assert.False(string.IsNullOrWhiteSpace(selectAccountLabel));
         await Expect(destination.Locator("option[value='']")).ToHaveTextAsync(selectAccountLabel);

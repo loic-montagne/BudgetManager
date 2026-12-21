@@ -219,6 +219,17 @@ describe('entity-manager.js', () => {
         ).toBe(false);
     });
 
+    it('allows omitted ajax and column definitions', () => {
+        initialize({ ajaxData: undefined, columnDefs: undefined });
+
+        const data = { unchanged: true };
+        expect(() => config.ajax.data(data)).not.toThrow();
+        expect(data).toEqual({ unchanged: true });
+        expect(config.columnDefs).toEqual([
+            { targets: '_all', orderSequence: ['asc', 'desc'] }
+        ]);
+    });
+
     it('does not render a colon when a hidden responsive column has no title', () => {
         initialize();
 
@@ -293,6 +304,16 @@ describe('entity-manager.js', () => {
         expect(log).toHaveBeenCalledWith(error);
 
         log.mockRestore();
+    });
+
+    it('shows a generic error toast when a request rejects without an error object', async () => {
+        axios.get.mockRejectedValue(undefined);
+        initialize();
+
+        $('.js-entity-add').trigger('click');
+        await flush();
+
+        expect(Toast.fire).toHaveBeenCalledWith({ icon: 'error', title: 'Error' });
     });
 
     it('saves successfully, restores disabled inputs and redraws the table', async () => {
@@ -544,6 +565,18 @@ describe('entity-manager.js', () => {
         expect($('.js-entity-confirm-cancel').prop('disabled')).toBe(false);
 
         log.mockRestore();
+    });
+
+    it('reports confirmation failures with neither a message nor invalid controls', async () => {
+        axios.post.mockResolvedValue({ data: { success: false } });
+        initialize();
+        table.showConfirmation('/custom', 'T', 'C', 'Done');
+
+        $('.js-entity-confirm').trigger('click');
+        await flush();
+
+        expect(Toast.fire).toHaveBeenCalledWith({ icon: 'error', title: '' });
+        expect($('.js-entity-confirm-modal').data('modalAction')).toBe('hide');
     });
 
     it('clears a pending confirmation when cancel is clicked', () => {

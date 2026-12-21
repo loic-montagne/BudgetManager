@@ -99,6 +99,22 @@ public sealed class ProgramTests
         Assert.Equal("/Identity/Account/AccessDenied", options.AccessDeniedPath.Value);
     }
 
+    [Theory]
+    [InlineData("/Identity/Account/ActivateAccountConfirmation")]
+    [InlineData("/Identity/Account/ForgotPasswordConfirmation")]
+    [InlineData("/Identity/Account/Lockout")]
+    [InlineData("/Identity/Account/ResetPasswordConfirmation")]
+    public async Task IdentityConfirmationPages_RenderForAnonymousUsers(string path)
+    {
+        await using var factory = new StartupWebFactory();
+        using var client = CreateClient(factory);
+
+        using var response = await client.GetAsync(path, TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("<body", await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task Localization_UsesTheSharedResourcesForValidation()
     {

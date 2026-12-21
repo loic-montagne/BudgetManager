@@ -312,9 +312,13 @@ tools\test_solution.bat --infrastructure --no-open
 tools\test_solution.bat --web --no-open
 tools\test_solution.bat --js --no-open
 tools\test_solution.bat --web --js --no-open
+tools\test_solution.bat --infrastructure --verbose
 ```
 
 Sans sélecteur de groupe, `test_solution.bat` exécute l'ensemble des groupes de tests, hors analyse de mutation.
+
+La sortie est résumée par défaut; `--verbose` affiche tous les logs des tests.
+En cas d'échec, les logs complets de la commande concernée sont affichés.
 
 Consulter la documentation et les scripts eux-mêmes pour vérifier les options disponibles.
 
