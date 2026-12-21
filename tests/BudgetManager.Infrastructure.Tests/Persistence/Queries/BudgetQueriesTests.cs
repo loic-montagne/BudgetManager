@@ -349,8 +349,8 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
         Assert.NotNull(result);
         var operations = result.BankOperations.ToDictionary(
             operation => (operation.Method, operation.OriginAccount?.Id, operation.DestinationAccount?.Id));
-        Assert.Equal(8, operations.Count);
-        Assert.Equal(120m, operations[(PaymentMethod.BankTransfer, null, account.Id)].SignedAmount);
+        Assert.Equal(7, operations.Count);
+        Assert.DoesNotContain((PaymentMethod.BankTransfer, (Guid?)null, (Guid?)account.Id), operations.Keys);
         Assert.Equal(-45m, operations[(PaymentMethod.BankTransfer, account.Id, null)].SignedAmount);
         var savingsOperation = operations[(PaymentMethod.BankTransfer, account.Id, savings.Id)];
         Assert.Equal(-100m, savingsOperation.SignedAmount);

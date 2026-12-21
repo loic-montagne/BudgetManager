@@ -113,7 +113,7 @@ The budget page shows expenses, income and balances for the budget and for each 
 - Reorder categories across the budget or transactions within their category using the drag handle or arrow keys while the handle has focus. The new order is saved automatically. A rejected save restores the previous order.
 - The transaction menu offers editing and confirmed deletion on editable budgets, and read-only details on locked budgets. Both the edit and details forms show creation and last-update timestamps and authors.
 - Select **External account** as the second account for a transfer involving a third party. The registered account receives the money for income and sends it for an expense.
-- **Bank operations** appear below the categories when at least one group exists. Each line shows the payment method badge, account or account pair, contributing transactions and signed net amount. The block labels cash as **Cash withdrawal**. See [the calculation rules](infrastructure.md#query-services).
+- **Bank operations** appear below the categories when at least one group exists. Each line shows the payment method badge, account or account pair, contributing transactions and signed net amount. Incoming external transfers appear in the category and budget income. Outgoing external transfers also appear in the operation list, which labels cash as **Cash withdrawal**. See [the calculation rules](infrastructure.md#query-services).
 
 # Web layer tests
 

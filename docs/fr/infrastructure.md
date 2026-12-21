@@ -52,7 +52,7 @@ Ils retournent directement les DTO attendus par l'application.
 
 Ils utilisent systématiquement `AsNoTracking()`.
 
-`BudgetQueries.GetByIdAsync` lit les transactions dans leur ordre d'affichage enregistré pour chaque catégorie et en déduit les opérations bancaires. Le regroupement couvre toutes les catégories et utilise le moyen de paiement, l'identifiant du compte d'origine et celui du compte de destination. Les montants signés du groupe sont additionnés. Un groupe peut avoir un montant net nul. Pour un virement externe entrant, l'origine est absente et le compte enregistré est la destination. Pour un virement externe sortant, le compte enregistré est l'origine et la destination est absente.
+`BudgetQueries.GetByIdAsync` lit les transactions dans leur ordre d'affichage enregistré pour chaque catégorie et déduit les opérations bancaires des transactions dont le compte d'origine est enregistré. Le regroupement couvre toutes les catégories et utilise le moyen de paiement, l'identifiant du compte d'origine et celui du compte de destination. Les montants signés du groupe sont additionnés. Un groupe peut avoir un montant net nul. Les virements externes entrants contribuent aux entrées du budget et sont exclus de ces groupes. Les virements externes sortants sont regroupés selon leur compte d'origine enregistré et leur destination absente.
 
 ---
 

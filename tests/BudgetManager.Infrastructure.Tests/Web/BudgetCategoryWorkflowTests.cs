@@ -769,7 +769,9 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
 
         await page.GotoAsync(url.ToString());
         var operations = page.Locator(".budget-bank-operation");
-        await Expect(operations.Filter(new() { HasText = "External income" })).ToContainTextAsync("External account → Current Account");
+        await Expect(card.Locator(".budget-transaction").Filter(new() { HasText = "External income" }))
+            .ToContainTextAsync("External account → Current Account");
+        await Expect(operations.Filter(new() { HasText = "External income" })).ToHaveCountAsync(0);
         await Expect(operations.Filter(new() { HasText = "External expense" })).ToContainTextAsync("Current Account → External account");
 
         var outgoing = card.Locator(".budget-transaction").Filter(new() { HasText = "External expense" });
@@ -1070,6 +1072,25 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
             $"/Budget/Index/{budget.Id}?culture=fr-FR&ui-culture=fr-FR", TestContext.Current.CancellationToken));
         Assert.Matches(@"class=""budget-bank-operation-method"">\s*Retrait\s*</span>", frenchHtml);
         Assert.Contains("· Espèces", frenchHtml);
+    }
+
+    [Fact]
+    public async Task Index_WhenBudgetOnlyHasAnExternalIncomingTransfer_HidesTheBankOperationsBlock()
+    {
+        var (owner, budget, _, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var salary = Assert.Single(budget.Transactions);
+        budget.ChangeTransactionMethod(salary.Id, PaymentMethod.BankTransfer, null, owner.Id);
+        var token = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(token);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync(
+            $"/Budget/Index/{budget.Id}?culture=en-US&ui-culture=en-US", token));
+
+        Assert.Contains("External account → Current Account", html);
+        Assert.Contains("class=\"budget-income\">€2,500.00", html);
+        Assert.DoesNotContain("id=\"budget-bank-operations-title\"", html);
     }
 
     [Fact]

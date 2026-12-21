@@ -280,7 +280,7 @@ La page du budget est terminée pour le périmètre convenu. Sa présentation vi
 - [x] Réorganisation des catégories par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
 - [x] Corbeille sur chaque catégorie d'un budget modifiable. Elle ouvre une confirmation si la catégorie est vide ou explique pourquoi le retrait est bloqué si elle contient des transactions.
 - [x] Ajout d'une transaction depuis la carte de sa catégorie.
-- [x] Présentation des opérations bancaires déduites des transactions, par moyen de paiement et couple de comptes, avec leur montant net signé.
+- [x] Présentation des opérations bancaires déduites des transactions, par moyen de paiement et couple de comptes, avec leur montant net signé. Les virements reçus d’un compte externe sont exclus de ce bloc.
 
 Les actions sur les transactions sont détaillées dans la section suivante. Le [guide Web](../fr/web.md#page-du-budget) décrit l'utilisation de la page.
 

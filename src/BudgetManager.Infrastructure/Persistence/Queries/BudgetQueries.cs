@@ -267,6 +267,7 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
         {
             RowVersion = budget.Budget.RowVersion,
             BankOperations = [.. transactions
+                .Where(transaction => transaction.OriginAccount is not null)
                 .GroupBy(transaction => new { transaction.Method, OriginId = transaction.OriginAccount?.Id, DestinationId = transaction.DestinationAccount?.Id })
                 .Select(group =>
                 {

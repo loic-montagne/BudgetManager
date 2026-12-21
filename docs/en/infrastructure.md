@@ -26,7 +26,7 @@ Repositories implement the interfaces defined in `BudgetManager.Application`. Th
 
 Query services use LINQ projections to return the DTOs Application expects. They always use `AsNoTracking()`.
 
-`BudgetQueries.GetByIdAsync` reads each category's transactions in their persisted display order and derives the bank operations from those transactions. It groups across categories by payment method, origin account ID and destination account ID, then sums the signed amounts. A group can have a zero net amount. For an incoming external transfer, the origin is absent and the registered account is the destination. For an outgoing external transfer, the registered account is the origin and the destination is absent.
+`BudgetQueries.GetByIdAsync` reads each category's transactions in their persisted display order and derives the bank operations from transactions with a registered origin account. It groups across categories by payment method, origin account ID and destination account ID, then sums the signed amounts. A group can have a zero net amount. Incoming external transfers contribute to budget income and are excluded from these groups. Outgoing external transfers are grouped by their registered origin account and absent destination.
 
 # Concurrency
 

@@ -173,7 +173,7 @@ La page affiche les dépenses, les entrées et le solde du budget et de chaque c
 - Les poignées permettent de réordonner les catégories dans le budget et les transactions dans leur catégorie, par glisser-déposer ou avec les flèches du clavier. L'ordre est sauvegardé automatiquement. Un refus rétablit l'ordre précédent.
 - Le menu d'une transaction propose la modification et la suppression avec confirmation dans un budget modifiable, et la consultation en lecture seule dans un budget verrouillé. Les modales de consultation et de modification affichent les dates et auteurs de création et de dernière modification.
 - Pour un virement impliquant un tiers, sélectionner **Compte externe** comme second compte. Le compte enregistré reçoit l'argent pour une entrée et l'envoie pour une dépense.
-- Le bloc **Opérations bancaires réalisées** apparaît sous les catégories dès qu'il existe un regroupement. Chaque ligne affiche le moyen de paiement en pastille, le ou les comptes, les transactions contributrices et le montant net signé. Le bloc affiche **Retrait** pour les espèces. Voir les [règles de calcul](infrastructure.md#query-services).
+- Le bloc **Opérations bancaires réalisées** apparaît sous les catégories dès qu'il existe un regroupement. Chaque ligne affiche le moyen de paiement en pastille, le ou les comptes, les transactions contributrices et le montant net signé. Les virements externes entrants figurent dans leur catégorie et dans les entrées du budget. Les virements externes sortants figurent aussi dans le bloc, qui affiche **Retrait** pour les espèces. Voir les [règles de calcul](infrastructure.md#query-services).
 
 ---
 
