@@ -77,6 +77,24 @@ public sealed class ControllerMutationTests
         await sender.Received(1).Send(new UpdateBudgetCommand(id, "Renamed"), TestContext.Current.CancellationToken);
     }
 
+    [Fact]
+    public async Task BudgetUpdate_WhenConcurrencyChanges_ReturnsConflictResponse()
+    {
+        var sender = Substitute.For<ISender>();
+        var localizer = Localizer();
+        localizer["Error.Concurrency"].Returns(new LocalizedString("Error.Concurrency", "Budget changed"));
+        sender.Send(Arg.Any<BudgetManager.Application.Abstractions.Messaging.ICommand>(), TestContext.Current.CancellationToken)
+            .Returns(Task.FromException(new ConcurrencyException("stale", new InvalidOperationException("stale"))));
+        var controller = Attach(new BudgetController(sender, localizer, Errors()));
+
+        var result = await controller.Update(new BudgetFormModel { Id = Guid.NewGuid(), Name = "Renamed" });
+
+        var response = Assert.IsType<JsonResult>(result).Value!;
+        Assert.False((bool)response.GetType().GetProperty("Success")!.GetValue(response)!);
+        Assert.Empty((object[])response.GetType().GetProperty("InvalidControls")!.GetValue(response)!);
+        Assert.Equal("Budget changed", response.GetType().GetProperty("Error")!.GetValue(response));
+    }
+
     [Theory]
     [InlineData("NormalizedEmail", "Email")]
     [InlineData("PhoneNumberE164", "PhoneNumber")]

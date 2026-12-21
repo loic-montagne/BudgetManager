@@ -81,11 +81,15 @@ public sealed class BudgetTransferBrowserTests(SqlServerFixture fixture) : Infra
         await page.GotoAsync(new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}").ToString());
         var transfer = page.Locator("[data-budget-action='transfer-ownership']");
         var modal = page.Locator(".js-budget-action-form-modal");
+        var transferModalShown = WaitForModalShownAsync(modal);
         await transfer.ClickAsync();
+        await transferModalShown;
         await Expect(modal).ToContainTextAsync(ownerTitle);
         await modal.Locator(".js-budget-action-form-cancel").ClickAsync();
         await Expect(modal).ToBeHiddenAsync();
+        var sharingModalShown = WaitForModalShownAsync(modal);
         await page.Locator("[data-budget-action='share']").ClickAsync();
+        await sharingModalShown;
         await Expect(modal.Locator("#sharing-add-title")).ToHaveTextAsync(addTitle);
         await modal.Locator(".js-share-remove").ClickAsync();
         var email = modal.Locator(".js-share-email");
@@ -96,7 +100,9 @@ public sealed class BudgetTransferBrowserTests(SqlServerFixture fixture) : Infra
         await modal.Locator(".js-budget-action-form-submit").ClickAsync();
         await Expect(modal).ToBeHiddenAsync();
         await page.WaitForLoadStateAsync();
+        transferModalShown = WaitForModalShownAsync(modal);
         await transfer.ClickAsync();
+        await transferModalShown;
         await Expect(modal.Locator(".js-transfer-member")).ToHaveCountAsync(1);
         await Expect(modal.Locator(".js-transfer-member")).ToHaveValueAsync(target.Id.ToString());
         await using var verification = CreateContext();
@@ -104,6 +110,9 @@ public sealed class BudgetTransferBrowserTests(SqlServerFixture fixture) : Infra
         Assert.DoesNotContain(accesses, x => x.UserId == member.Id);
         Assert.Contains(Permission.Edit, Assert.Single(accesses, x => x.UserId == target.Id).GetPermissions());
     }
+
+    private static Task<bool> WaitForModalShownAsync(ILocator modal)
+        => modal.EvaluateAsync<bool>("element => new Promise(resolve => element.addEventListener('shown.bs.modal', () => resolve(true), { once: true }))");
 
     [Theory(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 to run Chromium.", SkipUnless = nameof(BrowserTestsEnabled))]
     [InlineData(1600)]

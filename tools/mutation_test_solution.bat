@@ -45,7 +45,7 @@ if /i "%LAYER%"=="Infrastructure" (
     cd /d "tests\BudgetManager.%LAYER%.Tests" || goto :failure
 )
 echo [TEST] Mutations du projet BudgetManager.%LAYER%...
-dotnet tool run dotnet-stryker -- --output "../../mutation_results/%REPORT_DIR%" --skip-version-check --break-on-initial-test-failure
+dotnet tool run dotnet-stryker -- --output "../../mutation_results/%REPORT_DIR%" --skip-version-check --break-on-initial-test-failure --threshold-high 95 --threshold-low 95 --break-at 95
 set "RESULT=%ERRORLEVEL%"
 popd
 exit /b %RESULT%
@@ -64,4 +64,5 @@ exit /b 2
 echo Usage : tools\mutation_test_solution.bat [--domain ^| --application ^| --infrastructure ^| --web ^| --check ^| --help]
 echo Sans argument, analyse la couche Domain.
 echo --check restaure et verifie Stryker.NET sans lancer les mutations.
+echo Chaque analyse echoue si le score de mutation est inferieur a 95 pourcent.
 exit /b 0

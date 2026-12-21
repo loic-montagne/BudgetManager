@@ -41,6 +41,18 @@ public sealed class IdentityBehaviorTests
     }
 
     [Fact]
+    public void ActivateAccount_OnGetWithMalformedCode_ReturnsLocalizedBadRequest()
+    {
+        var localizer = Localizer();
+        localizer["Error.ActivationCodeRequired"].Returns(new LocalizedString("Error.ActivationCodeRequired", "Code required"));
+        var model = new ActivateAccountModel(UserManager(), Substitute.For<ISender>(), localizer, Substitute.For<BudgetManager.Web.Services.IBusinessErrorLocalizer>());
+
+        var result = Assert.IsType<BadRequestObjectResult>(model.OnGet("%%%"));
+
+        Assert.Equal("Code required", result.Value);
+    }
+
+    [Fact]
     public void ResetPassword_OnGetWithoutCode_ReturnsBadRequest()
     {
         var localizer = Localizer();

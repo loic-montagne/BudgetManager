@@ -1,4 +1,5 @@
 using BudgetManager.Application.Common.Errors;
+using BudgetManager.Application.Abstractions.Messaging;
 using BudgetManager.Application.Exceptions;
 using BudgetManager.Application.Features.Budget.AssociateCategories;
 using BudgetManager.Application.Features.Budget.Create;
@@ -9,6 +10,14 @@ using BudgetManager.Application.Features.Budget.Lock;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
 using BudgetManager.Application.Features.Budget.TransferOwnership;
+using BudgetManager.Application.Features.Budget.DissociateCategory;
+using BudgetManager.Application.Features.Budget.ReorderCategories;
+using BudgetManager.Application.Features.Account.GetAll;
+using BudgetManager.Application.Features.Transaction.Create;
+using BudgetManager.Application.Features.Transaction.Delete;
+using BudgetManager.Application.Features.Transaction.GetById;
+using BudgetManager.Application.Features.Transaction.Reorder;
+using BudgetManager.Application.Features.Transaction.Update;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
 using BudgetManager.Application.Features.User.FindForBudgetSharing;
 using BudgetManager.Application.Features.User.Common;
@@ -27,6 +36,7 @@ using AvailableCategory = BudgetManager.Application.Features.BudgetCategory.GetA
 using AssociatedCategory = BudgetManager.Application.Features.Budget.GetById.BudgetCategoryDto;
 using BudgetDto = BudgetManager.Application.Features.Budget.GetById.BudgetDto;
 using BudgetAccessesBudgetDto = BudgetManager.Application.Features.Budget.GetAccesses.BudgetDto;
+using AccountSummaryDto = BudgetManager.Application.Features.Account.GetAll.AccountDto;
 
 namespace BudgetManager.Web.Tests.Controllers;
 
@@ -542,6 +552,247 @@ public sealed class BudgetControllerTests
         await controller.Unlock(id);
 
         await sender.Received(1).Send(new UnlockBudgetCommand(id), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task GetCreateTransactionPartial_RequiresEditableBudgetAndAssociatedCategory()
+    {
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with
+        {
+            Categories = [new AssociatedCategory(Guid.NewGuid(), "Food", null, 0, 0, 0, 0)],
+            CurrentUserPermissions = [Permission.Edit]
+        };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        var controller = CreateController(sender);
+
+        Assert.IsType<NotFoundResult>(await controller.GetCreateTransactionPartial(budget.Id, Guid.NewGuid()));
+        await sender.DidNotReceive().Send(new GetAllAccountsQuery(), TestContext.Current.CancellationToken);
+
+        var lockedController = CreateController(sender);
+        var lockedBudget = budget with { IsLocked = true };
+        sender.Send(new GetBudgetByIdQuery(lockedBudget.Id), TestContext.Current.CancellationToken).Returns(lockedBudget);
+        Assert.IsType<ForbidResult>(await lockedController.GetCreateTransactionPartial(lockedBudget.Id, budget.Categories[0].Id));
+    }
+
+    [Fact]
+    public async Task GetCreateTransactionPartial_FiltersClosedAccountsAndSortsOpenAccounts()
+    {
+        var sender = Substitute.For<ISender>();
+        var category = new AssociatedCategory(Guid.NewGuid(), "Food", null, 0, 0, 0, 0);
+        var budget = CreateBudget() with { Categories = [category], CurrentUserPermissions = [Permission.Edit] };
+        var first = new AccountSummaryDto(Guid.NewGuid(), "Alpha", false, "FR1", "ZBank", "Z");
+        var second = new AccountSummaryDto(Guid.NewGuid(), "Alpha", false, "FR2", "ABank", "A");
+        var third = new AccountSummaryDto(Guid.NewGuid(), "Zulu", false, "FR5", "ABank", "A");
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        sender.Send(new GetAllAccountsQuery(), TestContext.Current.CancellationToken)
+            .Returns([new AccountSummaryDto(Guid.NewGuid(), "Closed", true, "FR3", "Bank", "B"), first, second, third]);
+        var controller = CreateController(sender);
+
+        var result = Assert.IsType<PartialViewResult>(await controller.GetCreateTransactionPartial(budget.Id, category.Id));
+
+        var model = Assert.IsType<BudgetTransactionFormModel>(result.Model);
+        Assert.Equal("_TransactionPartial", result.ViewName);
+        Assert.Equal([second.Id, first.Id, third.Id], model.Accounts.Select(account => account.Id));
+        Assert.Equal(category.Name, model.CategoryName);
+        Assert.Equal(TransactionType.Expense, model.Type);
+    }
+
+    [Fact]
+    public async Task TransactionPartials_RespectEditAndReadOnlyStateAndRenderTransaction()
+    {
+        var sender = Substitute.For<ISender>();
+        var transactionId = Guid.NewGuid();
+        var budget = CreateBudget() with
+        {
+            CurrentUserPermissions = [Permission.Edit],
+            Transactions =
+            [
+                new BudgetManager.Application.Features.Budget.GetById.TransactionDto(
+                    transactionId, "Lunch", new AssociatedCategory(Guid.NewGuid(), "Food", null, 0, 0, 0, 0),
+                    TransactionType.Expense, 12.50m, -12.50m, PaymentMethod.Cash,
+                    new BudgetManager.Application.Features.Budget.GetById.AccountDto(Guid.NewGuid(), "Checking", false, "FR1",
+                        new BudgetManager.Application.Features.Budget.GetById.BankDto(Guid.NewGuid(), "Bank", "BIC")), null),
+                new BudgetManager.Application.Features.Budget.GetById.TransactionDto(
+                    Guid.NewGuid(), "Second", new AssociatedCategory(Guid.NewGuid(), "Food", null, 0, 0, 0, 0),
+                    TransactionType.Expense, 3m, -3m, PaymentMethod.Cash,
+                    new BudgetManager.Application.Features.Budget.GetById.AccountDto(Guid.NewGuid(), "Checking", false, "FR1",
+                        new BudgetManager.Application.Features.Budget.GetById.BankDto(Guid.NewGuid(), "Bank", "BIC")), null)
+            ]
+        };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), TestContext.Current.CancellationToken).Returns(budget);
+        var transferAccountId = Guid.NewGuid();
+        var openFirstId = Guid.NewGuid();
+        var openSecondId = Guid.NewGuid();
+        var detail = CreateTransaction(transactionId) with
+        {
+            TransferAccount = new BudgetManager.Application.Features.Transaction.GetById.AccountDto(transferAccountId, "Savings", true, "FR2", "Bank Two", "BIC2"),
+            CreatedByName = " ",
+            UpdatedByName = ""
+        };
+        var shared = Substitute.For<IStringLocalizer<SharedResource>>();
+        shared["Value.User.System"].Returns(new LocalizedString("Value.User.System", "System"));
+        sender.Send(new GetTransactionByIdQuery(transactionId), TestContext.Current.CancellationToken).Returns(detail);
+        sender.Send(new GetAllAccountsQuery(), TestContext.Current.CancellationToken).Returns([
+            new AccountSummaryDto(Guid.NewGuid(), "Closed", true, "FR3", "Bank", "B"),
+            new AccountSummaryDto(transferAccountId, "Savings", true, "FR2", "Bank Two", "BIC2"),
+            new AccountSummaryDto(openFirstId, "Open", false, "FR4", "ZBank", "Z"),
+            new AccountSummaryDto(openSecondId, "Open", false, "FR5", "ABank", "A")]);
+        var controller = CreateController(sender, shared);
+
+        Assert.IsType<NotFoundResult>(await controller.GetEditTransactionPartial(budget.Id, Guid.NewGuid()));
+        var edit = Assert.IsType<PartialViewResult>(await controller.GetEditTransactionPartial(budget.Id, transactionId));
+        var editModel = Assert.IsType<BudgetTransactionFormModel>(edit.Model);
+        Assert.Equal("_TransactionPartial", edit.ViewName);
+        Assert.True(Assert.IsType<bool>(edit.ViewData["Edit"]));
+        Assert.False(editModel.IsReadOnly);
+        Assert.Equal(transactionId, editModel.TransactionId);
+        Assert.Equal("Checking (Bank)", editModel.AccountLabel);
+        Assert.Equal(12.50m.ToString("F2", System.Globalization.CultureInfo.CurrentCulture), editModel.Amount);
+        Assert.Equal("Savings (Bank Two)", editModel.TransferAccountLabel);
+        Assert.Equal("System", editModel.CreatedBy);
+        Assert.Equal("System", editModel.UpdatedBy);
+        Assert.Equal([openSecondId, openFirstId, transferAccountId], editModel.Accounts.Select(account => account.Id));
+        Assert.Contains(editModel.Accounts, account => account.Id == transferAccountId);
+        Assert.IsType<ForbidResult>(await controller.GetTransactionDetailsPartial(budget.Id, transactionId));
+
+        var lockedBudget = budget with { IsLocked = true };
+        sender.Send(new GetBudgetByIdQuery(lockedBudget.Id), TestContext.Current.CancellationToken).Returns(lockedBudget);
+        Assert.IsType<ForbidResult>(await controller.GetEditTransactionPartial(lockedBudget.Id, transactionId));
+        var details = Assert.IsType<PartialViewResult>(await controller.GetTransactionDetailsPartial(lockedBudget.Id, transactionId));
+        var detailsModel = Assert.IsType<BudgetTransactionFormModel>(details.Model);
+        Assert.True(detailsModel.IsReadOnly);
+        Assert.Empty(detailsModel.Accounts);
+    }
+
+    [Fact]
+    public async Task ReorderActions_ReturnBadRequestForInvalidModelOrMismatchedCounts()
+    {
+        var controller = CreateController(Substitute.For<ISender>());
+        controller.ModelState.AddModelError("invalid", "invalid");
+        Assert.IsType<BadRequestResult>(await controller.ReorderCategories(Guid.NewGuid(), [], []));
+        Assert.IsType<BadRequestResult>(await controller.ReorderTransactions(Guid.NewGuid(), Guid.NewGuid(), [], []));
+        controller.ModelState.Clear();
+        Assert.IsType<BadRequestResult>(await controller.ReorderCategories(Guid.NewGuid(), [Guid.NewGuid()], []));
+        Assert.IsType<BadRequestResult>(await controller.ReorderTransactions(Guid.NewGuid(), Guid.NewGuid(), [Guid.NewGuid()], []));
+    }
+
+    [Fact]
+    public async Task ReorderActions_ForwardOrdersAndExpectedOrders()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var budgetId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+
+        Assert.IsType<JsonResult>(await controller.ReorderCategories(budgetId, [second, first], [first, second]));
+        Assert.IsType<JsonResult>(await controller.ReorderTransactions(budgetId, categoryId, [second, first], [first, second]));
+
+        await sender.Received(1).Send(Arg.Is<ReorderCategoriesCommand>(command =>
+            command.BudgetId == budgetId && command.CategoriesIds.SequenceEqual(new[] { second, first })
+            && command.ExpectedCategoriesIds!.SequenceEqual(new[] { first, second })), TestContext.Current.CancellationToken);
+        await sender.Received(1).Send(Arg.Is<ICommand>(request => ((ReorderTransactionsCommand)request).BudgetId == budgetId
+            && ((ReorderTransactionsCommand)request).CategoryId == categoryId
+            && ((ReorderTransactionsCommand)request).TransactionsIds.SequenceEqual(new[] { second, first })
+            && ((ReorderTransactionsCommand)request).ExpectedTransactionsIds.SequenceEqual(new[] { first, second })), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task TransactionPostActions_ParseAmountsForwardCommandsAndReturnFieldErrors()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var budgetId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var transactionId = Guid.NewGuid();
+        var create = new BudgetTransactionFormModel
+        {
+            BudgetId = budgetId, CategoryId = categoryId, AccountId = accountId, Name = "Lunch",
+            Amount = 12.50m.ToString(System.Globalization.CultureInfo.CurrentCulture), Type = TransactionType.Expense, Method = PaymentMethod.Cash
+        };
+
+        Assert.IsType<JsonResult>(await controller.CreateTransaction(create));
+        await sender.Received(1).Send(new CreateTransactionCommand(budgetId, categoryId, accountId, "Lunch", TransactionType.Expense, 12.50m, PaymentMethod.Cash, null), TestContext.Current.CancellationToken);
+
+        var update = new BudgetTransactionFormModel
+        {
+            BudgetId = budgetId, TransactionId = transactionId, Name = "Dinner", Amount = 8.25m.ToString(System.Globalization.CultureInfo.CurrentCulture), Method = PaymentMethod.Cash
+        };
+        Assert.IsType<JsonResult>(await controller.UpdateTransaction(update));
+        await sender.Received(1).Send(new UpdateTransactionCommand(budgetId, transactionId, "Dinner", 8.25m, PaymentMethod.Cash, null), TestContext.Current.CancellationToken);
+
+        var formLocalizer = Substitute.For<IStringLocalizer<SharedResource>>();
+        formLocalizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
+        var invalid = CreateController(Substitute.For<ISender>(), formLocalizer);
+        invalid.ModelState.AddModelError(nameof(BudgetTransactionFormModel.Amount), "Invalid amount");
+        invalid.ModelState.AddModelError(nameof(BudgetTransactionFormModel.BudgetId), "Invalid budget");
+        invalid.ModelState.AddModelError(nameof(BudgetTransactionFormModel.CategoryId), "Invalid category");
+        invalid.ModelState.AddModelError(nameof(BudgetTransactionFormModel.TransactionId), "Invalid transaction");
+        var invalidResult = await invalid.CreateTransaction(new BudgetTransactionFormModel());
+        Assert.False((bool)invalidResult.Value!.GetType().GetProperty("Success")!.GetValue(invalidResult.Value)!);
+        Assert.Contains(nameof(BudgetTransactionFormModel.Amount), invalid.ModelState.Keys);
+        var invalidControls = ((System.Collections.IEnumerable)invalidResult.Value.GetType().GetProperty("InvalidControls")!.GetValue(invalidResult.Value)!)
+            .Cast<object>()
+            .ToArray();
+        var invalidNames = invalidControls.Select(control => (string)control.GetType().GetProperty("Name")!.GetValue(control)!).ToArray();
+        Assert.Contains(string.Empty, invalidNames);
+        Assert.Contains(nameof(BudgetTransactionFormModel.Amount), invalidNames);
+        var amountError = invalidControls.Single(control => (string)control.GetType().GetProperty("Name")!.GetValue(control)! == nameof(BudgetTransactionFormModel.Amount));
+        Assert.Equal("Error.TransactionAmountFormat", amountError.GetType().GetProperty("Text")!.GetValue(amountError));
+        var mappedControlNames = invalidControls.Select(control => (string)control.GetType().GetProperty("Name")!.GetValue(control)!).ToArray();
+        Assert.Equal(3, mappedControlNames.Count(string.IsNullOrEmpty));
+
+        var amountLocalizer = Substitute.For<IStringLocalizer<SharedResource>>();
+        amountLocalizer[Arg.Any<string>()].Returns(call => new LocalizedString(call.Arg<string>(), call.Arg<string>()));
+        var invalidAmountController = CreateController(Substitute.For<ISender>(), amountLocalizer);
+        var invalidAmountResult = await invalidAmountController.CreateTransaction(new BudgetTransactionFormModel { Amount = "12.345" });
+        Assert.False((bool)invalidAmountResult.Value!.GetType().GetProperty("Success")!.GetValue(invalidAmountResult.Value)!);
+        Assert.Contains(nameof(BudgetTransactionFormModel.Amount), invalidAmountController.ModelState.Keys);
+        var amountControls = ((System.Collections.IEnumerable)invalidAmountResult.Value.GetType().GetProperty("InvalidControls")!.GetValue(invalidAmountResult.Value)!)
+            .Cast<object>()
+            .ToArray();
+        Assert.Equal(nameof(BudgetTransactionFormModel.Amount), amountControls.Single().GetType().GetProperty("Name")!.GetValue(amountControls.Single()));
+        Assert.Equal("Error.TransactionAmountFormat", amountControls.Single().GetType().GetProperty("Text")!.GetValue(amountControls.Single()));
+
+        var optionalFields = CreateController(sender);
+        await optionalFields.CreateTransaction(new BudgetTransactionFormModel { BudgetId = budgetId, CategoryId = categoryId, AccountId = accountId });
+        await sender.Received(1).Send(Arg.Is<ICommand>(request => ((CreateTransactionCommand)request).Name == string.Empty
+            && (int)((CreateTransactionCommand)request).Method == -1), TestContext.Current.CancellationToken);
+        await optionalFields.UpdateTransaction(new BudgetTransactionFormModel { BudgetId = budgetId });
+        await sender.Received(1).Send(Arg.Is<ICommand>(request => ((UpdateTransactionCommand)request).Name == string.Empty
+            && ((UpdateTransactionCommand)request).TransactionId == Guid.Empty
+            && (int)((UpdateTransactionCommand)request).Method == -1), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
+    public async Task TransactionDeleteAndCategoryDissociation_ValidateModelStateAndForwardCommands()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+        var budgetId = Guid.NewGuid();
+        var itemId = Guid.NewGuid();
+        controller.ModelState.AddModelError("invalid", "invalid");
+        Assert.IsType<BadRequestResult>(await controller.DeleteTransaction(budgetId, itemId));
+        Assert.IsType<BadRequestResult>(await controller.DissociateCategory(budgetId, itemId));
+        controller.ModelState.Clear();
+
+        Assert.IsType<JsonResult>(await controller.DeleteTransaction(budgetId, itemId));
+        Assert.IsType<JsonResult>(await controller.DissociateCategory(budgetId, itemId));
+        await sender.Received(1).Send(new DeleteTransactionCommand(budgetId, itemId), TestContext.Current.CancellationToken);
+        await sender.Received(1).Send(new DissociateCategoryCommand(budgetId, itemId), TestContext.Current.CancellationToken);
+    }
+
+    private static BudgetManager.Application.Features.Transaction.GetById.TransactionDto CreateTransaction(Guid id)
+    {
+        var budgetId = Guid.NewGuid();
+        var account = new BudgetManager.Application.Features.Transaction.GetById.AccountDto(Guid.NewGuid(), "Checking", false, "FR761", "Bank", "BIC");
+        return new BudgetManager.Application.Features.Transaction.GetById.TransactionDto(id, "Lunch", TransactionType.Expense, 12.50m, -12.50m, PaymentMethod.Cash,
+            new BudgetManager.Application.Features.Transaction.GetById.BudgetDto(budgetId, "Budget"),
+            new BudgetManager.Application.Features.Transaction.GetById.BudgetCategoryDto(Guid.NewGuid(), "Food", null),
+            account, null, Guid.NewGuid(), "Alice", DateTimeOffset.UtcNow, Guid.NewGuid(), "Bob", DateTimeOffset.UtcNow);
     }
 
     private static BudgetDto CreateBudget()
