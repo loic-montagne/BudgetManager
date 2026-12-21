@@ -2,8 +2,11 @@
 using BudgetManager.Application.Enums;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Domain.Extensions;
+using BudgetManager.Infrastructure.Persistence.Migrations;
 using BudgetManager.Infrastructure.Persistence.Queries;
 using BudgetManager.Infrastructure.Tests.Fixtures;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
 
@@ -13,6 +16,37 @@ namespace BudgetManager.Infrastructure.Tests.Persistence.Queries;
 public sealed class BudgetQueriesTests(SqlServerFixture fixture)
     : InfrastructureTestBase(fixture)
 {
+    [Fact]
+    public async Task TransactionOrderMigration_InitializesExistingTransactionsByNameWithinEachCategory()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var (owner, budget, category, _, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var otherCategory = TestData.Category("Other");
+        Context.Add(otherCategory);
+        budget.AssociateCategory(otherCategory.Id, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "Zèbre", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "École", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        var otherTransaction = budget.AddTransaction(otherCategory.Id, account.Id, "Transport",
+            TransactionType.Expense, 10, PaymentMethod.Cash, null, owner.Id);
+        await Context.SaveChangesAsync(token);
+        Context.ChangeTracker.Clear();
+
+        var migrator = Context.GetService<IMigrator>();
+        await migrator.MigrateAsync(nameof(AddBudgetCategoryOrderInBudget), token);
+        await migrator.MigrateAsync(cancellationToken: token);
+
+        var queries = new BudgetQueries(Context, NullLogger<BudgetQueries>.Instance);
+        var result = await queries.GetByIdAsync(budget.Id, owner.Id, Permission.View, token);
+
+        Assert.NotNull(result);
+        Assert.Equal(["École", "Salary", "Zèbre"], result.Transactions
+            .Where(transaction => transaction.Category.Id == category.Id)
+            .Select(transaction => transaction.Name));
+        var storedOtherTransaction = await Context.Transactions.FindAsync([otherTransaction.Id], token);
+        Assert.NotNull(storedOtherTransaction);
+        Assert.Equal(0, storedOtherTransaction.Order);
+    }
+
     [Fact]
     public async Task SearchAsync_MultipleTerms_MatchesEitherLiteralTermOnlyWithinAccessibleBudgets()
     {

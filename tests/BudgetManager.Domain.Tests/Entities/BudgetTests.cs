@@ -850,6 +850,30 @@ public sealed class BudgetTests
     }
 
     [Fact]
+    public void AddTransaction_WhenCategoryHasAnOrderGap_AppendsAfterItsLastTransaction()
+    {
+        var ownerId = Guid.NewGuid();
+        var categoryId = Guid.NewGuid();
+        var otherCategoryId = Guid.NewGuid();
+        var accountId = Guid.NewGuid();
+        var budget = Budget.Create("Budget", ownerId);
+        budget.AssociateCategory(categoryId, ownerId);
+        budget.AssociateCategory(otherCategoryId, ownerId);
+
+        var first = budget.AddTransaction(categoryId, accountId, "First", TransactionType.Expense, 10, PaymentMethod.Cash, null, ownerId);
+        var last = budget.AddTransaction(categoryId, accountId, "Last", TransactionType.Expense, 10, PaymentMethod.Cash, null, ownerId);
+        var other = budget.AddTransaction(otherCategoryId, accountId, "Other", TransactionType.Expense, 10, PaymentMethod.Cash, null, ownerId);
+        budget.RemoveTransaction(first.Id, ownerId);
+
+        var appended = budget.AddTransaction(categoryId, accountId, "Appended", TransactionType.Expense, 10, PaymentMethod.Cash, null, ownerId);
+
+        Assert.Equal(0, first.Order);
+        Assert.Equal(1, last.Order);
+        Assert.Equal(0, other.Order);
+        Assert.Equal(2, appended.Order);
+    }
+
+    [Fact]
     public void RemoveTransaction_WhenTransactionIsNotAssociated_Throws()
     {
         // Arrange

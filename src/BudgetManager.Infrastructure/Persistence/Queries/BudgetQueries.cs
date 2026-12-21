@@ -170,6 +170,9 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
             .Set<Transaction>()
             .AsNoTracking()
             .Where(x => x.BudgetId == id)
+            .OrderBy(x => x.CategoryId)
+            .ThenBy(x => x.Order)
+            .ThenBy(x => x.Id)
             .Select(x =>
                 new Application.Features.Budget.GetById.TransactionDto(
                     x.Id,

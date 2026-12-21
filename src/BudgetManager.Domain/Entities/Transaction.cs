@@ -13,6 +13,7 @@ public sealed class Transaction : Entity
     public TransactionType Type { get; private set; }
     public UDecimal Amount { get; private set; }
     public PaymentMethod Method { get; private set; }
+    public int Order { get; internal set; }
 
     public decimal SignedAmount => Amount.ToDecimal() * ((int)Type);
 

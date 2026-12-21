@@ -275,7 +275,7 @@ Principaux fichiers :
 - [x] Tri selon leur ordre.
 - [x] Affichage des catégories dans des cartes repliables avec leurs transactions.
 - [x] Affichage des dépenses, des entrées et du solde du budget et de chaque catégorie.
-- [ ] Persistance de l'ordre des transactions. La page les trie actuellement par libellé, puis par identifiant.
+- [x] Persistance de l'ordre des transactions par catégorie et par budget. La migration initialise les positions par libellé selon un tri français, puis par identifiant. Les nouvelles transactions sont ajoutées en fin de catégorie.
 - [ ] Intégration des opérations de réorganisation des catégories.
 - [ ] Intégration des opérations de dissociation des catégories.
 - [ ] Présentation des opérations bancaires déduites des transactions.

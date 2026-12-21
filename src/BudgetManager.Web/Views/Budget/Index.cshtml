@@ -19,8 +19,6 @@
         amount > 0 ? currencyFormat.PositiveSign + FormatAmount(amount) : FormatAmount(amount);
 
     var transactionsByCategory = Model.Transactions
-        .OrderBy(transaction => transaction.Name, StringComparer.CurrentCulture)
-        .ThenBy(transaction => transaction.Id)
         .ToLookup(transaction => transaction.Category.Id);
 
     Func<(decimal Expenses, decimal Incomes, decimal Balance), Microsoft.AspNetCore.Html.IHtmlContent> renderTotals =

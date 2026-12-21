@@ -513,7 +513,7 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
     }
 
     [Fact]
-    public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInNameOrder()
+    public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInStoredOrder()
     {
         var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
         var savings = TestData.Account(bank.Id, "Savings", 2);
@@ -535,7 +535,7 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         Assert.Equal(2, Regex.Matches(html, @"<strong>\+€2,425\.00</strong>").Count);
         Assert.Contains("Current Account → Savings", html);
         Assert.Contains("Bank transfer", html);
-        Assert.Matches(@"(?s)<span>Groceries</span>.*<span>Salary</span>.*<span>Savings transfer</span>", html);
+        Assert.Matches(@"(?s)<span>Salary</span>.*<span>Savings transfer</span>.*<span>Groceries</span>", html);
     }
 
     [Fact]

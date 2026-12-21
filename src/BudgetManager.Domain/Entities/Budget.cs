@@ -375,6 +375,11 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
             throw new BudgetCategoryNotAssociatedException();
 
         var transaction = Transaction.Create(Id, categoryId, accountId, name, type, amount, method, transferAccountId);
+        transaction.Order = _transactions
+            .Where(x => x.CategoryId == categoryId)
+            .Select(x => x.Order)
+            .DefaultIfEmpty(-1)
+            .Max() + 1;
         _transactions.Add(transaction);
 
         return transaction;
