@@ -33,4 +33,7 @@
   <data name="Account.Closed" xml:space="preserve">
     <value>{0} ({1}, closed)</value>
   </data>
+  <data name="Field.OriginAccount" xml:space="preserve">
+    <value>Origin account</value>
+  </data>
 </root>

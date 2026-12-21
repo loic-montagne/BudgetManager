@@ -457,7 +457,7 @@ public sealed class RegressionGuardTests
     }
 
     [Fact]
-    public void ChangeTransactionMethod_ToBankTransferWithoutTransferAccount_Throws()
+    public void ChangeTransactionMethod_ToBankTransferWithoutTransferAccount_KeepsTheExternalDestination()
     {
         // Arrange
 
@@ -479,7 +479,7 @@ public sealed class RegressionGuardTests
 
         // Act
 
-        var action = () => budget.ChangeTransactionMethod(
+        budget.ChangeTransactionMethod(
             transaction.Id,
             PaymentMethod.BankTransfer,
             null,
@@ -487,7 +487,8 @@ public sealed class RegressionGuardTests
 
         // Assert
 
-        Assert.Throws<ArgumentException>(action);
+        Assert.Equal(PaymentMethod.BankTransfer, transaction.Method);
+        Assert.Null(transaction.TransferAccountId);
     }
 
     [Fact]

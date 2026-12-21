@@ -369,9 +369,11 @@ else
                                         </div>
                                     }
                                     <span class="budget-transaction-account">
-                                        @if (transaction.TransferAccount is { } transferAccount)
+                                        @if (transaction.Method == PaymentMethod.BankTransfer)
                                         {
-                                            @Localizer["Transaction.Accounts", transaction.Account.Name, transferAccount.Name]
+                                            @Localizer["Transaction.Accounts",
+                                                transaction.OriginAccount?.Name ?? SharedLocalizer["Account.External"].Value,
+                                                transaction.DestinationAccount?.Name ?? SharedLocalizer["Account.External"].Value]
                                         }
                                         else
                                         {
@@ -411,13 +413,15 @@ else
                                 : SharedLocalizer[$"PaymentMethod.{operation.Method}"].Value)
                         </span>
                         <strong>
-                            @if (operation.DestinationAccount is { } destination)
+                            @if (operation.Method == PaymentMethod.BankTransfer)
                             {
-                                @Localizer["Transaction.Accounts", operation.OriginAccount.Name, destination.Name]
+                                @Localizer["Transaction.Accounts",
+                                    operation.OriginAccount?.Name ?? SharedLocalizer["Account.External"].Value,
+                                    operation.DestinationAccount?.Name ?? SharedLocalizer["Account.External"].Value]
                             }
                             else
                             {
-                                @operation.OriginAccount.Name
+                                @operation.OriginAccount?.Name
                             }
                         </strong>
                         <div class="budget-bank-operation-contributors">

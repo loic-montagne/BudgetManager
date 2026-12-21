@@ -267,21 +267,21 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
         {
             RowVersion = budget.Budget.RowVersion,
             BankOperations = [.. transactions
-                .GroupBy(transaction => new { transaction.Method, OriginId = transaction.Account.Id, DestinationId = transaction.TransferAccount?.Id })
+                .GroupBy(transaction => new { transaction.Method, OriginId = transaction.OriginAccount?.Id, DestinationId = transaction.DestinationAccount?.Id })
                 .Select(group =>
                 {
                     var first = group.First();
                     return new Application.Features.Budget.GetById.BankOperationDto(
                         group.Key.Method,
-                        first.Account,
-                        first.TransferAccount,
+                        first.OriginAccount,
+                        first.DestinationAccount,
                         group.Sum(transaction => transaction.SignedAmount),
                         [.. group.OrderBy(transaction => transaction.Category.Order).Select(transaction => transaction.Name)]);
                 })
-                .OrderBy(operation => operation.OriginAccount.Name, StringComparer.CurrentCulture)
+                .OrderBy(operation => operation.OriginAccount?.Name, StringComparer.CurrentCulture)
                 .ThenBy(operation => operation.Method)
                 .ThenBy(operation => operation.DestinationAccount?.Name, StringComparer.CurrentCulture)
-                .ThenBy(operation => operation.OriginAccount.Id)
+                .ThenBy(operation => operation.OriginAccount?.Id)
                 .ThenBy(operation => operation.DestinationAccount?.Id)]
         };
     }

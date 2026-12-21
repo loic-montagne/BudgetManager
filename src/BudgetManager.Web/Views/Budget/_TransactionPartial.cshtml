@@ -6,9 +6,14 @@
 
 @{
     var isCreate = Model.TransactionId is null;
+    var isTransfer = Model.Method == PaymentMethod.BankTransfer;
+    var isExternalIncome = isTransfer && Model.Type == TransactionType.Income && Model.TransferAccountId is null;
 }
 
-<div data-transaction-form data-transfer-method="@((int)PaymentMethod.BankTransfer)" data-account-id="@Model.AccountId">
+<div data-transaction-form data-transfer-method="@((int)PaymentMethod.BankTransfer)" data-account-id="@Model.AccountId"
+     data-type="@((int)Model.Type)" data-income-type="@((int)TransactionType.Income)"
+     data-account-label="@Localizer["Field.Account"]" data-origin-label="@Localizer["Field.OriginAccount"]"
+     data-destination-label="@Localizer["Field.TransferAccount"]">
     <p class="fw-semibold">@Model.CategoryName</p>
     @if (isCreate && Model.Accounts.Count == 0)
     {
@@ -56,7 +61,7 @@
                 <div class="invalid-feedback"></div>
             </div>
             <div class="col-sm-6">
-                <label asp-for="AccountId" class="form-label">@Localizer["Field.Account"]</label>
+                <label asp-for="AccountId" class="form-label">@Localizer[isExternalIncome ? "Field.TransferAccount" : isTransfer ? "Field.OriginAccount" : "Field.Account"]</label>
                 @if (isCreate)
                 {
                     <select asp-for="AccountId" class="form-select" aria-required="true">
@@ -93,11 +98,11 @@
             </div>
             @if (Model.IsReadOnly)
             {
-                @if (Model.TransferAccountLabel is not null)
+                @if (isTransfer)
                 {
                     <div class="col-12">
-                        <label asp-for="TransferAccountId" class="form-label">@Localizer["Field.TransferAccount"]</label>
-                        <input id="TransferAccountId" value="@Model.TransferAccountLabel" class="form-control" readonly />
+                        <label asp-for="TransferAccountId" class="form-label">@Localizer[isExternalIncome ? "Field.OriginAccount" : "Field.TransferAccount"]</label>
+                        <input id="TransferAccountId" value="@(Model.TransferAccountLabel ?? SharedLocalizer["Account.External"].Value)" class="form-control" readonly />
                     </div>
                 }
             }
@@ -105,8 +110,8 @@
             {
                 <div class="col-12" data-transaction-transfer-account hidden>
                     <label asp-for="TransferAccountId" class="form-label">@Localizer["Field.TransferAccount"]</label>
-                    <select asp-for="TransferAccountId" class="form-select" aria-required="true" disabled>
-                        <option value="">@Localizer["Account.Select"]</option>
+                    <select asp-for="TransferAccountId" class="form-select" disabled>
+                        <option value="">@SharedLocalizer["Account.External"]</option>
                         @foreach (var account in Model.Accounts)
                         {
                             <option value="@account.Id">@(account.IsClosed ? Localizer["Account.Closed", account.Name, account.BankName].Value : $"{account.Name} ({account.BankName})")</option>

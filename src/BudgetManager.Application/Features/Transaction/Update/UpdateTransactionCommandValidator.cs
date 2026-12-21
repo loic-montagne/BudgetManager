@@ -87,32 +87,27 @@ public sealed class UpdateTransactionCommandValidator : AbstractValidator<Update
 
         RuleFor(x => x.TransferAccountId)
             .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
-                .WithMessage("TransferAccountId is required.")
+            .NotEqual(Guid.Empty)
+                .WithMessage("TransferAccountId cannot be empty.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired)
             .MustAsync((id, cancellationToken) => accountContext.ExistsAsync(id!.Value, cancellationToken))
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
                 .WithMessage("TransferAccountId must exist.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountNotExists)
             .MustAsync((id, cancellationToken) => accountContext.IsOpenedAsync(id!.Value, cancellationToken))
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
                 .WithMessage("TransferAccount must be opened.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountIsClosed)
             .CustomAsync(async (id, context, cancellationToken) =>
             {
-                if (context.InstanceToValidate.Method == Domain.Enums.PaymentMethod.BankTransfer)
+                var transaction = await transactionContext.GetAsync(context.InstanceToValidate.TransactionId, cancellationToken);
+                if (transaction?.AccountId == id)
                 {
-                    var t = await transactionContext.GetAsync(context.InstanceToValidate.TransactionId, cancellationToken);
-                    if (t?.AccountId == id)
+                    context.AddFailure(new ValidationFailure(context.PropertyPath, "TransferAccountId cannot be equal to AccountId.")
                     {
-                        context.AddFailure(new ValidationFailure(context.PropertyPath, "TransferAccountId cannot be equal to AccountId.")
-                        {
-                            ErrorCode = ErrorCodes.TransactionTransferAccountEqualToAccount
-                        });
-                    }
+                        ErrorCode = ErrorCodes.TransactionTransferAccountEqualToAccount
+                    });
                 }
-            });
+            })
+            .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer && command.TransferAccountId.HasValue);
 
     }
 

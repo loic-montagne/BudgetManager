@@ -754,6 +754,32 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         await page.Locator(".js-budget-action-form-submit").ClickAsync();
         await Expect(card.Locator(".budget-transaction").Last).ToContainTextAsync("Savings transfer");
 
+        foreach (var (type, name) in new[] { (TransactionType.Income, "External income"), (TransactionType.Expense, "External expense") })
+        {
+            await card.Locator("[data-budget-action='add-transaction']").ClickAsync();
+            await form.Locator("[name='Name']").FillAsync(name);
+            await form.Locator("[name='Type']").SelectOptionAsync(((int)type).ToString());
+            await form.Locator("[name='Amount']").FillAsync("25");
+            await source.SelectOptionAsync(account.Id.ToString());
+            await form.Locator("[name='Method']").SelectOptionAsync(((int)PaymentMethod.BankTransfer).ToString());
+            await destination.SelectOptionAsync(new SelectOptionValue { Value = "" });
+            await page.Locator(".js-budget-action-form-submit").ClickAsync();
+            await Expect(card.Locator(".budget-transaction").Last).ToContainTextAsync(name);
+        }
+
+        await page.GotoAsync(url.ToString());
+        var operations = page.Locator(".budget-bank-operation");
+        await Expect(operations.Filter(new() { HasText = "External income" })).ToContainTextAsync("External account → Current Account");
+        await Expect(operations.Filter(new() { HasText = "External expense" })).ToContainTextAsync("Current Account → External account");
+
+        var outgoing = card.Locator(".budget-transaction").Filter(new() { HasText = "External expense" });
+        await outgoing.Locator(".budget-transaction-menu-toggle").ClickAsync();
+        await outgoing.Locator("[data-budget-action='edit-transaction']").ClickAsync();
+        await Expect(destination).ToHaveValueAsync("");
+        await form.Locator("[name='Name']").FillAsync("Updated external expense");
+        await page.Locator(".js-budget-action-form-submit").ClickAsync();
+        await Expect(operations.Filter(new() { HasText = "Updated external expense" })).ToContainTextAsync("Current Account");
+
         var emptyCard = page.Locator($"[data-category-id='{empty.Id}']");
         var remove = emptyCard.Locator("[data-budget-action='dissociate-category']");
         var confirmation = page.Locator(".js-budget-action-confirm-modal");

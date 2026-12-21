@@ -335,6 +335,12 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
             PaymentMethod.CreditCard, null, owner.Id);
         budget.AddTransaction(category.Id, savings.Id, "Cash expense", TransactionType.Expense, 15m,
             PaymentMethod.Cash, null, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "External income", TransactionType.Income, 100m,
+            PaymentMethod.BankTransfer, null, owner.Id);
+        budget.AddTransaction(otherCategory.Id, account.Id, "External income adjustment", TransactionType.Income, 20m,
+            PaymentMethod.BankTransfer, null, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "External expense", TransactionType.Expense, 45m,
+            PaymentMethod.BankTransfer, null, owner.Id);
         await Context.SaveChangesAsync(token);
 
         var queries = new BudgetQueries(Context, NullLogger<BudgetQueries>.Instance);
@@ -342,8 +348,10 @@ public sealed class BudgetQueriesTests(SqlServerFixture fixture)
 
         Assert.NotNull(result);
         var operations = result.BankOperations.ToDictionary(
-            operation => (operation.Method, operation.OriginAccount.Id, operation.DestinationAccount?.Id));
-        Assert.Equal(6, operations.Count);
+            operation => (operation.Method, operation.OriginAccount?.Id, operation.DestinationAccount?.Id));
+        Assert.Equal(8, operations.Count);
+        Assert.Equal(120m, operations[(PaymentMethod.BankTransfer, null, account.Id)].SignedAmount);
+        Assert.Equal(-45m, operations[(PaymentMethod.BankTransfer, account.Id, null)].SignedAmount);
         var savingsOperation = operations[(PaymentMethod.BankTransfer, account.Id, savings.Id)];
         Assert.Equal(-100m, savingsOperation.SignedAmount);
         Assert.Equal(["Savings transfer", "Savings adjustment"], savingsOperation.TransactionNames);

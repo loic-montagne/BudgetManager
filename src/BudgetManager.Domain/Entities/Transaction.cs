@@ -37,7 +37,7 @@ public sealed class Transaction : Entity
         if (method != PaymentMethod.BankTransfer)
             return null;
 
-        if (transferAccountId is null || transferAccountId == Guid.Empty)
+        if (transferAccountId == Guid.Empty)
             throw new ArgumentException("TransferAccountId cannot be empty.", nameof(transferAccountId));
 
         if (accountId == transferAccountId)

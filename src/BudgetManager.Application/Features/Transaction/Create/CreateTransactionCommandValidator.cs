@@ -81,22 +81,19 @@ public sealed class CreateTransactionCommandValidator : AbstractValidator<Create
 
         RuleFor(x => x.TransferAccountId)
             .Cascade(CascadeMode.Stop)
-            .NotEmpty()
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
-                .WithMessage("TransferAccountId is required.")
+            .NotEqual(Guid.Empty)
+                .WithMessage("TransferAccountId cannot be empty.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired)
             .NotEqual(command => command.AccountId)
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
                 .WithMessage("TransferAccountId cannot be equal to AccountId.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountEqualToAccount)
             .MustAsync((id, cancellationToken) => accountContext.ExistsAsync(id!.Value, cancellationToken))
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
                 .WithMessage("TransferAccountId must exist.")
                 .WithErrorCode(ErrorCodes.TransactionTransferAccountNotExists)
             .MustAsync((id, cancellationToken) => accountContext.IsOpenedAsync(id!.Value, cancellationToken))
-                .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer, ApplyConditionTo.CurrentValidator)
                 .WithMessage("TransferAccount must be opened.")
-                .WithErrorCode(ErrorCodes.TransactionTransferAccountIsClosed);
+                .WithErrorCode(ErrorCodes.TransactionTransferAccountIsClosed)
+            .When(command => command.Method == Domain.Enums.PaymentMethod.BankTransfer && command.TransferAccountId.HasValue);
     }
 
     private async Task<bool> NameMustBeUnique(CreateTransactionCommand command, string name, CancellationToken cancellationToken)

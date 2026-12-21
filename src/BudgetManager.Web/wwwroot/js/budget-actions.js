@@ -126,21 +126,29 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
         const method = form.find('[name="Method"]');
         if (!method.length) return;
         const account = form.find('[name="AccountId"]');
+        const type = form.find('[name="Type"]');
+        const accountLabel = form.find('label[for="AccountId"]');
         const transferField = form.find('[data-transaction-transfer-account]');
+        const transferLabel = transferField.find('label');
         const transferAccount = transferField.find('select');
+        const labels = form[0].dataset;
 
         function updateTransferAccount() {
-            const isTransfer = method.val() === form[0].dataset.transferMethod;
-            const sourceId = account.val() || form[0].dataset.accountId;
+            const isTransfer = method.val() === labels.transferMethod;
+            const sourceId = account.val() || labels.accountId;
             transferField.prop('hidden', !isTransfer);
             transferAccount.prop('disabled', !isTransfer);
             if (sourceId && transferAccount.val() === sourceId) transferAccount.val('');
             transferAccount.find('option').each(function () {
                 this.disabled = this.value !== '' && this.value === sourceId;
             });
+
+            const isExternalIncome = isTransfer && (type.val() || labels.type) === labels.incomeType && !transferAccount.val();
+            accountLabel.text(isExternalIncome ? labels.destinationLabel : isTransfer ? labels.originLabel : labels.accountLabel);
+            transferLabel.text(isExternalIncome ? labels.originLabel : labels.destinationLabel);
         }
 
-        method.add(account).on('change', updateTransferAccount);
+        method.add(account).add(type).add(transferAccount).on('change', updateTransferAccount);
         updateTransferAccount();
     }
 

@@ -178,11 +178,25 @@ public sealed class TransactionTests
 
         Assert.Throws<ArgumentException>(() => budget.AddTransaction(
             category.Id, accountId, "Virement", TransactionType.Expense, 10m,
-            PaymentMethod.BankTransfer, null, ownerId));
+            PaymentMethod.BankTransfer, Guid.Empty, ownerId));
 
         Assert.Throws<CannotTransferToSameAccountException>(() => budget.AddTransaction(
             category.Id, accountId, "Virement", TransactionType.Expense, 10m,
             PaymentMethod.BankTransfer, accountId, ownerId));
+    }
+
+    [Fact]
+    public void BankTransfer_WithoutSecondAccount_KeepsTheInternalAccount()
+    {
+        var (budget, owner, category) = CreateEditableBudget();
+        var account = Guid.NewGuid();
+
+        var transaction = budget.AddTransaction(category.Id, account, "External transfer",
+            TransactionType.Income, 10m, PaymentMethod.BankTransfer, null, owner);
+
+        Assert.Equal(account, transaction.AccountId);
+        Assert.Null(transaction.TransferAccountId);
+        Assert.Equal(10m, transaction.SignedAmount);
     }
 
     [Fact]

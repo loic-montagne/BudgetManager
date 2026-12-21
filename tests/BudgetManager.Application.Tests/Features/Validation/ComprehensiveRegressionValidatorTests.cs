@@ -302,22 +302,26 @@ public sealed class ComprehensiveRegressionValidatorTests
             .WithErrorMessage("Method is invalid.");
     }
 
-    [Fact]
-    public async Task UpdateTransactionValidator_WhenBankTransferHasNoTransferAccount_ReturnsRequiredError()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task UpdateTransactionValidator_DistinguishesExternalAccountFromEmptyGuid(bool emptyGuid)
     {
         var fixture = CreateUpdateTransactionFixture();
         var command = fixture.Command with
         {
             Method = PaymentMethod.BankTransfer,
-            TransferAccountId = null
+            TransferAccountId = emptyGuid ? Guid.Empty : null
         };
 
         var result = await fixture.Validator.TestValidateAsync(
             command,
             cancellationToken: fixture.CancellationToken);
 
-        result.ShouldHaveValidationErrorFor(x => x.TransferAccountId)
-            .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired);
+        if (emptyGuid)
+            result.ShouldHaveValidationErrorFor(x => x.TransferAccountId).WithErrorCode(ErrorCodes.TransactionTransferAccountRequired);
+        else
+            result.ShouldNotHaveValidationErrorFor(x => x.TransferAccountId);
     }
 
     [Fact]

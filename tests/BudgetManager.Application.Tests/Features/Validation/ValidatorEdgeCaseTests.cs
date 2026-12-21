@@ -246,8 +246,10 @@ public sealed class ValidatorEdgeCaseTests
                 Arg.Any<CancellationToken>());
     }
 
-    [Fact]
-    public async Task CreateTransactionValidator_WhenPaymentMethodIsBankTransferAndTransferAccountIsMissing_ReturnsExpectedError()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreateTransactionValidator_DistinguishesExternalAccountFromEmptyGuid(bool emptyGuid)
     {
         // Arrange
 
@@ -321,7 +323,7 @@ public sealed class ValidatorEdgeCaseTests
             TransactionType.Expense,
             10,
             PaymentMethod.BankTransfer,
-            null);
+            emptyGuid ? Guid.Empty : null);
 
         // Act
 
@@ -331,9 +333,10 @@ public sealed class ValidatorEdgeCaseTests
 
         // Assert
 
-        result
-            .ShouldHaveValidationErrorFor(x => x.TransferAccountId)
-            .WithErrorCode(ErrorCodes.TransactionTransferAccountRequired);
+        if (emptyGuid)
+            result.ShouldHaveValidationErrorFor(x => x.TransferAccountId).WithErrorCode(ErrorCodes.TransactionTransferAccountRequired);
+        else
+            result.ShouldNotHaveValidationErrorFor(x => x.TransferAccountId);
     }
 
     [Fact]

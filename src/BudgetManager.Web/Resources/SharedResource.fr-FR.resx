@@ -468,4 +468,7 @@
   <data name="Error.TransactionAmountFormat" xml:space="preserve">
     <value>Saisissez un montant valide avec deux décimales au maximum.</value>
   </data>
+  <data name="Account.External" xml:space="preserve">
+    <value>Compte externe</value>
+  </data>
 </root>
