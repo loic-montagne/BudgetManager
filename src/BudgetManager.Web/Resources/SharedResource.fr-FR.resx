@@ -447,4 +447,25 @@
 <data name="Error.Concurrency" xml:space="preserve"><value>Le budget a été modifié. Rouvrez le formulaire avant de continuer.</value></data>
 <data name="Error.AccessDenied" xml:space="preserve"><value>Vous ne disposez pas des droits requis pour cette action.</value></data>
 <data name="Error.BudgetLookupNetwork" xml:space="preserve"><value>Impossible de joindre le serveur. Vérifiez votre connexion et réessayez.</value></data>
+  <data name="PaymentMethod.CreditCard" xml:space="preserve">
+    <value>Carte bancaire</value>
+  </data>
+  <data name="PaymentMethod.Cheque" xml:space="preserve">
+    <value>Chèque</value>
+  </data>
+  <data name="PaymentMethod.Cash" xml:space="preserve">
+    <value>Espèces</value>
+  </data>
+  <data name="PaymentMethod.BankTransfer" xml:space="preserve">
+    <value>Virement</value>
+  </data>
+  <data name="PaymentMethod.DirectDebit" xml:space="preserve">
+    <value>Prélèvement</value>
+  </data>
+  <data name="Error.InvalidValue" xml:space="preserve">
+    <value>Saisissez une valeur valide.</value>
+  </data>
+  <data name="Error.TransactionAmountFormat" xml:space="preserve">
+    <value>Saisissez un montant valide avec deux décimales au maximum.</value>
+  </data>
 </root>

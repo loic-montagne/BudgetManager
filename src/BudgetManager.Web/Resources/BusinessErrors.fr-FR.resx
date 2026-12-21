@@ -310,7 +310,7 @@
     <value>La catégorie de budget n’est pas associée à ce budget.</value>
   </data>
   <data name="Budget.Category.IsUsed" xml:space="preserve">
-    <value>La catégorie de budget est utilisée par ce budget.</value>
+    <value>Cette catégorie contient encore des transactions et ne peut pas être retirée du budget.</value>
   </data>
   <data name="Transaction.NotExists" xml:space="preserve">
     <value>La transaction n’existe pas.</value>

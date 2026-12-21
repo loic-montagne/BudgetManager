@@ -198,21 +198,6 @@
   <data name="Transaction.Accounts" xml:space="preserve">
     <value>{0} → {1}</value>
   </data>
-  <data name="PaymentMethod.CreditCard" xml:space="preserve">
-    <value>Card</value>
-  </data>
-  <data name="PaymentMethod.Cheque" xml:space="preserve">
-    <value>Cheque</value>
-  </data>
-  <data name="PaymentMethod.Cash" xml:space="preserve">
-    <value>Cash</value>
-  </data>
-  <data name="PaymentMethod.BankTransfer" xml:space="preserve">
-    <value>Bank transfer</value>
-  </data>
-  <data name="PaymentMethod.DirectDebit" xml:space="preserve">
-    <value>Direct debit</value>
-  </data>
   <data name="CategoryOrder.Handle" xml:space="preserve">
     <value>Move category {0}</value>
   </data>
@@ -224,5 +209,20 @@
   </data>
   <data name="CategoryOrder.Error" xml:space="preserve">
     <value>Could not save the order. The previous order was restored. Reload the page before trying again.</value>
+  </data>
+  <data name="CategoryAction.AddTransaction" xml:space="preserve">
+    <value>Add a transaction</value>
+  </data>
+  <data name="CategoryAction.AddTransaction.Label" xml:space="preserve">
+    <value>Add a transaction to {0}</value>
+  </data>
+  <data name="CategoryAction.Dissociate" xml:space="preserve">
+    <value>Remove from budget</value>
+  </data>
+  <data name="CategoryAction.Dissociate.Label" xml:space="preserve">
+    <value>Remove {0} from the budget</value>
+  </data>
+  <data name="CategoryAction.Dissociate.Confirmation" xml:space="preserve">
+    <value>Remove the category “{0}” from this budget?</value>
   </data>
 </root>

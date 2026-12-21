@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <data name="Accounts.Empty" xml:space="preserve">
+    <value>Aucun compte ouvert n’est disponible pour cette transaction.</value>
+  </data>
+  <data name="Field.Type" xml:space="preserve">
+    <value>Type</value>
+  </data>
+  <data name="Type.Expense" xml:space="preserve">
+    <value>Dépense</value>
+  </data>
+  <data name="Type.Income" xml:space="preserve">
+    <value>Entrée</value>
+  </data>
+  <data name="Field.Amount" xml:space="preserve">
+    <value>Montant (€)</value>
+  </data>
+  <data name="Field.Account" xml:space="preserve">
+    <value>Compte</value>
+  </data>
+  <data name="Account.Select" xml:space="preserve">
+    <value>Sélectionner un compte</value>
+  </data>
+  <data name="Field.Method" xml:space="preserve">
+    <value>Moyen de paiement</value>
+  </data>
+  <data name="Method.Select" xml:space="preserve">
+    <value>Sélectionner un moyen de paiement</value>
+  </data>
+  <data name="Field.TransferAccount" xml:space="preserve">
+    <value>Compte de destination</value>
+  </data>
+</root>

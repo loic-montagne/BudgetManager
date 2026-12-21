@@ -320,10 +320,9 @@ public sealed class Budget : Entity, IHasOptimisticConcurrencyToken
         if (_transactions.Any(x => x.CategoryId == categoryId))
             throw new BudgetCategoryInUseException();
 
-        var index = _associatedCategories.IndexOf(category);
         _associatedCategories.Remove(category);
-        for (int i = index; i < _associatedCategories.Count; i++)
-            _associatedCategories[i].Order--;
+        foreach (var following in _associatedCategories.Where(association => association.Order > category.Order))
+            following.Order--;
     }
     public void ReorderCategories(IReadOnlyCollection<Guid> categoriesIds, Guid currentUserId)
     {

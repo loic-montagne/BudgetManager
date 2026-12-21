@@ -356,10 +356,15 @@ body.dark .budget-income {
     min-width: 0;
 }
 
-.budget-category-card .budget-category-handle {
+.budget-category-tools {
     position: absolute;
     inset-block-start: .25rem;
     inset-inline-end: .25rem;
+    display: flex;
+    gap: .125rem;
+}
+
+.budget-category-card .budget-category-tool {
     display: grid;
     place-items: center;
     width: 2rem;
@@ -369,17 +374,20 @@ body.dark .budget-income {
     background: transparent;
     border: 0;
     border-radius: var(--radius-sm);
+}
+
+.budget-category-card .budget-category-handle {
     cursor: move;
     touch-action: none;
 }
 
-.budget-category-handle:hover,
-.budget-category-handle:focus-visible {
+.budget-category-tool:hover,
+.budget-category-tool:focus-visible {
     color: var(--color-text);
     background-color: var(--color-hover);
 }
 
-.budget-category-handle:focus-visible {
+.budget-category-tool:focus-visible {
     outline: 2px solid var(--color-primary);
 }
 
@@ -387,8 +395,16 @@ body.dark .budget-income {
     cursor: wait;
 }
 
-.budget-category-handle + .budget-category .budget-category-name {
+.budget-category-tools + .budget-category .budget-category-name {
     padding-inline-end: 2rem;
+}
+
+.budget-category-tools:has(> :nth-child(2)) + .budget-category .budget-category-name {
+    padding-inline-end: 4.125rem;
+}
+
+.budget-category-tools:has(> :nth-child(3)) + .budget-category .budget-category-name {
+    padding-inline-end: 6.25rem;
 }
 
 .budget-categories-dragging {

@@ -41,9 +41,13 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
             button.dataset.budgetActionConfirmTitle
         );
 
-        confirmModal.find('.modal-body').html(
-            button.dataset.budgetActionConfirmation
-        );
+        const body = confirmModal.find('.modal-body');
+        if (button.dataset.budgetActionConfirmationText !== undefined) {
+            body.text(button.dataset.budgetActionConfirmationText);
+        }
+        else {
+            body.html(button.dataset.budgetActionConfirmation);
+        }
 
         confirmModal.modal('show');
     }
@@ -82,7 +86,7 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
 
         formModalContent.empty();
 
-        axios.get(url + '?id=' + encodeURIComponent(budgetId))
+        axios.get(url + actionQuery(budgetId, button))
             .then(function (response) {
                 if (version !== formVersion) return;
                 formModalContent.html(response.data);
@@ -98,6 +102,7 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
                 initializeShareManagement(formModalContent, formSaveButton, lookupError);
                 initializeOwnershipTransfer(formModalContent, formSaveButton, formCancelButton, cancelLabel, lookupError);
                 initializeCategoriesSelection();
+                initializeCreateTransaction();
                 formModal.modal('show');
             })
             .catch(function () {
@@ -108,6 +113,34 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
                     title: container.dataset.budgetActionError
                 });
             });
+    }
+
+    function initializeCreateTransaction() {
+        const form = formModalContent.find('[data-transaction-create]');
+        if (!form.length) return;
+        if (form.find('[data-transaction-no-accounts]').length) {
+            formSaveButton.prop('disabled', true);
+            return;
+        }
+
+        const method = form.find('[name="Method"]');
+        const account = form.find('[name="AccountId"]');
+        const transferField = form.find('[data-transaction-transfer-account]');
+        const transferAccount = transferField.find('select');
+
+        function updateTransferAccount() {
+            const isTransfer = method.val() === form[0].dataset.transferMethod;
+            const sourceId = account.val();
+            transferField.prop('hidden', !isTransfer);
+            transferAccount.prop('disabled', !isTransfer);
+            if (sourceId && transferAccount.val() === sourceId) transferAccount.val('');
+            transferAccount.find('option').each(function () {
+                this.disabled = this.value !== '' && this.value === sourceId;
+            });
+        }
+
+        method.add(account).on('change', updateTransferAccount);
+        updateTransferAccount();
     }
 
     function initializeCategoriesSelection() {
@@ -201,9 +234,15 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
             });
     }
 
+    function actionQuery(budgetId, button) {
+        const categoryId = button?.closest('[data-category-id]')?.dataset.categoryId;
+        const query = '?id=' + encodeURIComponent(budgetId);
+        return categoryId ? query + '&categoryId=' + encodeURIComponent(categoryId) : query;
+    }
+
     function postBudgetAction(container, action, button = null) {
         const budgetId = container.dataset.budgetId;
-        const url = container.dataset[`${action}Url`];
+        const url = button?.dataset.budgetActionPostUrl || container.dataset[`${action}Url`];
 
         if (!budgetId || !url) {
             return;
@@ -211,7 +250,7 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
 
 
         const token = $('input[name="__RequestVerificationToken"]').first().val();
-        axios.post(url + '?id=' + encodeURIComponent(budgetId), null, {
+        axios.post(url + actionQuery(budgetId, button), null, {
             headers: { 'XSRF-TOKEN': token }
         })
             .then(function (response) {
@@ -247,12 +286,18 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
             });
     }
 
-    function initializeBudgetActions(container) {
-        container.addEventListener('click', function (event) {
+    function initializeBudgetActions(actionRoot, container = actionRoot) {
+        actionRoot.addEventListener('click', function (event) {
             const button = event.target.closest('[data-budget-action]');
             if (!button) return;
 
             event.preventDefault();
+
+            const blockedMessage = button.dataset.budgetActionBlockedMessage;
+            if (blockedMessage) {
+                Toast.fire({ icon: 'error', titleText: blockedMessage });
+                return;
+            }
 
             if (button.hasAttribute('data-budget-action-confirm')) {
                 showConfirmation(container, button);
@@ -400,6 +445,9 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
         }
     });
 
+    const cardActions = document.querySelector('[data-budget-card-actions]');
+    if (cardActions) initializeBudgetActions(cardActions, containers[0]);
+
     document.fonts?.ready.then(() => containers.forEach(scheduleApply));
 
     let resizePending = false;
@@ -451,7 +499,8 @@ import { initializeOwnershipTransfer } from './budget-ownership-transfer.js';
         confirmCancelButton.prop('disabled', false);
     });
     confirmModal.on('shown.bs.modal', function () {
-        confirmButton.trigger('focus');
+        const defaultButton = pendingConfirmation?.action === 'dissociate-category' ? confirmCancelButton : confirmButton;
+        defaultButton.trigger('focus');
     });
 
     formSaveButton.on('click', function (event) {

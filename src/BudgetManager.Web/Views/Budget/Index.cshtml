@@ -1,16 +1,19 @@
 @using BudgetManager.Application.Features.Budget.GetById
+@using BudgetManager.Application.Common.Errors
 @using BudgetManager.Domain.Enums
 @using BudgetManager.Web.Controllers
 @using BudgetManager.Web.Extensions
 @using System.Globalization
 @inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
 @inject Microsoft.Extensions.Localization.IStringLocalizer<BudgetManager.Web.SharedResource> SharedLocalizer
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BudgetManager.Web.BusinessErrors> BusinessErrorsLocalizer
 
 @model BudgetDto
 
 @{
     ViewData["Title"] = Model.Name;
-    var canReorderCategories = !Model.IsLocked && Model.CurrentUserPermissions.Contains(Permission.Edit) && Model.Categories.Count > 1;
+    var canEditBudget = !Model.IsLocked && Model.CurrentUserPermissions.Contains(Permission.Edit);
+    var canReorderCategories = canEditBudget && Model.Categories.Count > 1;
     var culture = CultureInfo.CurrentCulture;
     var currencyFormat = (NumberFormatInfo)culture.NumberFormat.Clone();
     currencyFormat.CurrencySymbol = "€";
@@ -74,7 +77,7 @@
          data-lock-url="@Url.Action(nameof(BudgetController.Lock), nameof(BudgetController).ToControllerName())"
          data-unlock-url="@Url.Action(nameof(BudgetController.Unlock), nameof(BudgetController).ToControllerName())">
 
-        @if (Model.CurrentUserPermissions.Contains(Permission.Edit) && !Model.IsLocked)
+        @if (canEditBudget)
         {
             <div class="budget-action" data-action-priority="6">
                 <button type="button"
@@ -221,21 +224,47 @@ else
         <p id="budget-category-order-status" class="visually-hidden" role="status"></p>
     }
     <div class="budget-categories"
+         data-budget-card-actions="@(canEditBudget ? string.Empty : null)"
          data-reorder-url="@(canReorderCategories ? Url.Action(nameof(BudgetController.ReorderCategories), nameof(BudgetController).ToControllerName(), new { id = Model.Id }) : null)"
          data-reorder-saved="@Localizer["CategoryOrder.Saved"]"
          data-reorder-error="@Localizer["CategoryOrder.Error"]">
         @foreach (var category in Model.Categories.OrderBy(category => category.Order))
         {
             var transactions = transactionsByCategory[category.Id];
+            var hasTransactions = transactions.Any();
 
             <div class="budget-category-card" data-category-id="@category.Id">
-                @if (canReorderCategories)
+                @if (canEditBudget)
                 {
-                    <button type="button" class="budget-category-handle"
-                            aria-label="@Localizer["CategoryOrder.Handle", category.Name]"
-                            aria-describedby="budget-category-order-help">
-                        <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
-                    </button>
+                    <div class="budget-category-tools">
+                        @if (canReorderCategories)
+                        {
+                            <button type="button" class="budget-category-tool budget-category-handle"
+                                    aria-label="@Localizer["CategoryOrder.Handle", category.Name]"
+                                    aria-describedby="budget-category-order-help">
+                                <i class="fa-solid fa-grip-vertical" aria-hidden="true"></i>
+                            </button>
+                        }
+                        <button type="button" class="budget-category-tool"
+                                data-budget-action="add-transaction" data-budget-action-form
+                                data-budget-action-form-get-url="@Url.Action(nameof(BudgetController.GetCreateTransactionPartial), nameof(BudgetController).ToControllerName())"
+                                data-budget-action-form-post-url="@Url.Action(nameof(BudgetController.CreateTransaction), nameof(BudgetController).ToControllerName())"
+                                data-budget-action-form-title="@Localizer["CategoryAction.AddTransaction"]"
+                                title="@Localizer["CategoryAction.AddTransaction"]"
+                                aria-label="@Localizer["CategoryAction.AddTransaction.Label", category.Name]">
+                            <i class="fa-solid fa-plus" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="budget-category-tool"
+                                data-budget-action="dissociate-category" data-budget-action-confirm
+                                data-budget-action-blocked-message="@(hasTransactions ? BusinessErrorsLocalizer[ErrorCodes.BudgetBudgetCategoryIsUsedInBudget].Value : null)"
+                                data-budget-action-post-url="@Url.Action(nameof(BudgetController.DissociateCategory), nameof(BudgetController).ToControllerName())"
+                                data-budget-action-confirm-title="@Localizer["CategoryAction.Dissociate"]"
+                                data-budget-action-confirmation-text="@Localizer["CategoryAction.Dissociate.Confirmation", category.Name]"
+                                title="@Localizer["CategoryAction.Dissociate"]"
+                                aria-label="@Localizer["CategoryAction.Dissociate.Label", category.Name]">
+                            <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 }
                 <details class="budget-category" open>
                     <summary class="budget-category-header">
@@ -245,7 +274,7 @@ else
                         </span>
                         @renderTotals((category.Expenses, category.Incomes, category.Balance))
                     </summary>
-                    @if (transactions.Any())
+                    @if (hasTransactions)
                     {
                         <ul class="budget-transactions">
                             @foreach (var transaction in transactions)
@@ -264,7 +293,7 @@ else
                                         {
                                             @transaction.Account.Name
                                         }
-                                        · @Localizer[$"PaymentMethod.{transaction.Method}"]
+                                        · @SharedLocalizer[$"PaymentMethod.{transaction.Method}"]
                                     </span>
                                 </li>
                             }

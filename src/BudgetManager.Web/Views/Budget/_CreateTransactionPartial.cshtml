@@ -1,0 +1,72 @@
+@using BudgetManager.Domain.Common
+@using BudgetManager.Domain.Enums
+@inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BudgetManager.Web.SharedResource> SharedLocalizer
+@model BudgetManager.Web.Models.Budget.CreateBudgetTransactionFormModel
+
+<div data-transaction-create data-transfer-method="@((int)PaymentMethod.BankTransfer)">
+    <p class="fw-semibold">@Model.CategoryName</p>
+    @if (Model.Accounts.Count == 0)
+    {
+        <p data-transaction-no-accounts>@Localizer["Accounts.Empty"]</p>
+    }
+    else
+    {
+        <input asp-for="BudgetId" type="hidden" />
+        <input asp-for="CategoryId" type="hidden" />
+
+        <div class="row g-3">
+            <div class="col-12">
+                <label asp-for="Name" class="form-label">@SharedLocalizer["Field.Name"]</label>
+                <input asp-for="Name" class="form-control" maxlength="@StringPropertyLengths.NameLength" aria-required="true" />
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Type" class="form-label">@Localizer["Field.Type"]</label>
+                <select asp-for="Type" class="form-select">
+                    <option value="@((int)TransactionType.Expense)">@Localizer["Type.Expense"]</option>
+                    <option value="@((int)TransactionType.Income)">@Localizer["Type.Income"]</option>
+                </select>
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Amount" class="form-label">@Localizer["Field.Amount"]</label>
+                <input asp-for="Amount" class="form-control" inputmode="decimal" placeholder="@(0m.ToString("F2"))" aria-required="true" />
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="AccountId" class="form-label">@Localizer["Field.Account"]</label>
+                <select asp-for="AccountId" class="form-select" aria-required="true">
+                    <option value="@Guid.Empty">@Localizer["Account.Select"]</option>
+                    @foreach (var account in Model.Accounts)
+                    {
+                        <option value="@account.Id">@account.Name (@account.BankName)</option>
+                    }
+                </select>
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-sm-6">
+                <label asp-for="Method" class="form-label">@Localizer["Field.Method"]</label>
+                <select asp-for="Method" class="form-select" aria-required="true">
+                    <option value="">@Localizer["Method.Select"]</option>
+                    @foreach (var method in Enum.GetValues<PaymentMethod>())
+                    {
+                        <option value="@((int)method)">@SharedLocalizer[$"PaymentMethod.{method}"]</option>
+                    }
+                </select>
+                <div class="invalid-feedback"></div>
+            </div>
+            <div class="col-12" data-transaction-transfer-account hidden>
+                <label asp-for="TransferAccountId" class="form-label">@Localizer["Field.TransferAccount"]</label>
+                <select asp-for="TransferAccountId" class="form-select" aria-required="true" disabled>
+                    <option value="">@Localizer["Account.Select"]</option>
+                    @foreach (var account in Model.Accounts)
+                    {
+                        <option value="@account.Id">@account.Name (@account.BankName)</option>
+                    }
+                </select>
+                <div class="invalid-feedback"></div>
+            </div>
+        </div>
+    }
+</div>

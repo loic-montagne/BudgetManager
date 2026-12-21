@@ -998,8 +998,10 @@ public sealed class BudgetTests
             });
     }
 
-    [Fact]
-    public void DissociateCategory_WhenCategoryIsRemoved_CompactsFollowingOrders()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DissociateCategory_WhenCategoryIsRemoved_CompactsFollowingOrders(bool reordered)
     {
         var ownerId = Guid.NewGuid();
         var budget = Budget.Create("Budget", ownerId);
@@ -1009,6 +1011,8 @@ public sealed class BudgetTests
         budget.AssociateCategory(firstCategoryId, ownerId);
         budget.AssociateCategory(secondCategoryId, ownerId);
         budget.AssociateCategory(thirdCategoryId, ownerId);
+        if (reordered)
+            budget.ReorderCategories([secondCategoryId, firstCategoryId, thirdCategoryId], ownerId);
 
         budget.DissociateCategory(secondCategoryId, ownerId);
 

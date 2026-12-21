@@ -647,6 +647,124 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
     }
 
     [Fact]
+    public async Task DissociateCategory_WhenCategoryContainsTransactions_PreservesTheCategory()
+    {
+        var (owner, budget, category, _, _) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/Budget/DissociateCategory/{budget.Id}?categoryId={category.Id}");
+        request.Headers.Add("XSRF-TOKEN", token);
+
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+
+        Assert.False(await ReadSuccessAsync(response));
+        Assert.Equal([category.Id], await ReadCategoryIdsAsync(budget.Id));
+    }
+
+    [Theory]
+    [InlineData("fr-FR", "12,34", true)]
+    [InlineData("en-US", "12.34", true)]
+    [InlineData("en-US", "12,34", false)]
+    public async Task CreateTransaction_ParsesAmountUsingTheRequestCulture(string culture, string amount, bool valid)
+    {
+        var (owner, budget, category, _, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = CreateClient(factory);
+        var token = await GetTokenAsync(client, budget.Id);
+        using var content = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["BudgetId"] = budget.Id.ToString(),
+            ["CategoryId"] = category.Id.ToString(),
+            ["AccountId"] = account.Id.ToString(),
+            ["Name"] = "Groceries",
+            ["Amount"] = amount,
+            ["Type"] = nameof(TransactionType.Expense),
+            ["Method"] = nameof(PaymentMethod.Cash)
+        });
+
+        using var response = await client.PostAsync($"/Budget/CreateTransaction?culture={culture}&ui-culture={culture}",
+            content, TestContext.Current.CancellationToken);
+
+        Assert.Equal(valid, await ReadSuccessAsync(response));
+        await using var verification = CreateContext();
+        var transaction = await verification.Transactions.SingleOrDefaultAsync(
+            item => item.BudgetId == budget.Id && item.Name == "Groceries", TestContext.Current.CancellationToken);
+        if (valid)
+        {
+            Assert.NotNull(transaction);
+            Assert.Equal(12.34m, transaction.Amount.ToDecimal());
+            Assert.Equal(1, transaction.Order);
+        }
+        else
+        {
+            Assert.Null(transaction);
+        }
+    }
+
+    [Fact(Skip = "Set BUDGETMANAGER_BROWSER_TESTS=1 to run Chromium browser tests.",
+        SkipType = typeof(AccountTableBrowserTests), SkipUnless = nameof(AccountTableBrowserTests.BrowserTestsEnabled))]
+    public async Task Index_WhenCategoryActionsAreUsed_CreatesATransferAndRemovesAnEmptyCategory()
+    {
+        const string emptyName = "<b>Spare</b>";
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        var closed = TestData.Account(bank.Id, "Closed", 3);
+        closed.Close();
+        var empty = TestData.Category(emptyName);
+        Context.AddRange(savings, closed, empty);
+        budget.AssociateCategory(empty.Id, owner.Id);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        factory.UseKestrel(0);
+        using var client = factory.CreateClient();
+        using var playwright = await Playwright.CreateAsync();
+        await using var browser = await playwright.Chromium.LaunchAsync();
+        var page = await browser.NewPageAsync();
+        var url = new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}?culture=en-US&ui-culture=en-US");
+        Assert.True((await page.GotoAsync(url.ToString()))?.Ok);
+
+        var card = page.Locator($"[data-category-id='{category.Id}']");
+        var blockedRemove = card.Locator("[data-budget-action='dissociate-category']");
+        await Expect(blockedRemove.Locator(".fa-trash")).ToBeVisibleAsync();
+        await blockedRemove.ClickAsync();
+        await Expect(page.Locator(".swal2-title")).ToContainTextAsync("This category still contains transactions");
+        await Expect(page.Locator(".js-budget-action-confirm-modal")).ToBeHiddenAsync();
+        await card.Locator("[data-budget-action='add-transaction']").ClickAsync();
+        var form = page.Locator("[data-transaction-create]");
+        await Expect(form).ToBeVisibleAsync();
+        var source = form.Locator("[name='AccountId']");
+        var destination = form.Locator("[name='TransferAccountId']");
+        await Expect(source.Locator($"option[value='{closed.Id}']")).ToHaveCountAsync(0);
+        await Expect(destination).ToBeHiddenAsync();
+        await form.Locator("[name='Name']").FillAsync("Savings transfer");
+        await form.Locator("[name='Amount']").FillAsync("20");
+        await source.SelectOptionAsync(account.Id.ToString());
+        await form.Locator("[name='Method']").SelectOptionAsync(((int)PaymentMethod.BankTransfer).ToString());
+        await Expect(destination).ToBeVisibleAsync();
+        await Expect(destination.Locator($"option[value='{account.Id}']")).ToBeDisabledAsync();
+        await destination.SelectOptionAsync(savings.Id.ToString());
+        await page.Locator(".js-budget-action-form-submit").ClickAsync();
+        await Expect(card.Locator(".budget-transaction").Last).ToContainTextAsync("Savings transfer");
+
+        var emptyCard = page.Locator($"[data-category-id='{empty.Id}']");
+        var remove = emptyCard.Locator("[data-budget-action='dissociate-category']");
+        var confirmation = page.Locator(".js-budget-action-confirm-modal");
+        await remove.ClickAsync();
+        await Expect(confirmation.Locator(".modal-body")).ToContainTextAsync(emptyName);
+        await Expect(confirmation.Locator(".modal-body b")).ToHaveCountAsync(0);
+        await confirmation.Locator(".js-budget-action-confirm-cancel").ClickAsync();
+        await Expect(emptyCard).ToBeVisibleAsync();
+        await remove.ClickAsync();
+        await confirmation.Locator(".js-budget-action-confirm").ClickAsync();
+        await Expect(emptyCard).ToHaveCountAsync(0);
+        Assert.Equal([category.Id], await ReadCategoryIdsAsync(budget.Id));
+        Assert.True(await Context.Set<BudgetCategory>().AnyAsync(
+            item => item.Id == empty.Id, TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
     public async Task Index_WhenCategoryHasTransactions_RendersTotalsAndTransactionsInStoredOrder()
     {
         var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);

@@ -1,7 +1,9 @@
 using BudgetManager.Application.Exceptions;
+using BudgetManager.Application.Features.Account.GetAll;
 using BudgetManager.Application.Features.Budget.AssociateCategories;
 using BudgetManager.Application.Features.Budget.Create;
 using BudgetManager.Application.Features.Budget.Delete;
+using BudgetManager.Application.Features.Budget.DissociateCategory;
 using BudgetManager.Application.Features.Budget.GetById;
 using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
@@ -11,6 +13,7 @@ using BudgetManager.Application.Features.Budget.Update;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
 using BudgetManager.Application.Features.Budget.TransferOwnership;
 using BudgetManager.Application.Features.User.FindForBudgetSharing;
+using BudgetManager.Application.Features.Transaction.Create;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Application.Features.BudgetCategory.GetAll;
 using BudgetManager.Web.Models.Budget;
@@ -19,6 +22,7 @@ using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Localization;
+using System.Globalization;
 using System.Security.Claims;
 
 namespace BudgetManager.Web.Controllers;
@@ -93,6 +97,30 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
                 Name= x.Name,
                 IsAssociated = budget.Categories.Any(c => c.Id == x.Id),
             })]
+        });
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetCreateTransactionPartial(Guid id, Guid categoryId)
+    {
+        var cancellationToken = HttpContext.RequestAborted;
+        var budget = await _sender.Send(new GetBudgetByIdQuery(id), cancellationToken);
+        if (budget.IsLocked || !budget.CurrentUserPermissions.Contains(Permission.Edit))
+            return Forbid();
+
+        var category = budget.Categories.SingleOrDefault(category => category.Id == categoryId);
+        if (category is null)
+            return NotFound();
+
+        var accounts = await _sender.Send(new GetAllAccountsQuery(), cancellationToken);
+        return PartialView("_CreateTransactionPartial", new CreateBudgetTransactionFormModel
+        {
+            BudgetId = id,
+            CategoryId = categoryId,
+            CategoryName = category.Name,
+            Type = TransactionType.Expense,
+            Accounts = [.. accounts.Where(account => !account.IsClosed)
+                .OrderBy(account => account.Name).ThenBy(account => account.BankName).ThenBy(account => account.Id)]
         });
     }
 
@@ -254,6 +282,45 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
     {
         ArgumentNullException.ThrowIfNull(model);
         return await Send(new AssociateCategoriesCommand(model.Id, model.CategoriesIds));
+    }
+
+    [HttpPost]
+    public async Task<JsonResult> CreateTransaction(CreateBudgetTransactionFormModel model)
+    {
+        const NumberStyles amountStyles = NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingSign;
+        var amount = 0m;
+        if (!string.IsNullOrWhiteSpace(model.Amount) &&
+            (!decimal.TryParse(model.Amount.Trim(), amountStyles, CultureInfo.CurrentCulture, out amount)
+                || amount > 9_999_999_999_999_999.99m || decimal.Round(amount, 2) != amount))
+        {
+            ModelState.AddModelError(nameof(model.Amount), _sharedLocalizer["Error.TransactionAmountFormat"]);
+        }
+
+        if (!ModelState.IsValid)
+        {
+            return Json(new
+            {
+                Success = false,
+                InvalidControls = ModelState.Where(field => field.Value?.Errors.Count > 0).Select(field => new
+                {
+                    Name = field.Key,
+                    Text = _sharedLocalizer[field.Key == nameof(model.Amount) ? "Error.TransactionAmountFormat" : "Error.InvalidValue"].Value
+                })
+            });
+        }
+
+        return await Send(new CreateTransactionCommand(model.BudgetId, model.CategoryId, model.AccountId,
+            model.Name ?? string.Empty, model.Type, amount, model.Method ?? (PaymentMethod)(-1), model.TransferAccountId),
+            propertyName => propertyName is nameof(model.BudgetId) or nameof(model.CategoryId) ? string.Empty : propertyName);
+    }
+
+    [HttpPost]
+    public async Task<IActionResult> DissociateCategory(Guid id, Guid categoryId)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest();
+
+        return await Send(new DissociateCategoryCommand(id, categoryId));
     }
 
     [HttpPost]

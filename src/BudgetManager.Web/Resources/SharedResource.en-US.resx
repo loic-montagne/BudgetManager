@@ -447,4 +447,25 @@
 <data name="Error.Concurrency" xml:space="preserve"><value>The budget has changed. Reopen the form before continuing.</value></data>
 <data name="Error.AccessDenied" xml:space="preserve"><value>You do not have permission to perform this action.</value></data>
 <data name="Error.BudgetLookupNetwork" xml:space="preserve"><value>Unable to reach the server. Check your connection and try again.</value></data>
+  <data name="PaymentMethod.CreditCard" xml:space="preserve">
+    <value>Card</value>
+  </data>
+  <data name="PaymentMethod.Cheque" xml:space="preserve">
+    <value>Cheque</value>
+  </data>
+  <data name="PaymentMethod.Cash" xml:space="preserve">
+    <value>Cash</value>
+  </data>
+  <data name="PaymentMethod.BankTransfer" xml:space="preserve">
+    <value>Bank transfer</value>
+  </data>
+  <data name="PaymentMethod.DirectDebit" xml:space="preserve">
+    <value>Direct debit</value>
+  </data>
+  <data name="Error.InvalidValue" xml:space="preserve">
+    <value>Enter a valid value.</value>
+  </data>
+  <data name="Error.TransactionAmountFormat" xml:space="preserve">
+    <value>Enter a valid amount with up to two decimal places.</value>
+  </data>
 </root>

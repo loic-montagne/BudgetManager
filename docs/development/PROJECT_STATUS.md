@@ -277,10 +277,11 @@ Principaux fichiers :
 - [x] Affichage des dépenses, des entrées et du solde du budget et de chaque catégorie.
 - [x] Persistance de l'ordre des transactions par catégorie et par budget. La migration initialise les positions par libellé selon un tri français, puis par identifiant. Les nouvelles transactions sont ajoutées en fin de catégorie.
 - [x] Réorganisation des catégories par glisser-déposer ou avec les flèches du clavier, avec enregistrement de l’ordre.
-- [ ] Intégration des opérations de dissociation des catégories.
+- [x] Corbeille sur chaque catégorie d'un budget modifiable. Elle ouvre une confirmation si la catégorie est vide ou explique pourquoi le retrait est bloqué si elle contient des transactions.
+- [x] Ajout d'une transaction depuis la carte de sa catégorie.
 - [ ] Présentation des opérations bancaires déduites des transactions.
 
-Le cas d'utilisation `ReorderCategories` est raccordé à la page. `DissociateCategory` est disponible dans l'Application.
+Les cas d'utilisation `ReorderCategories`, `DissociateCategory` et `CreateTransaction` sont raccordés à la page.
 
 Leur présence ne signifie pas que leur intégration Web est terminée.
 
@@ -356,8 +357,7 @@ Les évolutions suivantes restent à traiter, sans ordre de priorité imposé :
 
 - concevoir la présentation définitive du contenu d'un budget ;
 - intégrer la réorganisation des catégories ;
-- intégrer la dissociation des catégories ;
-- intégrer la gestion des transactions ;
+- intégrer la consultation, la modification et la suppression des transactions ;
 - présenter les recettes, les dépenses et les soldes ;
 - poursuivre la localisation et les tests associés ;
 - maintenir les deux versions de la documentation technique.
