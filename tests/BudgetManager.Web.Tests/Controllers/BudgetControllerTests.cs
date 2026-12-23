@@ -44,6 +44,43 @@ namespace BudgetManager.Web.Tests.Controllers;
 public sealed class BudgetControllerTests
 {
     [Fact]
+    public async Task FindShareUser_WhenRecipientDoesNotExist_ReturnsNotFound()
+    {
+        const string email = "missing@example.test";
+        var token = TestContext.Current.CancellationToken;
+        var sender = Substitute.For<ISender>();
+        var budget = CreateBudget() with { CurrentUserPermissions = [Permission.View, Permission.Share] };
+        sender.Send(new GetBudgetByIdQuery(budget.Id), token).Returns(budget);
+        sender.Send(new GetBudgetAccessesQuery(budget.Id), token).Returns((IReadOnlyList<BudgetAccessDto>)[]);
+        sender.Send(new FindUserForBudgetSharingByEmailQuery(email), token).Returns((BudgetShareUserDto?)null);
+
+        var result = await CreateController(sender).FindShareUser(email, budget.Id);
+
+        Assert.IsType<NotFoundResult>(result);
+    }
+
+    [Theory]
+    [InlineData("invalid")]
+    [InlineData("10000000000000000")]
+    public async Task UpdateTransaction_WhenAmountIsInvalid_ReturnsFieldErrorWithoutSendingCommand(string amount)
+    {
+        var sender = Substitute.For<ISender>();
+        var localizer = Substitute.For<IStringLocalizer<SharedResource>>();
+        const string key = "Error.TransactionAmountFormat";
+        localizer[key].Returns(new LocalizedString(key, "Invalid amount"));
+        var controller = CreateController(sender, localizer);
+
+        var result = await controller.UpdateTransaction(new BudgetTransactionFormModel { Amount = amount });
+
+        var response = System.Text.Json.JsonSerializer.SerializeToElement(result.Value);
+        Assert.False(response.GetProperty("Success").GetBoolean());
+        var error = Assert.Single(response.GetProperty("InvalidControls").EnumerateArray());
+        Assert.Equal("Amount", error.GetProperty("Name").GetString());
+        Assert.Equal("Invalid amount", error.GetProperty("Text").GetString());
+        Assert.Empty(sender.ReceivedCalls());
+    }
+
+    [Fact]
     public async Task SetFollowed_RejectsMissingStateAndEmptyBudgetId()
     {
         var sender = Substitute.For<ISender>();

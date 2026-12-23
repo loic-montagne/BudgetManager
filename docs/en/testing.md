@@ -85,7 +85,7 @@ Use `mutation-report.json` for scripted analysis. `test_solution.bat` preserves 
 - **NoCoverage** means the selected tests never reached the mutation.
 - **Timeout** counts as a detection. Review these cases separately.
 
-The [mutation score](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) includes uncovered mutations in the denominator and excludes ignored mutations and those that fail to compile. Local runs have no blocking threshold. See [script options](tools.md#mutation_test_solutionbat).
+The [mutation score](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) includes uncovered mutations in the denominator and excludes ignored mutations and those that fail to compile. Local runs also enforce a blocking threshold of 95% for each layer. See [script options](tools.md#mutation_test_solutionbat).
 
 ### Stryker.NET in GitHub Actions
 

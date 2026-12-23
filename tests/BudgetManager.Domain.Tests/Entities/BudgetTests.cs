@@ -9,6 +9,36 @@ namespace BudgetManager.Domain.Tests.Entities;
 public sealed class BudgetTests
 {
     [Fact]
+    public void ReorderTransactions_WhenCategoryIsNotAssociated_RejectsRequest()
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+
+        Assert.Throws<BudgetCategoryNotAssociatedException>(
+            () => budget.ReorderTransactions(Guid.NewGuid(), [], owner));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ReorderTransactions_WhenOrderIsIncomplete_PreservesPositions(int count)
+    {
+        var owner = Guid.NewGuid();
+        var budget = Budget.Create("Budget", owner);
+        var category = Guid.NewGuid();
+        budget.AssociateCategory(category, owner);
+        var account = Guid.NewGuid();
+        var first = budget.AddTransaction(category, account, "First", TransactionType.Expense, 10, PaymentMethod.Cash, null, owner);
+        var second = budget.AddTransaction(category, account, "Second", TransactionType.Expense, 20, PaymentMethod.Cash, null, owner);
+
+        Assert.Throws<ArgumentException>("transactionIds",
+            () => budget.ReorderTransactions(category, count == 0 ? [] : [second.Id], owner));
+
+        Assert.Equal(0, first.Order);
+        Assert.Equal(1, second.Order);
+    }
+
+    [Fact]
     public void DelegatedManager_CanGrantAndRevokeEditWhilePreservingView()
     {
         var owner = Guid.NewGuid();

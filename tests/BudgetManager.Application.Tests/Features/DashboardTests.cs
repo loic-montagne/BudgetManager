@@ -52,6 +52,38 @@ public sealed class DashboardTests
     }
 
     [Fact]
+    public void Summary_GroupsCategoriesAndUsesNameToBreakAmountTies()
+    {
+        var firstCategory = Guid.NewGuid();
+        var secondCategory = Guid.NewGuid();
+        var summary = new BudgetSummary(_budget, [
+            new(_budget.Id, firstCategory, "Zed", "Zulu", TransactionType.Expense, 50, null, null, false),
+            new(_budget.Id, firstCategory, "Zed", "Alpha", TransactionType.Expense, 50, null, null, false),
+            new(_budget.Id, secondCategory, "Able", "Beta", TransactionType.Expense, 100, null, null, false),
+            new(_budget.Id, secondCategory, "Able", "Income B", TransactionType.Income, 20, null, null, false),
+            new(_budget.Id, secondCategory, "Able", "Income A", TransactionType.Income, 20, null, null, false)
+        ]);
+
+        Assert.Equal(["Beta", "Alpha", "Zulu"], summary.LargestExpenses.Select(x => x.Name));
+        Assert.Equal(["Able", "Zed"], summary.Spending.Select(x => x.Name));
+        Assert.Equal(["Able"], summary.IncomeSources.Select(x => x.Name));
+        Assert.Equal(40, Assert.Single(summary.IncomeSources).Amount);
+    }
+
+    [Fact]
+    public void Summary_DirectIncomeToSavingsCountsAsDepositAndUsesAccountAsDestination()
+    {
+        var summary = new BudgetSummary(_budget, [
+            new(_budget.Id, _category, "Gift", "Gift", TransactionType.Income, 125, _savings, null, false)
+        ]);
+
+        Assert.Equal(125, summary.Deposits);
+        Assert.Equal(0, summary.Withdrawals);
+        Assert.Equal(125, Assert.Single(summary.Savings).Amount);
+        Assert.Equal(1, summary.Count);
+    }
+
+    [Fact]
     public async Task Dashboard_PreservesEmptyBudgetsAndSeparatesScenarios()
     {
         var queries = Substitute.For<IBudgetQueries>();
@@ -72,6 +104,8 @@ public sealed class DashboardTests
         Assert.Equal([6m, 5m, 4m, 3m, 2m], result.Budgets[0].LargestExpenses.Select(x => x.Amount));
         Assert.Equal(0, result.Budgets[1].Count);
         Assert.Equal(0, result.Budgets[1].Balance);
+        Assert.Equal(id, result.UserId);
+        Assert.Equal(3, result.Choices.Count);
     }
 
     [Fact]

@@ -13,20 +13,134 @@ namespace BudgetManager.Infrastructure.Tests.Web;
 [Collection(SqlServerCollection.Name)]
 public sealed class DashboardTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
 {
+    [Theory]
+    [InlineData(2500, "neutral", "Income and expenses are equal.")]
+    [InlineData(3000, "negative", "Expenses exceed income by 20.0%.")]
+    public async Task Home_ShowsBalanceRelativeToIncome(int expense, string sign, string expected)
+    {
+        var (owner, budget, category, _, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        budget.AddTransaction(category.Id, account.Id, "Rent", TransactionType.Expense, expense,
+            PaymentMethod.Cash, null, owner.Id);
+
+        var html = await RenderFollowedBudgetAsync(owner.Id, budget.Id);
+
+        Assert.Contains($"budget-balance-{sign}", html);
+        Assert.Contains(expected, html);
+        Assert.Contains("No savings account activity in this budget.", html);
+    }
+
+    [Fact]
+    public async Task Home_LockedBudgetWithOnlySavingsExpense_ExcludesDepositFromBothSpendingWidgets()
+    {
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        savings.SetSavingsAccount(true);
+        Context.Add(savings);
+        budget.RemoveTransaction(budget.Transactions.Single().Id, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "Deposit", TransactionType.Expense, 100,
+            PaymentMethod.BankTransfer, savings.Id, owner.Id);
+        budget.Lock(owner.Id);
+
+        var html = await RenderFollowedBudgetAsync(owner.Id, budget.Id);
+
+        Assert.Contains("fa-lock", html);
+        Assert.Contains("No income to display.", html);
+        Assert.Contains("No income forecast.", html);
+        Assert.Equal(2, html.Split("No expenses to display.").Length - 1);
+        Assert.Equal(2, html.Split("Excludes deposits into savings accounts.").Length - 1);
+    }
+
+    [Fact]
+    public async Task Home_OffsettingTransfers_RenderZeroWidthBalanceAndSavingsBars()
+    {
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var savings = TestData.Account(bank.Id, "Reserve", 2);
+        savings.SetSavingsAccount(true);
+        Context.Add(savings);
+        budget.RemoveTransaction(budget.Transactions.Single().Id, owner.Id);
+        budget.AddTransaction(category.Id, account.Id, "Deposit", TransactionType.Transfer, 100,
+            PaymentMethod.BankTransfer, savings.Id, owner.Id);
+        budget.AddTransaction(category.Id, savings.Id, "Withdrawal", TransactionType.Transfer, 100,
+            PaymentMethod.BankTransfer, account.Id, owner.Id);
+
+        var html = await RenderFollowedBudgetAsync(owner.Id, budget.Id);
+
+        Assert.Contains("Reserve", html);
+        Assert.Equal(4, html.Split("class=\"dash-track\"><div style=\"width:0%\"").Length - 1);
+    }
+
+    private async Task<string> RenderFollowedBudgetAsync(Guid ownerId, Guid budgetId)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await Context.SaveChangesAsync(ct);
+        Assert.True(await new BudgetRepository(Context).SetFollowedAsync(budgetId, ownerId, true, ct));
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, ownerId);
+        using var client = factory.CreateClient();
+        return System.Net.WebUtility.HtmlDecode(await client.GetStringAsync("/Home/Index?culture=en-US", ct));
+    }
+
     public static bool BrowserTestsEnabled => AccountTableBrowserTests.BrowserTestsEnabled;
 
     [Fact]
     public async Task WithoutBudgets_HomeLinksToBudgetCreation()
     {
         var user = await TestData.AddUserAsync(Context, "newuser");
+        user.FirstName = "Camille";
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
         await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, user.Id);
         using var client = factory.CreateClient();
         var html = await client.GetStringAsync("/Home/Index", TestContext.Current.CancellationToken);
 
         Assert.Contains("dashboard-empty", html);
         Assert.Contains("dash-welcome", html);
+        Assert.Contains("Camille", WelcomeHeading(html));
         Assert.Contains("href=\"/Budget/Create\"", html);
         Assert.DoesNotContain("data-scenario=", html);
+    }
+
+    [Fact]
+    public async Task HomeWithoutFirstName_UsesGenericWelcome()
+    {
+        var user = await TestData.AddUserAsync(Context, "anonymousname");
+        user.FirstName = "   ";
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, user.Id);
+        using var client = factory.CreateClient();
+
+        var html = await client.GetStringAsync("/Home/Index", TestContext.Current.CancellationToken);
+
+        Assert.DoesNotContain("anonymousname", WelcomeHeading(html));
+    }
+
+    private static string WelcomeHeading(string html) =>
+        html.Split("id=\"welcome-heading\"", 2)[1].Split("</h1>", 2)[0];
+
+    [Fact]
+    public async Task ForecastQuery_DistinguishesExternalIncomeFromTransferToChecking()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, budget, category, bank, checking) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var savings = TestData.Account(bank.Id, "Savings", 2);
+        savings.SetSavingsAccount(true);
+        Context.Add(savings);
+        budget.AddTransaction(category.Id, savings.Id, "Gift", TransactionType.Income, 120,
+            PaymentMethod.BankTransfer, null, owner.Id);
+        budget.AddTransaction(category.Id, savings.Id, "Withdrawal", TransactionType.Income, 70,
+            PaymentMethod.BankTransfer, checking.Id, owner.Id);
+        await Context.SaveChangesAsync(ct);
+        Assert.True(await new BudgetRepository(Context).SetFollowedAsync(budget.Id, owner.Id, true, ct));
+        var queries = new BudgetQueries(Context, NullLogger<BudgetQueries>.Instance);
+
+        var items = await queries.GetFollowedTransactionsAsync(owner.Id, ct);
+
+        var gift = Assert.Single(items, item => item.Name == "Gift");
+        var withdrawal = Assert.Single(items, item => item.Name == "Withdrawal");
+        Assert.Equal(savings.Id, gift.Account?.Id);
+        Assert.Equal(gift.Account, withdrawal.Account);
+        Assert.Null(gift.TransferAccount);
+        Assert.Null(withdrawal.TransferAccount);
+        Assert.False(gift.HasDestination);
+        Assert.True(withdrawal.HasDestination);
     }
 
     [Fact]

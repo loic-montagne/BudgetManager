@@ -12,6 +12,68 @@ public sealed class MigrationOperationsTests
 {
     private const string SqlServerProvider = "Microsoft.EntityFrameworkCore.SqlServer";
 
+    [Theory]
+    [InlineData(typeof(AddAccountSavingsFlag), "Accounts", "IsSavingsAccount")]
+    [InlineData(typeof(AddBudgetAccessFollowFlag), "BudgetAccesses", "IsFollowed")]
+    public void FlagMigration_DefaultsExistingRowsToFalseAndRollsBackOnlyTheFlag(
+        Type migrationType, string table, string column)
+    {
+        var migration = Assert.IsAssignableFrom<Migration>(Activator.CreateInstance(migrationType));
+
+        var added = Assert.IsType<AddColumnOperation>(Assert.Single(migration.UpOperations));
+        Assert.Equal(table, added.Table);
+        Assert.Equal(column, added.Name);
+        Assert.Equal(typeof(bool), added.ClrType);
+        Assert.Equal("bit", added.ColumnType);
+        Assert.False(added.IsNullable);
+        Assert.False(Assert.IsType<bool>(added.DefaultValue));
+
+        var dropped = Assert.IsType<DropColumnOperation>(Assert.Single(migration.DownOperations));
+        Assert.Equal(table, dropped.Table);
+        Assert.Equal(column, dropped.Name);
+    }
+
+    [Fact]
+    public void TransactionOrderMigration_RanksEachCategoryBeforeMakingOrderRequired()
+    {
+        var migration = new AddTransactionOrderInCategory();
+
+        Assert.Collection(migration.UpOperations,
+            operation =>
+            {
+                var added = Assert.IsType<AddColumnOperation>(operation);
+                Assert.Equal("Transactions", added.Table);
+                Assert.Equal("Order", added.Name);
+                Assert.Equal("int", added.ColumnType);
+                Assert.Equal(typeof(int), added.ClrType);
+                Assert.True(added.IsNullable);
+            },
+            operation =>
+            {
+                var sql = Assert.IsType<SqlOperation>(operation).Sql;
+                Assert.Contains("PARTITION BY [BudgetId], [CategoryId]", sql);
+                Assert.Contains("ORDER BY [Name] COLLATE French_100_CS_AS", sql);
+                Assert.Contains("CONVERT(char(36), [Id]) COLLATE Latin1_General_100_BIN2", sql);
+                Assert.Contains(") - 1 AS [Position]", sql);
+                Assert.Contains("SET [Order] = [RankedTransactions].[Position]", sql);
+                Assert.Contains("ON [Transactions].[Id] = [RankedTransactions].[Id]", sql);
+            },
+            operation =>
+            {
+                var altered = Assert.IsType<AlterColumnOperation>(operation);
+                Assert.Equal("Transactions", altered.Table);
+                Assert.Equal("Order", altered.Name);
+                Assert.Equal("int", altered.ColumnType);
+                Assert.False(altered.IsNullable);
+                Assert.Equal("int", altered.OldColumn.ColumnType);
+                Assert.True(altered.OldColumn.IsNullable);
+            });
+
+        var dropped = Assert.IsType<DropColumnOperation>(Assert.Single(migration.DownOperations));
+        Assert.Equal("Transactions", dropped.Table);
+        Assert.Equal("Order", dropped.Name);
+    }
+
     // The generated historical models provide an independent reference for the migration operations.
     private static readonly Lazy<IReadOnlyList<MigrationOperation>> InitialSchema =
         new(() => GetSchema(new InitialCreate { ActiveProvider = SqlServerProvider }));

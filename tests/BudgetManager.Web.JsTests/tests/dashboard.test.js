@@ -4,6 +4,7 @@ import { loadScript } from './test-utils.js';
 const key = 'dashboard.v1.reader';
 const get = selector => document.querySelector(selector);
 const ids = () => [...document.querySelectorAll('[data-scenario]')].map(card => card.dataset.scenario);
+const order = () => [...document.querySelectorAll('[data-order]')].map(item => item.dataset.order);
 
 beforeEach(() => {
     localStorage.clear();
@@ -86,4 +87,56 @@ it('keeps the page usable with corrupt or unavailable storage', async () => {
     get('[type=submit]').click();
     expect(Toast.fire).toHaveBeenCalledWith({ icon: 'error', title: 'Error' });
     expect(get('[data-widget=Spending]').hidden).toBe(false);
+});
+
+it('assigns stable colors beyond the predefined palette and reloads after following closes', async () => {
+    const categoryMarkup = Array.from({ length: 9 }, (_, index) => `<span data-category="${index}"></span>`).join('');
+    get('[data-dashboard]').insertAdjacentHTML('beforeend', categoryMarkup + '<span data-category="0"></span>'
+        + '<dialog id="choose"></dialog><button data-follow-budget disabled></button>');
+    const reload = vi.fn();
+    vi.stubGlobal('location', { reload });
+    await loadScript('dashboard.js');
+
+    const slices = [...document.querySelectorAll('[data-category]')].map(item => item.style.getPropertyValue('--slice'));
+    expect(slices[0]).toBe('#22b88e');
+    expect(slices[8]).toMatch(/^hsl\(/);
+    expect(slices[9]).toBe(slices[0]);
+    document.dispatchEvent(new Event('budget-follow-finished'));
+    expect(reload).not.toHaveBeenCalled();
+    document.dispatchEvent(new Event('budget-follow-changed'));
+    get('#choose').dispatchEvent(new Event('close'));
+    expect(reload).not.toHaveBeenCalled();
+    document.querySelector('[data-follow-budget]').disabled = false;
+    document.dispatchEvent(new Event('budget-follow-finished'));
+    expect(reload).toHaveBeenCalled();
+});
+
+it('opens the budget chooser and moves a budget in both directions', async () => {
+    get('[data-dashboard]').insertAdjacentHTML('beforeend', '<dialog id="choose"></dialog><button data-open="choose"></button>');
+    get('#preferences ol').insertAdjacentHTML('beforeend', `<li data-order="C"><button type="button" data-move="-1"></button>
+        <button type="button" data-move="1"></button></li>`);
+    get('#choose').showModal = vi.fn();
+    await loadScript('dashboard.js');
+
+    get('[data-open="choose"]').click();
+    expect(get('#choose').showModal).toHaveBeenCalledOnce();
+    get('li[data-order="B"] [data-move="-1"]').click();
+    expect(order()).toEqual(['B', 'A', 'C']);
+    get('li[data-order="B"] [data-move="1"]').click();
+    expect(order()).toEqual(['A', 'B', 'C']);
+    const enabledMove = get('li[data-order="A"] [data-move="1"]');
+    enabledMove.disabled = false;
+    enabledMove.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(order()).toEqual(['B', 'A', 'C']);
+});
+
+it('keeps disclosure state when saving unchanged fold preferences', async () => {
+    await loadScript('dashboard.js');
+
+    get('[data-open="customize"]').click();
+    get('[type="submit"]').click();
+
+    expect([...document.querySelectorAll('.scenario-body')].every(body => !body.hidden)).toBe(true);
+    expect([...document.querySelectorAll('.scenario-toggle')]
+        .every(button => button.getAttribute('aria-expanded') === 'true')).toBe(true);
 });

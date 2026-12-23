@@ -117,7 +117,7 @@
                         <option value="">@(isInternalTransfer ? Localizer["Account.Select"].Value : SharedLocalizer["Account.External"].Value)</option>
                         @foreach (var account in Model.Accounts)
                         {
-                            <option value="@account.Id">@(account.IsClosed ? Localizer["Account.Closed", account.Name, account.BankName].Value : $"{account.Name} ({account.BankName})")</option>
+                            <option value="@account.Id">@(account.IsClosed ? Localizer.GetString("Account.Closed", account.Name, account.BankName).Value : $"{account.Name} ({account.BankName})")</option>
                         }
                     </select>
                     <div class="invalid-feedback"></div>

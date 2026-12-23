@@ -42,3 +42,31 @@ it.each(['network', 'denied'])('preserves the previous state on %s failure', asy
     expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-pressed')).toBe('false');
 });
+
+it('shows save failures inside the dialog and always dispatches completion', async () => {
+    document.body.innerHTML = '<input name="__RequestVerificationToken" value="token">'
+        + '<dialog><div role="alert" hidden></div><button data-follow-budget="one" data-follow-url="/follow/one" '
+        + 'data-follow-label="Follow" data-unfollow-label="Unfollow" data-follow-error="Failed" '
+        + 'aria-pressed="false"><i class="fa-regular"></i></button></dialog>';
+    vi.stubGlobal('axios', { post: vi.fn().mockResolvedValue({ data: { success: false } }) });
+    const finished = vi.fn();
+    document.addEventListener('budget-follow-finished', finished);
+    await loadScript('budget-follow.js');
+
+    document.querySelector('button').click();
+    await vi.waitFor(() => expect(document.querySelector('[role=alert]').hidden).toBe(false));
+    expect(document.querySelector('[role=alert]').textContent).toBe('Failed');
+    expect(Toast.fire).not.toHaveBeenCalled();
+    expect(finished).toHaveBeenCalledOnce();
+});
+
+it('reports a missing verification token through the global toast', async () => {
+    document.querySelector('input').remove();
+    const button = document.querySelector('button');
+    button.dataset.followBudget = 'two';
+    await loadScript('budget-follow.js');
+
+    button.click();
+    await vi.waitFor(() => expect(Toast.fire).toHaveBeenCalledWith({ icon: 'error', title: 'Failed' }));
+    expect(button.disabled).toBe(false);
+});

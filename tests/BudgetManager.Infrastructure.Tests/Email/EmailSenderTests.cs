@@ -39,6 +39,21 @@ public sealed class EmailSenderTests
     }
 
     [Fact]
+    public async Task SmtpEmailSender_WhenAuthenticationIsRequired_AuthenticatesBeforeSending()
+    {
+        await using var server = new TestSmtpServer(requireAuthentication: true);
+        var token = TestContext.Current.CancellationToken;
+        await server.StartAsync(token);
+        var sender = CreateSmtpEmailSender(server.Port, SecureSocketOptions.None, "test-user");
+
+        await sender.SendAsync(CreateValidMessage(), token);
+
+        Assert.Equal("test-user", server.AuthenticatedUser);
+        Assert.True(server.ReceivedEnvelope);
+        Assert.True(server.ReceivedQuit);
+    }
+
+    [Fact]
     public async Task SmtpServerWithoutAuthentication_DoesNotReceiveMessageWhenCredentialsAreRequired()
     {
         await using var server = new TestSmtpServer();
@@ -725,7 +740,8 @@ public sealed class EmailSenderTests
 
     private sealed class TestSmtpServer(
         bool rejectRecipient = false,
-        bool waitForGreeting = false)
+        bool waitForGreeting = false,
+        bool requireAuthentication = false)
         : IAsyncDisposable
     {
         private readonly TcpListener _listener =
@@ -752,6 +768,8 @@ public sealed class EmailSenderTests
         private Task? _serverTask;
 
         public bool ReceivedEnvelope { get; private set; }
+
+        public string? AuthenticatedUser { get; private set; }
 
         public bool ReceivedQuit { get; private set; }
 
@@ -905,13 +923,28 @@ public sealed class EmailSenderTests
                     await writer.WriteLineAsync(
                         "250-localhost");
 
+                    if (requireAuthentication)
+                        await writer.WriteLineAsync("250-AUTH PLAIN");
+
                     await writer.WriteLineAsync(
                         "250 8BITMIME");
+                }
+                else if (requireAuthentication && line.StartsWith("AUTH PLAIN ", StringComparison.OrdinalIgnoreCase))
+                {
+                    var fields = Encoding.UTF8.GetString(Convert.FromBase64String(line["AUTH PLAIN ".Length..])).Split('\0');
+                    AuthenticatedUser = fields[1];
+                    await writer.WriteLineAsync("235 2.7.0 Authentication successful");
                 }
                 else if (line.StartsWith(
                              "MAIL FROM:",
                              StringComparison.OrdinalIgnoreCase))
                 {
+                    if (requireAuthentication && AuthenticatedUser is null)
+                    {
+                        await writer.WriteLineAsync("530 5.7.0 Authentication required");
+                        continue;
+                    }
+
                     ReceivedEnvelope = true;
                     await writer.WriteLineAsync(
                         "250 2.1.0 Sender accepted");

@@ -23,6 +23,73 @@ namespace BudgetManager.Infrastructure.Tests.Web;
 [Collection(SqlServerCollection.Name)]
 public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : InfrastructureTestBase(fixture)
 {
+    [Fact]
+    public async Task CreateTransaction_WithoutOpenAccounts_ShowsMessageInsteadOfFields()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, budget, category, _, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        account.Close();
+        await Context.SaveChangesAsync(ct);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = factory.CreateClient();
+
+        var html = await client.GetStringAsync(
+            $"/Budget/GetCreateTransactionPartial/{budget.Id}?categoryId={category.Id}&culture=en-US", ct);
+
+        Assert.Contains("data-transaction-no-accounts>No open accounts are available for this transaction.", html);
+        Assert.DoesNotContain("name=\"Amount\"", html);
+    }
+
+    [Fact]
+    public async Task EditTransaction_InternalTransfer_KeepsClosedDestinationAvailable()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var destination = TestData.Account(bank.Id, "Reserve", 2);
+        Context.Add(destination);
+        var transfer = budget.AddTransaction(category.Id, account.Id, "Transfer", TransactionType.Transfer,
+            50, PaymentMethod.BankTransfer, destination.Id, owner.Id);
+        destination.Close();
+        await Context.SaveChangesAsync(ct);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = factory.CreateClient();
+
+        var html = await client.GetStringAsync(
+            $"/Budget/GetEditTransactionPartial/{budget.Id}?transactionId={transfer.Id}&culture=en-US", ct);
+
+        var option = Assert.Single(html.Split('\n'), line => line.Contains($"value=\"{destination.Id}\""));
+        Assert.Contains("selected", option);
+        Assert.Contains(">Reserve (Main Bank, closed)</option>", option);
+        Assert.Contains("data-transaction-method-field hidden", html);
+        Assert.Contains("<option value=\"\">Select an account</option>", html);
+    }
+
+    [Theory]
+    [InlineData(true, "Origin account", "External account")]
+    [InlineData(false, "Destination account", "Reserve (Main Bank)")]
+    public async Task TransactionDetails_LockedBudget_ShowsTransferCounterparty(
+        bool externalIncome, string label, string counterparty)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (owner, budget, category, bank, account) = await TestData.AddBudgetGraphAsync(Context, CurrentUser);
+        var destination = TestData.Account(bank.Id, "Reserve", 2);
+        Context.Add(destination);
+        var transfer = budget.AddTransaction(category.Id, account.Id, "Payment",
+            externalIncome ? TransactionType.Income : TransactionType.Transfer,
+            50, PaymentMethod.BankTransfer, externalIncome ? null : destination.Id, owner.Id);
+        budget.Lock(owner.Id);
+        await Context.SaveChangesAsync(ct);
+        await using var factory = new BudgetManagerWebFactory(DatabaseConnectionString, owner.Id);
+        using var client = factory.CreateClient();
+
+        var html = await client.GetStringAsync(
+            $"/Budget/GetTransactionDetailsPartial/{budget.Id}?transactionId={transfer.Id}&culture=en-US", ct);
+
+        Assert.Matches($"<label [^>]*for=\"TransferAccountId\"[^>]*>{label}</label>", html);
+        Assert.Contains($"id=\"TransferAccountId\" value=\"{counterparty}\"", html);
+        Assert.DoesNotContain("<select", html);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

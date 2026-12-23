@@ -12,6 +12,21 @@ namespace BudgetManager.Application.Tests;
 public sealed class ContextBranchCoverageTests
 {
     [Fact]
+    public async Task BudgetCategoryContext_RetriesMissingCategoryAndCachesItOnceAvailable()
+    {
+        var category = BudgetCategory.Create("Category", null);
+        var token = TestContext.Current.CancellationToken;
+        var repository = Substitute.For<IBudgetCategoryRepository>();
+        repository.GetTrackedByIdAsync(category.Id, token).Returns((BudgetCategory?)null, category);
+        var context = new BudgetCategoryContext(repository, new EntityCacheContext());
+
+        Assert.False(await context.IsAssociatedToBudgetAsync(category.Id, Guid.NewGuid(), token));
+        Assert.Same(category, await context.GetRequiredAsync(category.Id, token));
+        Assert.True(await context.ExistsAsync(category.Id, token));
+        await repository.Received(2).GetTrackedByIdAsync(category.Id, token);
+    }
+
+    [Fact]
     public async Task BudgetContext_RevocationImmediatelyAffectsCachedMemberPermissions()
     {
         var owner = Guid.NewGuid();
@@ -129,10 +144,10 @@ public sealed class ContextBranchCoverageTests
 
         var context = new TransactionContext(repository, new EntityCacheContext());
 
-        var isInBudget = await context.IsInBudgetAsync(
-            transaction.Id,
-            Guid.NewGuid(),
-            cancellationToken);
+        var otherBudgetId = Guid.NewGuid();
+        var isInBudget = await context.IsInBudgetAsync(transaction.Id, otherBudgetId, cancellationToken);
+        var matchesBoth = await context.IsInBudgetAndCategoryAsync(
+            transaction.Id, otherBudgetId, category.Id, cancellationToken);
 
         var isInCategory = await context.IsInCategoryAsync(
             transaction.Id,
@@ -141,6 +156,8 @@ public sealed class ContextBranchCoverageTests
 
         Assert.False(isInBudget);
         Assert.True(isInCategory);
+        Assert.False(matchesBoth);
+        await repository.Received(1).GetTrackedByIdAsync(transaction.Id, cancellationToken);
     }
 
     [Fact]

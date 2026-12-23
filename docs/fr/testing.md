@@ -97,7 +97,7 @@ Les rapports sont conservés lorsque vous lancez `test_solution.bat`. Pour compa
 - **NoCoverage** signale une mutation que les tests de la couche sélectionnée n'atteignent pas.
 - **Timeout** signale un dépassement de délai, comptabilisé comme une détection. Examinez ces cas séparément.
 
-Le [score de mutation](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) inclut les mutations non couvertes dans son dénominateur. Les mutations ignorées ou impossibles à compiler en sont exclues. Le script local n'impose aucun seuil bloquant.
+Le [score de mutation](https://stryker-mutator.io/docs/mutation-testing-elements/mutant-states-and-metrics/) inclut les mutations non couvertes dans son dénominateur. Les mutations ignorées ou impossibles à compiler en sont exclues. Le script local applique lui aussi un seuil bloquant de 95 % à chaque couche.
 
 Voir aussi les [options du script](tools.md#mutation_test_solutionbat).
 

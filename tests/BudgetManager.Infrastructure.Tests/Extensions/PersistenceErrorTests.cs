@@ -12,6 +12,22 @@ namespace BudgetManager.Infrastructure.Tests.Extensions;
 public sealed class PersistenceErrorTests
 {
     [Fact]
+    public void DatabaseFailureForBudgetAccess_IdentifiesBothPartsOfTheKey()
+    {
+        var owner = Guid.NewGuid();
+        var budget = BudgetManager.Domain.Entities.Budget.Create("Household", owner);
+        var commands = new Fixtures.InterceptedQueries();
+        using var context = commands.CreateContext();
+        var entry = context.Entry(Assert.Single(budget.Accesses));
+        entry.State = EntityState.Deleted;
+        var error = new DbUpdateException("Access deletion failed", [entry]);
+
+        var details = error.ToErrorString();
+
+        Assert.Contains($"UserId={owner}, BudgetId={budget.Id}", details);
+    }
+
+    [Fact]
     public void DatabaseFailureWithoutEntityEntries_PreservesNestedProviderMessages()
     {
         var cause = new InvalidOperationException("Connection unavailable", new TimeoutException("Timed out"));
