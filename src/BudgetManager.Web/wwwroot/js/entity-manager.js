@@ -75,6 +75,13 @@
         var table = tableElement.DataTable({
             "order": options.defaultSorting,
             "processing": true,
+            "drawCallback": function () {
+                const api = this.api();
+                const info = api.page.info();
+                // Editing or removing the last matching row can make this page disappear.
+                if (info.page > 0 && info.page >= info.pages)
+                    api.page(Math.max(0, info.pages - 1)).draw('page');
+            },
             "serverSide": true,
             "ajax": {
                 "url": page.data('list-url'),
@@ -162,7 +169,8 @@
 
             var formValues = form.serialize();
             var disabledInputs = form.find(':input:disabled');
-            var postUrl = currentId
+            var isEdit = Boolean(currentId);
+            var postUrl = isEdit
                 ? page.data('edit-post-url')
                 : page.data('add-post-url');
 
@@ -188,7 +196,7 @@
                         return;
                     }
 
-                    table.draw();
+                    table.draw(!isEdit);
                     Toast.fire({
                         icon: 'success',
                         title: page.data('saved')
@@ -283,7 +291,7 @@
                         return;
                     }
 
-                    table.draw();
+                    table.draw(false);
 
                     Toast.fire({
                         icon: 'success',

@@ -9,8 +9,13 @@
 
 @section left_actions
 {
-    <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2">
+    <div class="table-filters d-flex flex-column flex-sm-row flex-wrap align-items-sm-center gap-2">
         <select class="form-select form-select-sm js-account-state-filter" asp-items="ViewBag.StatesList">
+        </select>
+        <select class="form-select form-select-sm js-account-savings-filter" aria-label="@Localizer["Field.IsSavingsAccount"]">
+            <option value="">@Localizer["SavingsFilter.All"]</option>
+            <option value="true">@Localizer["SavingsFilter.Yes"]</option>
+            <option value="false">@Localizer["SavingsFilter.No"]</option>
         </select>
         <select class="form-select form-select-sm js-account-bank-filter" asp-items="ViewBag.BanksList" multiple>
         </select>
@@ -45,6 +50,7 @@
      data-add-action="@SharedLocalizer["Action.Add"]"
      data-edit-action="@SharedLocalizer["Action.Edit"]"
      data-delete-action="@SharedLocalizer["Action.Delete"]"
+     data-savings-label="@Localizer["Field.IsSavingsAccount"]"
      data-close-action="@Localizer["Action.Close"]"
      data-datatable-empty="@Localizer["Datatable.Empty"]"
      data-datatable-info="@Localizer["Datatable.Info"]"
@@ -75,6 +81,7 @@
                     <th></th> <!-- Responsive -->
                     <th class="text-center align-middle">@Localizer["ColumnTitle.Active"].Value</th>
                     <th class="text-start align-middle">@SharedLocalizer["ColumnTitle.Name"].Value</th>
+                    <th class="text-center align-middle">@Localizer["ColumnTitle.Savings"]</th>
                     <th class="text-start align-middle">@Localizer["ColumnTitle.Bank"].Value</th>
                     <th class="text-start align-middle">@Localizer["ColumnTitle.Iban"].Value</th>
                     <th class="text-start align-middle">@Localizer["ColumnTitle.Bic"].Value</th>

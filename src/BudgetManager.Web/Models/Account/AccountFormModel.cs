@@ -9,6 +9,8 @@ public sealed class AccountFormModel : AuditableFormModel
 
     public string Name { get; set; } = string.Empty;
 
+    public bool IsSavingsAccount { get; set; }
+
     public string Iban { get; set; } = string.Empty;
 
     public Guid BankId { get; set; } = Guid.Empty;

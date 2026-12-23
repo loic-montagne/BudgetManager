@@ -30,6 +30,16 @@ public sealed class AccountTests
     public void Create_WithoutBank_RejectsOtherwiseValidAccount()
         => GuardAssert.Empty("bankId", () => Account.Create("Checking", Guid.Empty, ValidIban));
 
+    [Fact]
+    public void SetSavingsAccount_WhenClosed_RejectsChange()
+    {
+        var account = Account.Create("Savings", Guid.NewGuid(), ValidIban, isSavingsAccount: true);
+        account.Close();
+
+        Assert.Throws<AccountClosedException>(() => account.SetSavingsAccount(false));
+        Assert.True(account.IsSavingsAccount);
+    }
+
     private static readonly Iban ValidIban = Iban.Create("FR7630006000011234567890189");
 
     [Fact]
@@ -43,6 +53,7 @@ public sealed class AccountTests
         Assert.Equal("Compte courant", account.Name);
         Assert.Equal(bankId, account.BankId);
         Assert.False(account.IsClosed);
+        Assert.False(account.IsSavingsAccount);
     }
 
     [Fact]

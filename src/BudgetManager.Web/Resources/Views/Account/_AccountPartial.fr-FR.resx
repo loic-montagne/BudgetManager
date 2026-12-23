@@ -126,4 +126,7 @@
   <data name="Placeholder.Iban" xml:space="preserve">
     <value>IBAN</value>
   </data>
+  <data name="Field.IsSavingsAccount" xml:space="preserve">
+    <value>Compte d'épargne</value>
+  </data>
 </root>

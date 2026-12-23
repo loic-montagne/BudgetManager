@@ -337,7 +337,7 @@ describe('entity-manager.js', () => {
         expect(values.get('__RequestVerificationToken')).toBe('entity-token');
 
         expect($('[name="Locked"]').prop('disabled')).toBe(true);
-        expect(table.draw).toHaveBeenCalledOnce();
+        expect(table.draw).toHaveBeenCalledExactlyOnceWith(true);
 
         expect(Toast.fire).toHaveBeenCalledWith({
             icon: 'success',
@@ -365,7 +365,23 @@ describe('entity-manager.js', () => {
         await flush();
 
         expect(axios.post.mock.calls[0][0]).toBe('/edit-post');
+        expect(table.draw).toHaveBeenCalledWith(false);
     });
+
+    it.each([[2, 2, 1], [1, 0, 0], [1, 3, null], [0, 0, null]])(
+        'keeps page %i when possible with %i pages remaining', (page, pages, target) => {
+            initialize();
+            const api = { page: vi.fn().mockReturnThis(), draw: vi.fn() };
+            api.page.info = () => ({ page, pages });
+            config.drawCallback.call({ api: () => api });
+            if (target === null) {
+                expect(api.page).not.toHaveBeenCalled();
+            } else {
+                expect(api.page).toHaveBeenCalledWith(target);
+                expect(api.draw).toHaveBeenCalledWith('page');
+            }
+        }
+    );
 
     it('shows server and unmatched validation errors without closing the editor', async () => {
         validateForm.mockReturnValue(['Missing']);
@@ -499,7 +515,7 @@ describe('entity-manager.js', () => {
         expect(axios.post).toHaveBeenCalledWith('/custom', null, {
             headers: { 'XSRF-TOKEN': 'entity-token' }
         });
-        expect(table.draw).toHaveBeenCalledOnce();
+        expect(table.draw).toHaveBeenCalledExactlyOnceWith(false);
 
         expect(Toast.fire).toHaveBeenCalledWith({
             icon: 'success',

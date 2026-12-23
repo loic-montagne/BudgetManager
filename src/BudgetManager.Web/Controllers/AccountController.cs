@@ -90,6 +90,7 @@ public class AccountController(ISender sender, IStringLocalizer<SharedResource> 
             Id = account.Id,
             Name = account.Name,
             Iban = account.Iban,
+            IsSavingsAccount = account.IsSavingsAccount,
             BankId = account.Bank.Id,
             Banks = bankItems,
             CreatedBy = string.IsNullOrWhiteSpace(account.CreatedByName) ? _sharedLocalizer["Value.User.System"] : account.CreatedByName,
@@ -100,18 +101,19 @@ public class AccountController(ISender sender, IStringLocalizer<SharedResource> 
     }
 
     [HttpGet]
-    public async Task<IActionResult> GetDatatable(DataTablesParameters param, bool? isClosed = null, string? banksIds = null)
+    public async Task<IActionResult> GetDatatable(DataTablesParameters param, bool? isClosed = null, string? banksIds = null, bool? isSavingsAccount = null)
     {
         var sorts = param.Orders?
-            .Where(x => x.Column is >= 0 and <= 4)
+            .Where(x => x.Column is >= 0 and <= 5)
             .Select(x => new SortCriterion<AccountSortField>(
                 x.Column switch
                 {
                     0 => AccountSortField.IsClosed,
                     1 => AccountSortField.Name,
-                    2 => AccountSortField.BankName,
-                    3 => AccountSortField.Iban,
-                    4 => AccountSortField.Bic,
+                    2 => AccountSortField.IsSavingsAccount,
+                    3 => AccountSortField.BankName,
+                    4 => AccountSortField.Iban,
+                    5 => AccountSortField.Bic,
                     _ => throw new UnreachableException()
                 },
                 string.Equals(x.Dir, "desc", StringComparison.OrdinalIgnoreCase)
@@ -137,7 +139,8 @@ public class AccountController(ISender sender, IStringLocalizer<SharedResource> 
                     param.Search,
                     param.Start,
                     param.Length,
-                    sorts)),
+                    sorts,
+                    isSavingsAccount)),
             HttpContext.RequestAborted);
 
         var data = accounts.Results
@@ -146,6 +149,7 @@ public class AccountController(ISender sender, IStringLocalizer<SharedResource> 
                 string.Empty,          // Ajout de la colonne responsive
                 account.IsClosed ? "0" : "1",
                 account.Name,
+                account.IsSavingsAccount ? "1" : "0",
                 account.BankName,
                 account.Iban,
                 account.Bic,
@@ -166,14 +170,14 @@ public class AccountController(ISender sender, IStringLocalizer<SharedResource> 
     public async Task<JsonResult> PostAdd(AccountFormModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return await Send(new CreateAccountCommand(model.Name, model.Iban, model.BankId));
+        return await Send(new CreateAccountCommand(model.Name, model.Iban, model.BankId, model.IsSavingsAccount));
     }
 
     [HttpPost]
     public async Task<JsonResult> PostEdit(AccountFormModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        return await Send(new UpdateAccountCommand(model.Id ?? Guid.Empty, model.Name));
+        return await Send(new UpdateAccountCommand(model.Id ?? Guid.Empty, model.Name, model.IsSavingsAccount));
     }
 
     [HttpPost]

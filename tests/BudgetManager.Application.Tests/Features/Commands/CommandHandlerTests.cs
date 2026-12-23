@@ -54,7 +54,8 @@ public sealed class CommandHandlerTests
 
         var command = new UpdateAccountCommand(
             account.Id,
-            " New name ");
+            " New name ",
+            IsSavingsAccount: true);
 
         // Act
 
@@ -63,6 +64,7 @@ public sealed class CommandHandlerTests
         // Assert
 
         Assert.Equal("New name", account.Name);
+        Assert.True(account.IsSavingsAccount);
 
         await accountRepository
             .Received(1)

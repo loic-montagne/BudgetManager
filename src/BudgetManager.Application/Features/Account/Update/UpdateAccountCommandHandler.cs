@@ -10,6 +10,7 @@ public sealed class UpdateAccountCommandHandler(IAccountContext accountContext, 
     {
         var account = await accountContext.GetRequiredAsync(request.Id, cancellationToken);
         account.Rename(request.Name);
+        account.SetSavingsAccount(request.IsSavingsAccount);
         await accountRepository.UpdateAsync(account, cancellationToken);
     }
 }

@@ -198,4 +198,19 @@
   <data name="BankFilter.AllSelectedText" xml:space="preserve">
     <value>[Toutes les banques]</value>
   </data>
+  <data name="Field.IsSavingsAccount" xml:space="preserve">
+    <value>Compte d'épargne</value>
+  </data>
+  <data name="ColumnTitle.Savings" xml:space="preserve">
+    <value>Épargne</value>
+  </data>
+  <data name="SavingsFilter.All" xml:space="preserve">
+    <value>Tous les types</value>
+  </data>
+  <data name="SavingsFilter.Yes" xml:space="preserve">
+    <value>Comptes d’épargne</value>
+  </data>
+  <data name="SavingsFilter.No" xml:space="preserve">
+    <value>Hors épargne</value>
+  </data>
 </root>

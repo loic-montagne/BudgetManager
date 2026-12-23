@@ -638,6 +638,25 @@ body.dark .switch::before {
     justify-content: flex-end;
     flex-wrap: wrap;
 }
+.table-filters,
+.table-filters .multiselect-native-select,
+.table-filters .btn-group,
+.table-filters .multiselect {
+    max-width: 100%;
+}
+
+.table-filters .multiselect-selected-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+@media (min-width: 576px) {
+    .table-filters > select.form-select {
+        width: auto;
+        flex-shrink: 0;
+    }
+}
+
 .content .navbar-title-actions .length-zone .dt-length label select {
     margin: 0px 5px;
 }

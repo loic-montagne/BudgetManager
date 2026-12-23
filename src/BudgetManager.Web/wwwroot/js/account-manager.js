@@ -41,6 +41,7 @@ $(document).ready(function () {
     var page = $('.js-entity-manager');
     var tableElement = page.find('.js-entity-table');
     var stateFilter = $('.js-account-state-filter');
+    var savingsFilter = $('.js-account-savings-filter');
     var bankFilter = $('.js-account-bank-filter');
     var bankMultiselectOptions = enableMultiSelect(page, bankFilter);
 
@@ -51,6 +52,7 @@ $(document).ready(function () {
             var totalBanks = bankFilter.find('option').length;
 
             data.isClosed = stateFilter.val();
+            data.isSavingsAccount = savingsFilter.val();
             data.banksIds = selectedBanks.length === totalBanks && totalBanks > 0
                 ? bankMultiselectOptions.selectAllValue
                 : selectedBanks.join(page.data('separator-char'));
@@ -72,6 +74,18 @@ $(document).ready(function () {
                 }
             },
             { "name": "Name", "className": "align-middle text-start" },
+            {
+                "name": "IsSavingsAccount",
+                "className": "align-middle text-center",
+                "searchable": false,
+                "render": function (data, type) {
+                    if (type !== 'display') return data;
+                    if (data !== '1') return '';
+                    const label = page.data('savings-label');
+                    return $('<i class="fa-solid fa-piggy-bank" role="img"></i>')
+                        .attr({ title: label, 'aria-label': label })[0].outerHTML;
+                }
+            },
             { "name": "Bank", "className": "align-middle text-start" },
             { "name": "Iban", "className": "align-middle text-start" },
             { "name": "Bic", "className": "align-middle text-center" },
@@ -102,10 +116,11 @@ $(document).ready(function () {
             { "responsivePriority": 0, "targets": 0 },  // Responsive
             { "responsivePriority": 0, "targets": 1 },  // Active
             { "responsivePriority": 0, "targets": 2 },  // Name
-            { "responsivePriority": 1, "targets": 3 },  // Bank
-            { "responsivePriority": 2, "targets": 4 },  // Iban
-            { "responsivePriority": 3, "targets": 5 },  // Bic
-            { "responsivePriority": 0, "targets": 6 },  // Buttons
+            { "responsivePriority": 1, "targets": 3 },  // Savings
+            { "responsivePriority": 1, "targets": 4 },  // Bank
+            { "responsivePriority": 2, "targets": 5 },  // Iban
+            { "responsivePriority": 3, "targets": 6 },  // Bic
+            { "responsivePriority": 0, "targets": 7 },  // Buttons
         ]
     });
 
@@ -122,7 +137,7 @@ $(document).ready(function () {
         );
     });
 
-    stateFilter.on('change', function () {
+    stateFilter.add(savingsFilter).on('change', function () {
         table.draw();
     });
 

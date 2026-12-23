@@ -198,4 +198,19 @@
   <data name="BankFilter.AllSelectedText" xml:space="preserve">
     <value>[All banks]</value>
   </data>
+  <data name="Field.IsSavingsAccount" xml:space="preserve">
+    <value>Savings account</value>
+  </data>
+  <data name="ColumnTitle.Savings" xml:space="preserve">
+    <value>Savings</value>
+  </data>
+  <data name="SavingsFilter.All" xml:space="preserve">
+    <value>All types</value>
+  </data>
+  <data name="SavingsFilter.Yes" xml:space="preserve">
+    <value>Savings accounts</value>
+  </data>
+  <data name="SavingsFilter.No" xml:space="preserve">
+    <value>Non-savings accounts</value>
+  </data>
 </root>

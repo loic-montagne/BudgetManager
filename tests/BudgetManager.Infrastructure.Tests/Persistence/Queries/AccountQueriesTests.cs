@@ -23,6 +23,8 @@ public sealed class AccountQueriesTests(SqlServerFixture fixture)
                 accountName: "Current",
                 bic: "BNPAFRPP",
                 accountNumber: 1);
+        account.SetSavingsAccount(true);
+        await Context.SaveChangesAsync(TestContext.Current.CancellationToken);
 
         var queries =
             new AccountQueries(
@@ -39,6 +41,7 @@ public sealed class AccountQueriesTests(SqlServerFixture fixture)
 
         var dto =
             Assert.Single(result);
+        Assert.True(dto.IsSavingsAccount);
 
         Assert.Equal(
             account.Id,
@@ -492,6 +495,7 @@ public sealed class AccountQueriesTests(SqlServerFixture fixture)
     [InlineData(AccountSortField.BankName)]
     [InlineData(AccountSortField.Iban)]
     [InlineData(AccountSortField.Bic)]
+    [InlineData(AccountSortField.IsSavingsAccount)]
     public async Task SearchAsync_ForEverySupportedSortField_ExecutesSuccessfully(
         AccountSortField sortField)
     {

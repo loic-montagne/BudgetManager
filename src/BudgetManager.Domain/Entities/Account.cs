@@ -9,6 +9,7 @@ namespace BudgetManager.Domain.Entities;
 public sealed class Account : Entity, IHasOptimisticConcurrencyToken
 {
     public string Name { get; private set; } = string.Empty;
+    public bool IsSavingsAccount { get; private set; }
     public bool IsClosed { get; private set; }
     public Iban Iban { get; private set; } = null!;
     public Guid BankId { get; private set; }
@@ -24,7 +25,7 @@ public sealed class Account : Entity, IHasOptimisticConcurrencyToken
     {
     }
 
-    public static Account Create(string name, Guid bankId, Iban iban)
+    public static Account Create(string name, Guid bankId, Iban iban, bool isSavingsAccount = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         if (name.Trim().Length > StringPropertyLengths.NameLength)
@@ -38,6 +39,7 @@ public sealed class Account : Entity, IHasOptimisticConcurrencyToken
             Id = Guid.NewGuid(),
             Name = name.Trim(),
             BankId = bankId,
+            IsSavingsAccount = isSavingsAccount,
             Iban = iban
         };
     }
@@ -51,6 +53,15 @@ public sealed class Account : Entity, IHasOptimisticConcurrencyToken
             throw new AccountClosedException();
         Name = name.Trim();
     }
+
+    public void SetSavingsAccount(bool isSavingsAccount)
+    {
+        if (IsClosed)
+            throw new AccountClosedException();
+
+        IsSavingsAccount = isSavingsAccount;
+    }
+
     public void Close()
     {
         if (IsClosed)

@@ -6,5 +6,6 @@ public enum AccountSortField
     Name = 1,
     BankName = 2,
     Iban = 3,
-    Bic = 4
+    Bic = 4,
+    IsSavingsAccount = 5
 }

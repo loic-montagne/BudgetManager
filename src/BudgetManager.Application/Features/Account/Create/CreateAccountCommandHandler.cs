@@ -8,7 +8,7 @@ public sealed class CreateAccountCommandHandler(IAccountRepository accountReposi
     public async Task<Guid> Handle(CreateAccountCommand request, CancellationToken cancellationToken)
     {
         var iban = Domain.ValueObjects.Iban.Create(request.Iban);
-        var account = Domain.Entities.Account.Create(request.Name, request.BankId, iban);
+        var account = Domain.Entities.Account.Create(request.Name, request.BankId, iban, request.IsSavingsAccount);
         await accountRepository.CreateAsync(account, cancellationToken);        
         return account.Id;
     }

@@ -129,7 +129,8 @@ public sealed class CoreCommandHandlerTests
         var command = new CreateAccountCommand(
             " Main ",
             "FR7630006000011234567890189",
-            bankId);
+            bankId,
+            IsSavingsAccount: true);
 
         // Act
 
@@ -143,6 +144,7 @@ public sealed class CoreCommandHandlerTests
         Assert.Equal(accountId, capturedAccount.Id);
         Assert.Equal("Main", capturedAccount.Name);
         Assert.Equal(bankId, capturedAccount.BankId);
+        Assert.True(capturedAccount.IsSavingsAccount);
 
         await accountRepository
             .Received(1)

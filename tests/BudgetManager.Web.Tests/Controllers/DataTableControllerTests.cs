@@ -108,23 +108,25 @@ public sealed class DataTableControllerTests
             [
                 new DataTablesOrder { Column = 2, Dir = "desc" },
                 new DataTablesOrder { Column = 5, Dir = "asc" },
+                new DataTablesOrder { Column = 6, Dir = "desc" },
                 new DataTablesOrder { Column = 4, Dir = "asc" },
                 new DataTablesOrder { Column = 0, Dir = "asc" },
                 new DataTablesOrder { Column = 1, Dir = "DESC" }
             ]
         };
 
-        await controller.GetDatatable(request, banksIds: "");
+        await controller.GetDatatable(request, banksIds: "", isSavingsAccount: false);
 
         SortCriterion<AccountSortField>[] expected =
         [
-            new(AccountSortField.BankName, SortDirection.Descending),
+            new(AccountSortField.IsSavingsAccount, SortDirection.Descending),
             new(AccountSortField.Bic, SortDirection.Ascending),
+            new(AccountSortField.Iban, SortDirection.Ascending),
             new(AccountSortField.IsClosed, SortDirection.Ascending),
             new(AccountSortField.Name, SortDirection.Descending)
         ];
         await sender.Received(1).Send(Arg.Is<SearchAccountsQuery>(query =>
-            query.Criteria.AllBanks && query.Criteria.Sorts!.SequenceEqual(expected)), token);
+            query.Criteria.AllBanks && query.Criteria.IsSavingsAccount == false && query.Criteria.Sorts!.SequenceEqual(expected)), token);
     }
 
     [Fact]
@@ -242,7 +244,7 @@ public sealed class DataTableControllerTests
         var open = new BudgetManager.Application.Features.Account.Search.AccountDto(Guid.NewGuid(), "Checking", false,
             "FR761", "Alpha", "AAAAAAAA");
         var closed = new BudgetManager.Application.Features.Account.Search.AccountDto(Guid.NewGuid(), "Savings", true,
-            "FR762", "Beta", "BBBBBBBB");
+            "FR762", "Beta", "BBBBBBBB", IsSavingsAccount: true);
         sender.Send(Arg.Any<SearchAccountsQuery>(), token)
             .Returns(new PagedResult<BudgetManager.Application.Features.Account.Search.AccountDto>([open, closed], 2, 2, 0, 0, 10));
         var controller = Attach(new AccountController(sender, Substitute.For<IStringLocalizer<SharedResource>>(),
@@ -252,8 +254,8 @@ public sealed class DataTableControllerTests
 
         var rows = JsonSerializer.SerializeToElement(result.Value).GetProperty("data").Deserialize<string[][]>();
         Assert.Collection(rows!,
-            row => Assert.Equal(["", "1", "Checking", "Alpha", "FR761", "AAAAAAAA", $"{open.Id}¤0"], row),
-            row => Assert.Equal(["", "0", "Savings", "Beta", "FR762", "BBBBBBBB", $"{closed.Id}¤1"], row));
+            row => Assert.Equal(["", "1", "Checking", "0", "Alpha", "FR761", "AAAAAAAA", $"{open.Id}¤0"], row),
+            row => Assert.Equal(["", "0", "Savings", "1", "Beta", "FR762", "BBBBBBBB", $"{closed.Id}¤1"], row));
     }
 
     [Fact]

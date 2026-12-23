@@ -24,7 +24,8 @@ internal sealed class AccountQueries(ApplicationDbContext context, ILogger<Accou
                 x.IsClosed,
                 x.Iban.Value,
                 x.Bank.Name,
-                x.Bank.Bic.Value))
+                x.Bank.Bic.Value,
+                x.IsSavingsAccount))
             .ToListAsync(cancellationToken);
     }
 
@@ -88,7 +89,8 @@ internal sealed class AccountQueries(ApplicationDbContext context, ILogger<Accou
             data.Account.CreatedOn,
             data.Account.UpdatedBy,
             data.UpdatedByUser.GetDisplayName(data.Account.UpdatedBy),
-            data.Account.UpdatedOn);
+            data.Account.UpdatedOn,
+            data.Account.IsSavingsAccount);
     }
 
     public async Task<PagedResult<Application.Features.Account.Search.AccountDto>> SearchAsync(Application.Features.Account.Search.PagedSearchCriteria criteria, CancellationToken cancellationToken)
@@ -119,9 +121,12 @@ internal sealed class AccountQueries(ApplicationDbContext context, ILogger<Accou
                     x.IsClosed,
                     x.Iban.Value,
                     x.Bank.Name,
-                    x.Bank.Bic.Value),
+                    x.Bank.Bic.Value,
+                    x.IsSavingsAccount),
                 x => (criteria.IsClosed == null ||
                       criteria.IsClosed == x.IsClosed) &&
+                     (criteria.IsSavingsAccount == null ||
+                      criteria.IsSavingsAccount == x.IsSavingsAccount) &&
                      (criteria.AllBanks ||
                       criteria.Banks.Contains(x.BankId)),
                 searchPredicate,
@@ -131,6 +136,7 @@ internal sealed class AccountQueries(ApplicationDbContext context, ILogger<Accou
                     Expression<Func<Account, object?>> keySelector =
                         sort.Field switch
                         {
+                            AccountSortField.IsSavingsAccount => x => x.IsSavingsAccount,
                             AccountSortField.IsClosed => x => x.IsClosed,
                             AccountSortField.BankName => x => x.Bank.Name,
                             AccountSortField.Iban => x => x.Iban.Value,

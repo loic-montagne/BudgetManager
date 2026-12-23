@@ -10,6 +10,7 @@ describe('account-manager.js', () => {
             <table class="js-entity-table"><tbody><tr><td><button class="js-entity-close" data-id="a b"></button></td></tr></tbody></table>
           </div>
           <select class="js-account-state-filter"><option value="open" selected>Open</option></select>
+          <select class="js-account-savings-filter"><option value="">All</option><option value="true">Savings</option><option value="false">Other</option></select>
           <select class="js-account-bank-filter" multiple><option value="1" selected>One</option><option value="2" selected>Two</option><option value="3">Three</option></select>`;
         $.fn.multiselect = function(arg) {
             if (typeof arg === 'object') {
@@ -40,7 +41,7 @@ describe('account-manager.js', () => {
     it('adds all-bank and selected-bank ajax filters', () => {
         $('.js-account-bank-filter').val(['1','2','3']);
         let data={}; options.ajaxData(data);
-        expect(data).toEqual({isClosed:'open',banksIds:'*'});
+        expect(data).toEqual({isClosed:'open',isSavingsAccount:'',banksIds:'*'});
 
         $('.js-account-bank-filter').val(['1','3']);
         data={}; options.ajaxData(data);
@@ -61,14 +62,33 @@ describe('account-manager.js', () => {
 
         options.ajaxData(data);
 
-        expect(data).toEqual({ isClosed: 'open', banksIds: '' });
+        expect(data).toEqual({ isClosed: 'open', isSavingsAccount: '', banksIds: '' });
         value.mockRestore();
+    });
+
+    it('marks only savings accounts with an accessible icon', () => {
+        $('.js-entity-manager').data('savings-label', 'Savings account');
+        const column = options.columns[3];
+        expect(column.name).toBe('IsSavingsAccount');
+        expect(column.render('0', 'display')).toBe('');
+        expect(column.render('1', 'sort')).toBe('1');
+        const icon = $(column.render('1', 'display'));
+        expect(icon.hasClass('fa-piggy-bank')).toBe(true);
+        expect(icon.attr('aria-label')).toBe('Savings account');
+    });
+
+    it.each(['true', 'false', ''])('reloads accounts for savings filter "%s"', value => {
+        $('.js-account-savings-filter').val(value).trigger('change');
+        const data = {};
+        options.ajaxData(data);
+        expect(data.isSavingsAccount).toBe(value);
+        expect(table.draw).toHaveBeenCalledOnce();
     });
 
     it('renders account state and every button state', () => {
         expect(options.columns[1].render('1')).toContain('fa-check');
         expect(options.columns[1].render('0')).toBe('');
-        const render=options.columns[6].render;
+        const render=options.columns[7].render;
         expect(render('')).toBe('');
         expect(render(null)).toBe('');
         expect(render('bad')).toBe('');

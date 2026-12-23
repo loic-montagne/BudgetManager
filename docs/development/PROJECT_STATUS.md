@@ -88,6 +88,9 @@ Fonctionnalités implémentées :
 - [x] Confirmation de fermeture.
 - [x] Association à une banque.
 - [x] Gestion et validation de l'IBAN.
+- [x] Case « Compte d’épargne » à la création et à la modification, avec une tirelire dans la liste des comptes. La migration `AddAccountSavingsFlag` laisse les comptes existants décochés. Ce choix ne change pas les calculs budgétaires.
+- [x] Colonne « Épargne » triable entre « Nom » et « Banque ». Le filtre « Tous les types », « Comptes d’épargne » ou « Hors épargne » se combine avec les filtres par banque et par état avant la pagination.
+- [x] Largeur des filtres adaptée aux libellés. Les tableaux des comptes, banques, catégories et utilisateurs conservent la page après modification ou suppression et reviennent à la dernière page disponible si nécessaire.
 - [x] Filtrage par banque.
 - [x] Filtrage par état.
 
