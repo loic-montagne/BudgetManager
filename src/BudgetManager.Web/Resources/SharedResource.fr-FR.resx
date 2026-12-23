@@ -471,4 +471,13 @@
   <data name="Account.External" xml:space="preserve">
     <value>Compte externe</value>
   </data>
+  <data name="Action.FollowBudget" xml:space="preserve">
+    <value>Suivre le budget « {0} »</value>
+  </data>
+  <data name="Action.UnfollowBudget" xml:space="preserve">
+    <value>Ne plus suivre le budget « {0} »</value>
+  </data>
+  <data name="Error.BudgetFollow" xml:space="preserve">
+    <value>Impossible de modifier le suivi de ce budget.</value>
+  </data>
 </root>

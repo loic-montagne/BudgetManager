@@ -167,6 +167,8 @@ Consulter `PROJECT_STATUS.md` pour connaître l'état d'avancement fonctionnel.
 
 Un budget possède notamment un nom, un propriétaire, des catégories associées et des permissions d'accès.
 
+Le suivi est une préférence personnelle enregistrée sur la ligne d’accès de l’utilisateur (`BudgetAccess.IsFollowed`). Le propriétaire et les lecteurs peuvent la modifier même lorsque le budget est verrouillé. La mise à jour vérifie le droit de consultation et ne modifie ni la date de modification ni la version du budget. La suppression de l’accès efface la préférence.
+
 Les principales opérations prévues par le modèle métier concernent :
 
 - la création ;

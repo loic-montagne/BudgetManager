@@ -67,6 +67,7 @@
 
 @section title_indicators
 {
+    <partial name="_BudgetFollow" model="new BudgetManager.Web.Models.Budget.BudgetFollowModel(Model.Id, Model.Name, Model.IsFollowed)" />
     @if (Model.IsLocked)
     {
         <i class="fa-solid fa-lock"></i>

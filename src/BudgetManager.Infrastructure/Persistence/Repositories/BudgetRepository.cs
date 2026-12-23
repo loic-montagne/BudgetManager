@@ -1,5 +1,6 @@
 ﻿using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Domain.Entities;
+using BudgetManager.Domain.Enums;
 using BudgetManager.Infrastructure.Persistence.Repositories.Common;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,6 +9,17 @@ namespace BudgetManager.Infrastructure.Persistence.Repositories;
 internal sealed class BudgetRepository(ApplicationDbContext context)
         : GenericRepository<Budget>(context), IBudgetRepository
 {
+    public async Task<bool> SetFollowedAsync(Guid budgetId, Guid currentUserId, bool isFollowed, CancellationToken cancellationToken)
+    {
+        // Check visibility in the same statement so a revoked access cannot be recreated.
+        var affected = await _context.Set<BudgetAccess>()
+            .Where(access => access.BudgetId == budgetId && access.UserId == currentUserId &&
+                (access.IsOwner || (EF.Property<Permission>(access, BudgetAccess.PermissionsPropertyName) & Permission.View) == Permission.View))
+            .ExecuteUpdateAsync(setters => setters.SetProperty(access => access.IsFollowed, isFollowed), cancellationToken);
+
+        return affected == 1;
+    }
+
     public override async Task UpdateAsync(Budget budget, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(budget);

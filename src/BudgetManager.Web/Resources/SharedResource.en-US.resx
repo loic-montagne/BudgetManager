@@ -471,4 +471,13 @@
   <data name="Account.External" xml:space="preserve">
     <value>External account</value>
   </data>
+  <data name="Action.FollowBudget" xml:space="preserve">
+    <value>Follow budget “{0}”</value>
+  </data>
+  <data name="Action.UnfollowBudget" xml:space="preserve">
+    <value>Unfollow budget “{0}”</value>
+  </data>
+  <data name="Error.BudgetFollow" xml:space="preserve">
+    <value>Unable to update this budget’s follow status.</value>
+  </data>
 </root>

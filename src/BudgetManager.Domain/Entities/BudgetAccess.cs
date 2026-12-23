@@ -15,6 +15,9 @@ public sealed class BudgetAccess : Auditable
     public Budget Budget { get; private set; } = null!;
 
     public bool IsOwner { get; private set; }
+    /// <summary>Whether this user follows the budget, independently of other users.</summary>
+    public bool IsFollowed { get; private set; }
+
     private Permission Permissions { get; set; }
 
     private BudgetAccess()

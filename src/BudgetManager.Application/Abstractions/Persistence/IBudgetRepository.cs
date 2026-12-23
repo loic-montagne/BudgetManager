@@ -11,5 +11,8 @@ namespace BudgetManager.Application.Abstractions.Persistence;
 /// </remarks>
 public interface IBudgetRepository : INamedEntityRepository<Budget>
 {
+    /// <summary>Updates only the caller's preference. Returns false when the budget is not visible.</summary>
+    Task<bool> SetFollowedAsync(Guid budgetId, Guid currentUserId, bool isFollowed, CancellationToken cancellationToken);
+
     Task TransferOwnershipAsync(Budget budget, Guid previousOwnerId, CancellationToken cancellationToken);
 }

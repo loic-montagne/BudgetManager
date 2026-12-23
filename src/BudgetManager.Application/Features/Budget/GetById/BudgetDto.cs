@@ -16,6 +16,7 @@ public sealed record TransactionDto(Guid Id, string Name, BudgetCategoryDto Cate
 public sealed record BankOperationDto(PaymentMethod Method, AccountDto? OriginAccount, AccountDto? DestinationAccount, decimal SignedAmount, IReadOnlyList<string> TransactionNames);
 public sealed record BudgetDto(Guid Id, string Name, bool IsLocked, decimal Expenses, decimal Incomes, decimal Balance, IReadOnlyList<AccessDto> Accesses, IReadOnlyList<BudgetCategoryDto> Categories, IReadOnlyList<TransactionDto> Transactions, bool IsCurrentUserOwner, IReadOnlyList<Permission> CurrentUserPermissions, Guid CreatedBy, string CreatedByName, DateTimeOffset CreatedOn, Guid UpdatedBy, string UpdatedByName, DateTimeOffset UpdatedOn)
 {
+    public bool IsFollowed { get; init; }
     public byte[] RowVersion { get; init; } = [];
     public IReadOnlyList<BankOperationDto> BankOperations { get; init; } = [];
 }

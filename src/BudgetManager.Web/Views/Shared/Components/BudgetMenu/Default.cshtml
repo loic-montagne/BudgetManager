@@ -45,18 +45,19 @@
         {
             @foreach (var budget in Model)
             {
-                <li>
+                <li class="budget-menu-item">
                     <a class="@(string.Equals(currentController, nameof(BudgetController).ToControllerName(), StringComparison.OrdinalIgnoreCase)
                                        && string.Equals(currentBudgetId, budget.Id.ToString(), StringComparison.OrdinalIgnoreCase)
                                            ? "active"
                                            : null)"
                        href="@Url.Action(nameof(BudgetController.Index), nameof(BudgetController).ToControllerName(), new { id = budget.Id })">
-                        @budget.Name
+                        <span class="text-truncate" title="@budget.Name">@budget.Name</span>
                         @if (budget.IsLocked)
                         {
                             <i class="fa-solid fa-lock is-locked"></i>
                         }
                     </a>
+                    <partial name="_BudgetFollow" model="new BudgetManager.Web.Models.Budget.BudgetFollowModel(budget.Id, budget.Name, budget.IsFollowed)" />
                 </li>
             }
         }

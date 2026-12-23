@@ -8,6 +8,7 @@ using BudgetManager.Application.Features.Budget.GetById;
 using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
 using BudgetManager.Application.Features.Budget.ReorderCategories;
+using BudgetManager.Application.Features.Budget.SetFollowed;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.Update;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
@@ -275,6 +276,15 @@ public class BudgetController(ISender sender, IStringLocalizer<SharedResource> s
     public async Task<JsonResult> Delete(Guid id)
     {
         return await Send(new DeleteBudgetCommand(id));
+    }
+
+    [HttpPost]
+    public async Task<JsonResult> SetFollowed(Guid id, bool? isFollowed)
+    {
+        if (!ModelState.IsValid || id == Guid.Empty || isFollowed is null)
+            return Json(new { Success = false });
+
+        return await Send(new SetBudgetFollowedCommand(id, isFollowed.Value));
     }
 
     [HttpPost]

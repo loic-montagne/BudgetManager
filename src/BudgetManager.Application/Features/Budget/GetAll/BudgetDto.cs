@@ -1,3 +1,3 @@
 ﻿namespace BudgetManager.Application.Features.Budget.GetAll;
 
-public sealed record BudgetDto(Guid Id, string Name, bool IsLocked);
+public sealed record BudgetDto(Guid Id, string Name, bool IsLocked, bool IsFollowed = false);

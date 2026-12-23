@@ -10,6 +10,7 @@ using BudgetManager.Application.Features.Budget.AssociateCategory;
 using BudgetManager.Application.Features.Budget.Delete;
 using BudgetManager.Application.Features.Budget.DissociateCategory;
 using BudgetManager.Application.Features.Budget.Lock;
+using BudgetManager.Application.Features.Budget.SetFollowed;
 using BudgetManager.Application.Features.Budget.ReorderCategories;
 using BudgetManager.Application.Features.Budget.TransferOwnership;
 using BudgetManager.Application.Features.Budget.Unlock;
@@ -30,6 +31,33 @@ namespace BudgetManager.Application.Tests;
 
 public sealed class CommandHandlerTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetFollowed_UsesOnlyTheAuthenticatedUsersAccess(bool followed)
+    {
+        var userId = Guid.NewGuid();
+        var budgetId = Guid.NewGuid();
+        var token = TestContext.Current.CancellationToken;
+        var repository = Substitute.For<IBudgetRepository>();
+        repository.SetFollowedAsync(budgetId, userId, followed, token).Returns(true);
+        var handler = new SetBudgetFollowedCommandHandler(repository, new TestCurrentUser(true, userId));
+
+        await handler.Handle(new SetBudgetFollowedCommand(budgetId, followed), token);
+
+        await repository.Received(1).SetFollowedAsync(budgetId, userId, followed, token);
+    }
+
+    [Fact]
+    public async Task SetFollowed_WhenAccessIsMissing_ReportsNotFound()
+    {
+        var handler = new SetBudgetFollowedCommandHandler(Substitute.For<IBudgetRepository>(),
+            new TestCurrentUser(true, Guid.NewGuid()));
+
+        await Assert.ThrowsAsync<Exceptions.NotFoundException<Budget>>(() =>
+            handler.Handle(new SetBudgetFollowedCommand(Guid.NewGuid(), true), TestContext.Current.CancellationToken));
+    }
+
     [Fact]
     public async Task UpdateAccountHandler_WhenCommandIsValid_RenamesAndPersistsAccount()
     {

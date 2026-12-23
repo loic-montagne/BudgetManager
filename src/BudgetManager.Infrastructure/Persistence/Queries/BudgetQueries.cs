@@ -17,15 +17,16 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
     public async Task<IReadOnlyCollection<Application.Features.Budget.GetAll.BudgetDto>> GetAllAsync(Guid currentUserId, Permission requiredPermission, CancellationToken cancellationToken)
     {
         return await context
-            .Set<Budget>()
+            .Set<BudgetAccess>()
             .AsNoTracking()
-            .Where(x => x.Accesses.Any(x => x.UserId == currentUserId
-                                         && (x.IsOwner || (EF.Property<Permission>(x, BudgetAccess.PermissionsPropertyName) & requiredPermission) == requiredPermission)))
-            .OrderBy(x => x.Name)
+            .Where(x => x.UserId == currentUserId
+                     && (x.IsOwner || (EF.Property<Permission>(x, BudgetAccess.PermissionsPropertyName) & requiredPermission) == requiredPermission))
+            .OrderBy(x => x.Budget.Name)
             .Select(x => new Application.Features.Budget.GetAll.BudgetDto(
-                x.Id,
-                x.Name,
-                x.IsLocked))
+                x.BudgetId,
+                x.Budget.Name,
+                x.Budget.IsLocked,
+                x.IsFollowed))
             .ToListAsync(cancellationToken);
     }
 
@@ -66,6 +67,7 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
                                 .Select(access => new
                                 {
                                     access.IsOwner,
+                                    access.IsFollowed,
                                     Permissions = EF.Property<Permission>(
                                         access,
                                         BudgetAccess.PermissionsPropertyName)
@@ -265,6 +267,7 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
             budget.UpdatedByUser.GetDisplayName(budget.Budget.UpdatedBy),
             budget.Budget.UpdatedOn)
         {
+            IsFollowed = budget.Budget.CurrentUserAccess.IsFollowed,
             RowVersion = budget.Budget.RowVersion,
             BankOperations = [.. transactions
                 .Where(transaction => transaction.OriginAccount is not null)

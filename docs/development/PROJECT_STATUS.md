@@ -127,6 +127,8 @@ Les catégories du référentiel sont distinctes des associations de catégories
 
 - [x] Affichage des budgets accessibles à l'utilisateur.
 - [x] Indicateur de verrouillage.
+- [x] Suivi personnel depuis le menu et le titre du budget. Cliquer sur l’étoile vide pour suivre un budget ou sur l’étoile pleine pour arrêter de le suivre. Les deux étoiles se synchronisent sans recharger la page.
+- [x] La migration `AddBudgetAccessFollowFlag` initialise les accès existants sans suivi.
 - [x] Message en l'absence de budget.
 - [x] Bouton de création.
 - [x] Gestion de l'ouverture et de la fermeture du menu.

@@ -7,6 +7,7 @@ using BudgetManager.Application.Features.Budget.Delete;
 using BudgetManager.Application.Features.Budget.GetById;
 using BudgetManager.Application.Features.Budget.GetAccesses;
 using BudgetManager.Application.Features.Budget.Lock;
+using BudgetManager.Application.Features.Budget.SetFollowed;
 using BudgetManager.Application.Features.Budget.Unlock;
 using BudgetManager.Application.Features.Budget.UpdateAccesses;
 using BudgetManager.Application.Features.Budget.TransferOwnership;
@@ -42,6 +43,29 @@ namespace BudgetManager.Web.Tests.Controllers;
 
 public sealed class BudgetControllerTests
 {
+    [Fact]
+    public async Task SetFollowed_RejectsMissingStateAndEmptyBudgetId()
+    {
+        var sender = Substitute.For<ISender>();
+        var controller = CreateController(sender);
+
+        await controller.SetFollowed(Guid.NewGuid(), null);
+        await controller.SetFollowed(Guid.Empty, true);
+
+        Assert.Empty(sender.ReceivedCalls());
+    }
+
+    [Fact]
+    public async Task SetFollowed_ForwardsRequestedState()
+    {
+        var sender = Substitute.For<ISender>();
+        var id = Guid.NewGuid();
+
+        await CreateController(sender).SetFollowed(id, false);
+
+        await sender.Received(1).Send(new SetBudgetFollowedCommand(id, false), TestContext.Current.CancellationToken);
+    }
+
     [Fact]
     public async Task UpdateAccesses_GrantsShareWithoutEditOrLock()
     {

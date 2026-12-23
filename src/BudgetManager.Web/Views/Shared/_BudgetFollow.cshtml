@@ -1,0 +1,17 @@
+@using BudgetManager.Web.Controllers
+@using BudgetManager.Web.Extensions
+@model BudgetManager.Web.Models.Budget.BudgetFollowModel
+@inject Microsoft.Extensions.Localization.IStringLocalizer<BudgetManager.Web.SharedResource> SharedLocalizer
+@{
+    var follow = SharedLocalizer["Action.FollowBudget", Model.Name].Value;
+    var unfollow = SharedLocalizer["Action.UnfollowBudget", Model.Name].Value;
+}
+<button type="button" class="budget-follow"
+        data-follow-budget="@Model.Id"
+        data-follow-url="@Url.Action(nameof(BudgetController.SetFollowed), nameof(BudgetController).ToControllerName(), new { id = Model.Id })"
+        data-follow-label="@follow" data-unfollow-label="@unfollow"
+        data-follow-error="@SharedLocalizer["Error.BudgetFollow"]"
+        aria-label="@follow" aria-pressed="@(Model.IsFollowed ? "true" : "false")"
+        title="@(Model.IsFollowed ? unfollow : follow)">
+    <i class="@(Model.IsFollowed ? "fa-solid" : "fa-regular") fa-star" aria-hidden="true"></i>
+</button>
