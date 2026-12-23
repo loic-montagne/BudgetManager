@@ -1,5 +1,6 @@
 using BudgetManager.Application.Abstractions.Authentication;
 using BudgetManager.Application.Exceptions;
+using BudgetManager.Application.Features.Budget.Dashboard;
 using BudgetManager.Web.Controllers;
 using BudgetManager.Web.Models.Common;
 using Microsoft.AspNetCore.Diagnostics;
@@ -25,7 +26,13 @@ public sealed class HomeControllerTests
     }
 
     [Fact]
-    public void Index_ReturnsView() => Assert.IsType<ViewResult>(Create().Index());
+    public async Task Index_ReturnsTheCurrentDashboard()
+    {
+        var sender = Substitute.For<MediatR.ISender>();
+        var dashboard = new DashboardDto(Guid.NewGuid(), [], []);
+        sender.Send(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>()).Returns(dashboard);
+        Assert.Same(dashboard, Assert.IsType<ViewResult>(await Create().Index(sender)).Model);
+    }
 
     [Fact]
     public void Error_WithUnexpectedException_Returns500() => AssertStatus(new Exception("error"), 500);

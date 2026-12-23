@@ -105,9 +105,23 @@ The server checks the `Share` permission before returning the modal or searching
 
 Controller tests cover allowed and denied access to these endpoints and recipient lookup. JavaScript tests cover keyboard search, safe recipient rendering, reversible removal and permission submission.
 
+# Home
+
+Each followed budget has a separate card. Select its name to open the budget or use the chevron to fold and unfold the charts with an animation while keeping totals visible. Use the stars under **Choose budgets** to update your selection. Each choice is saved on the server for the signed-in user, including for locked and read-only budgets.
+
+Use **Customize** to select common widgets, reorder budgets with the arrows and collapse cards by default. Select **Save** to apply changes or **Reset** then **Save** to restore the initial layout. These preferences are stored per user in the current browser.
+
+- **Budget balance** and **Expense breakdown** are visible by default. The balance uses income minus expenses according to the transaction types entered. Transfers have no impact on the balance. With no income, the balance percentage is omitted.
+- **Income breakdown** shows amounts and percentages by category. **Largest expenses** lists the five largest expenses. Both expense widgets exclude deposits into savings accounts even when recorded as budget expenses.
+- **Forecast savings** shows deposits, withdrawals, net savings and changes by account. Direct income into savings increases savings. Spending from savings reduces them. Bank transfers account for both endpoints regardless of the budget transaction type. Transfers between savings accounts cancel out across accounts. Net savings are never deducted again from the budget balance.
+
+Figures cover the full forecast for each scenario independently. They do not include actual spending.
+
 # Budget page
 
-The budget page shows expenses, income and balances for the budget and for each collapsible category. It includes dedicated empty states for budgets without categories and categories without transactions.
+Totals use green for positive values, red for negative values and the normal text color for zero. Followed budget totals on the home page use the same convention in light and dark themes.
+
+The budget page shows expenses, income and balances for the budget and for each collapsible category. Categories use the same hover circle and folding animation as home cards. It includes dedicated empty states for budgets without categories and categories without transactions.
 
 - Users with `Edit` permission can add categories and transactions on an unlocked budget. The category trash button asks for confirmation when the category is empty and explains why removal is blocked when it still contains transactions.
 - Reorder categories across the budget or transactions within their category using the drag handle or arrow keys while the handle has focus. The new order is saved automatically. A rejected save restores the previous order.

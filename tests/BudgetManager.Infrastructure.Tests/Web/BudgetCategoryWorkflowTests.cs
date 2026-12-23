@@ -405,6 +405,7 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
         {
             ViewportSize = new ViewportSize { Width = 1440, Height = 900 }
         });
+        await page.EmulateMediaAsync(new() { ReducedMotion = ReducedMotion.NoPreference });
         var response = await page.GotoAsync(new Uri(client.BaseAddress!, $"/Budget/Index/{budget.Id}").ToString());
         Assert.True(response?.Ok);
 
@@ -418,13 +419,29 @@ public sealed class BudgetCategoryWorkflowTests(SqlServerFixture fixture) : Infr
 
         await Expect(page.Locator(".budget-category-name span"))
             .ToHaveTextAsync(["Existing category", "First category", "Second category"]);
+        var maximumColumns = await page.Locator(".budget-categories").EvaluateAsync<int>("grid => { const originals = [...grid.children]; const clones = Array.from({ length: 10 }, (_, index) => originals[index % originals.length].cloneNode(false)); grid.append(...clones); const previousWidth = grid.style.width; grid.style.width = '2400px'; const count = getComputedStyle(grid).gridTemplateColumns.split(' ').length; clones.forEach(clone => clone.remove()); grid.style.width = previousWidth; return count; }");
+        Assert.Equal(4, maximumColumns);
         var firstCard = page.Locator(".budget-category").First;
+        var categoryTools = page.Locator(".budget-category-card").First.Locator(".budget-category-tools");
+        await Expect(categoryTools)
+            .ToHaveCSSAsync("align-items", "center");
         var header = firstCard.Locator("summary");
+        var verticalOffset = await categoryTools.EvaluateAsync<double>(
+            "tools => { const box = tools.getBoundingClientRect(); const icon = tools.closest('.budget-category-card').querySelector('.budget-card-chevron').getBoundingClientRect(); return Math.abs(box.top + box.height / 2 - icon.top - icon.height / 2); }");
+        Assert.True(verticalOffset <= 2, $"Category action buttons are offset {verticalOffset}px from the category heading.");
         var emptyState = firstCard.Locator(".budget-empty");
         await Expect(emptyState).ToBeVisibleAsync();
+        await header.HoverAsync();
+        await Expect(header.Locator(".budget-card-chevron")).ToHaveCSSAsync("border-radius", "50%");
+        Assert.Equal("rgba(0, 0, 0, 0)", await header.Locator(".budget-card-chevron")
+            .EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
+        await header.Locator(".budget-card-chevron").HoverAsync();
+        Assert.NotEqual("rgba(0, 0, 0, 0)", await header.Locator(".budget-card-chevron")
+            .EvaluateAsync<string>("el => getComputedStyle(el).backgroundColor"));
         await Expect(emptyState).ToHaveCSSAsync("text-align", "center");
         await Expect(emptyState).ToHaveCSSAsync("place-items", "center");
         await header.PressAsync("Enter");
+        Assert.True(await firstCard.Locator(".budget-category-body").EvaluateAsync<int>("el => el.getAnimations().length") > 0);
         await Expect(emptyState).ToBeHiddenAsync();
         await Expect(header.Locator(".budget-totals")).ToBeVisibleAsync();
         await header.PressAsync("Enter");

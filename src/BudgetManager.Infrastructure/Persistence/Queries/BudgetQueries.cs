@@ -2,6 +2,7 @@ using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Common.Pagination;
 using BudgetManager.Application.Enums;
 using BudgetManager.Domain.Entities;
+using BudgetManager.Application.Features.Budget.Dashboard;
 using BudgetManager.Domain.Enums;
 using BudgetManager.Domain.Extensions;
 using BudgetManager.Infrastructure.Extensions;
@@ -14,6 +15,19 @@ namespace BudgetManager.Infrastructure.Persistence.Queries;
 
 internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<BudgetQueries> logger) : IBudgetQueries
 {
+    public async Task<IReadOnlyList<ForecastItem>> GetFollowedTransactionsAsync(Guid currentUserId, CancellationToken cancellationToken)
+    {
+        return await context.Set<Transaction>().AsNoTracking()
+            .Where(t => t.Budget.Accesses.Any(a => a.UserId == currentUserId && a.IsFollowed &&
+                (a.IsOwner || (EF.Property<Permission>(a, BudgetAccess.PermissionsPropertyName) & Permission.View) == Permission.View)))
+            .Select(t => new ForecastItem(t.BudgetId, t.CategoryId, t.Category.Name, t.Name, t.Type, t.Amount,
+                t.Account.IsSavingsAccount ? new SavingsAccount(t.AccountId, t.Account.Name) : null,
+                t.TransferAccount != null && t.TransferAccount.IsSavingsAccount
+                    ? new SavingsAccount(t.TransferAccount.Id, t.TransferAccount.Name) : null,
+                t.TransferAccountId != null))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<Application.Features.Budget.GetAll.BudgetDto>> GetAllAsync(Guid currentUserId, Permission requiredPermission, CancellationToken cancellationToken)
     {
         return await context
@@ -21,12 +35,18 @@ internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<Budget
             .AsNoTracking()
             .Where(x => x.UserId == currentUserId
                      && (x.IsOwner || (EF.Property<Permission>(x, BudgetAccess.PermissionsPropertyName) & requiredPermission) == requiredPermission))
-            .OrderBy(x => x.Budget.Name)
+            .LeftJoin(context.Set<ApplicationUser>(), access => access.Budget.UpdatedBy, user => user.Id,
+                (access, user) => new { Access = access, Updater = user })
+            .OrderBy(x => x.Access.Budget.Name)
             .Select(x => new Application.Features.Budget.GetAll.BudgetDto(
-                x.BudgetId,
-                x.Budget.Name,
-                x.Budget.IsLocked,
-                x.IsFollowed))
+                x.Access.BudgetId,
+                x.Access.Budget.Name,
+                x.Access.Budget.IsLocked,
+                x.Access.IsFollowed)
+            {
+                UpdatedOn = x.Access.Budget.UpdatedOn,
+                UpdatedByName = x.Updater == null ? null : (x.Updater.FirstName + " " + x.Updater.LastName).Trim()
+            })
             .ToListAsync(cancellationToken);
     }
 

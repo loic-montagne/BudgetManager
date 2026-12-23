@@ -336,11 +336,11 @@
 }
 
 .budget-expense {
-    color: var(--bs-danger-text-emphasis);
+    color: #dc3545;
 }
 
 .budget-income {
-    color: var(--bs-success-text-emphasis);
+    color: #198754;
 }
 
 body.dark .budget-expense {
@@ -360,15 +360,15 @@ body.dark .budget-income {
 }
 
 .budget-balance-positive {
-    color: var(--bs-success-text-emphasis);
+    color: #146c43;
 }
 
 .budget-balance-negative {
-    color: var(--bs-danger-text-emphasis);
+    color: #dc3545;
 }
 
 .budget-balance-neutral {
-    color: var(--bs-black);
+    color: var(--color-text);
 }
 
 body.dark .budget-balance-positive {
@@ -386,7 +386,7 @@ body.dark .budget-balance-neutral {
 .budget-categories {
     position: relative;
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(19rem, calc((100% - 3rem) / 4))), 1fr));
     align-items: start;
     gap: 1rem;
 }
@@ -398,9 +398,10 @@ body.dark .budget-balance-neutral {
 
 .budget-category-tools {
     position: absolute;
-    inset-block-start: .25rem;
+    inset-block-start: .75rem;
     inset-inline-end: .25rem;
     display: flex;
+    align-items: center;
     gap: .125rem;
 }
 
@@ -502,7 +503,7 @@ body.dark .budget-balance-neutral {
 
 .budget-category-name {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     gap: .5rem;
     padding-bottom: .5rem;
     margin-bottom: .5rem;
@@ -511,13 +512,31 @@ body.dark .budget-balance-neutral {
     overflow-wrap: anywhere;
 }
 
-.budget-category-name i {
+.budget-card-chevron {
     color: var(--color-primary);
     font-size: .75rem;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    flex: none;
+    border-radius: 50%;
+    transition: transform .2s ease;
 }
+
+.budget-category-name .budget-card-chevron:hover,
+.budget-category-header:focus-visible .budget-card-chevron {
+    background: var(--color-hover);
+}
+
+.budget-category-body { overflow: hidden; }
 
 .budget-category[open] .budget-category-name i {
     transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .budget-card-chevron { transition-duration: .01ms; }
 }
 
 .budget-transactions {

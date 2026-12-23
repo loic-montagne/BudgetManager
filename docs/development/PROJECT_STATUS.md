@@ -289,6 +289,13 @@ La page du budget est terminée pour le périmètre convenu. Sa présentation vi
 
 Les actions sur les transactions sont détaillées dans la section suivante. Le [guide Web](../fr/web.md#page-du-budget) décrit l'utilisation de la page.
 
+### 9.13. Accueil
+
+- [x] Cartes indépendantes pour les budgets suivis, totaux visibles en mode replié et accès direct au budget.
+- [x] Choix des budgets, ordre, repli par défaut et sélection commune des cinq widgets.
+- [x] États sans budget, sans suivi, sans transaction et sans mouvement d’épargne.
+- [x] Les [règles d’affichage et de calcul](../fr/web.md#accueil) sont documentées en français et en anglais.
+
 ## 10. Transactions
 
 Le Domain, l'Application et l'Infrastructure contiennent déjà des éléments relatifs aux transactions.

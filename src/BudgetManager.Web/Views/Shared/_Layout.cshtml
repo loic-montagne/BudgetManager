@@ -206,6 +206,10 @@
 
         <div class="main-content">
             <main role="main">
+                @if (ViewData["ShowWelcome"] is true && currentUser is not null)
+                {
+                    <partial name="_Welcome" model="currentUser" />
+                }
                 @RenderBody()
             </main>
         </div>

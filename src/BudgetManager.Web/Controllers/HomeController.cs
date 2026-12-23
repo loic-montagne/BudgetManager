@@ -1,5 +1,7 @@
 using BudgetManager.Application.Exceptions;
+using BudgetManager.Application.Features.Budget.Dashboard;
 using BudgetManager.Web.Models.Common;
+using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -9,9 +11,11 @@ namespace BudgetManager.Web.Controllers;
 
 public class HomeController(ILogger<HomeController> logger) : Controller()
 {
-    public IActionResult Index()
+    [HttpGet]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Index([FromServices] ISender sender)
     {
-        return View();
+        return View(await sender.Send(new GetDashboardQuery(), HttpContext.RequestAborted));
     }
 
     [AllowAnonymous]

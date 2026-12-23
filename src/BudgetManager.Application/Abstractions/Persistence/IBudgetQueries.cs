@@ -1,4 +1,5 @@
 ﻿using BudgetManager.Application.Common.Pagination;
+using BudgetManager.Application.Features.Budget.Dashboard;
 using BudgetManager.Domain.Enums;
 
 namespace BudgetManager.Application.Abstractions.Persistence;
@@ -11,6 +12,9 @@ namespace BudgetManager.Application.Abstractions.Persistence;
 /// </remarks>
 public interface IBudgetQueries
 {
+    /// <summary>Returns forecast lines for followed budgets the current user can still view.</summary>
+    Task<IReadOnlyList<ForecastItem>> GetFollowedTransactionsAsync(Guid currentUserId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Gets all budgets for which the user has the required permission.
     /// </summary>

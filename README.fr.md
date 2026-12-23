@@ -24,6 +24,8 @@ La couche Web utilise ASP.NET Core Identity pour l'authentification, la gestion 
 
 La [page du budget](docs/fr/web.md#page-du-budget) affiche les dépenses, les entrées et les soldes. Les utilisateurs autorisés peuvent gérer et réordonner les catégories et les transactions, saisir des virements vers ou depuis un compte externe et consulter le récapitulatif des opérations bancaires calculées.
 
+La [page d’accueil](docs/fr/web.md#accueil) présente chaque budget suivi avec ses indicateurs prévisionnels et cinq widgets personnalisables, dont l’analyse de l’épargne.
+
 ## Documentation
 
 - [Architecture](docs/fr/architecture.md)

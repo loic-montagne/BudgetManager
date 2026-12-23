@@ -16,6 +16,8 @@ The Web layer uses ASP.NET Core Identity for authentication, profile management,
 
 The [budget page](docs/en/web.md#budget-page) shows expenses, income and net balances, and lets authorized users manage and reorder categories and transactions. It supports transfers to and from external accounts and summarizes the bank operations derived from the budget.
 
+The [home page](docs/en/web.md#home) shows each followed budget separately with forecast totals and five customizable widgets, including savings analysis.
+
 ## Documentation
 
 - [Architecture](docs/en/architecture.md)

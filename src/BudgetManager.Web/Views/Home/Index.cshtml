@@ -1,9 +1,141 @@
+@using BudgetManager.Web.Models.Budget
+@using System.Globalization
+@inject BudgetManager.Application.Abstractions.Localization.IDateTimeLocalizer DateTimeLocalizer
+@model BudgetManager.Application.Features.Budget.Dashboard.DashboardDto
 @inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
 @{
     ViewData["Title"] = Localizer["PageTitle"].Value;
+    ViewData["ShowWelcome"] = true;
+    var currency = (NumberFormatInfo)CultureInfo.CurrentCulture.NumberFormat.Clone();
+    currency.CurrencySymbol = "€";
+    string Money(decimal amount) => amount.ToString("C", currency);
+    string[] widgets = ["Spending", "Equilibrium", "Sources", "Largest", "Savings"];
 }
 
-<div class="text-center">
-    <h1 class="display-4">@Localizer["Welcome"]</h1>
-    <p>@Localizer["Body.BeforeLink"]<a href="https://learn.microsoft.com/aspnet/core">@Localizer["Body.Link"]</a>@Localizer["Body.AfterLink"]</p>
+@section styles {
+    <link rel="stylesheet" href="~/css/budget.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+}
+@section scripts {
+    <script src="~/js/dashboard.js" asp-append-version="true" type="module"></script>
+}
+
+<div class="dashboard" data-dashboard="@Model.UserId" data-storage-error="@Localizer["StorageError"]">
+    @if (Model.Budgets.Count == 0)
+    {
+        var first = Model.Choices.Count == 0;
+        <section class="dashboard-empty">
+            <i class="fa-regular fa-star" aria-hidden="true"></i>
+            <h1>@Localizer[first ? "Welcome" : "Empty"]</h1>
+            <p>@Localizer[first ? "Intro" : "Hint"]</p>
+            @if (first)
+            {
+                <a class="btn btn-primary" asp-controller="Budget" asp-action="Create">@Localizer["Create"]</a>
+            }
+            else
+            {
+                <button class="btn btn-primary" data-open="choose">@Localizer["Manage"]</button>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="dash-toolbar">
+            <h2>@Localizer["Heading"] <span>@Model.Budgets.Count</span></h2>
+            <button class="btn btn-sm btn-outline-primary" data-open="choose"><i class="fa-regular fa-star"></i> @Localizer["Manage"]</button>
+            <button class="btn btn-sm btn-primary" data-open="customize"><i class="fa-solid fa-sliders"></i> @Localizer["Customize"]</button>
+        </div>
+        <div class="dash-list">
+            @foreach (var summary in Model.Budgets)
+            {
+                var budget = summary.Budget;
+                var sign = summary.Balance > 0 ? "positive" : summary.Balance < 0 ? "negative" : "neutral";
+                <article class="scenario" data-scenario="@budget.Id" aria-labelledby="name-@budget.Id">
+                    <div class="scenario-head">
+                        <button class="scenario-toggle" type="button" aria-expanded="true" aria-label="@Localizer["Collapse"] · @budget.Name">
+                            <i class="budget-card-chevron dash-chevron fa-solid fa-chevron-right" aria-hidden="true"></i>
+                        </button>
+                        <partial name="_BudgetFollow" model="new BudgetFollowModel(budget.Id, budget.Name, true)" />
+                        <h2 id="name-@budget.Id">
+                            <a asp-controller="Budget" asp-action="Index" asp-route-id="@budget.Id">@budget.Name</a>
+                            @if (budget.IsLocked)
+                            {
+                                <i class="fa-solid fa-lock" role="img" aria-label="@Localizer["Locked"]"></i>
+                            }
+                        </h2>
+                        <small>@summary.Count @Localizer[summary.Count == 1 ? "Transaction" : "Transactions"]</small>
+                    </div>
+                    <dl class="dash-totals">
+                        <div><dt>@Localizer["Expenses"]</dt><dd class="@(summary.Expenses == 0 ? "budget-balance-neutral" : "budget-expense")">@Money(summary.Expenses)</dd></div>
+                        <div><dt>@Localizer["Income"]</dt><dd class="@(summary.Incomes > 0 ? "budget-income" : "budget-balance-neutral")">@Money(summary.Incomes)</dd></div>
+                        <div><dt>@Localizer["Balance"]</dt><dd class="budget-balance budget-balance-@sign">@(summary.Balance > 0 ? "+" : "")@Money(summary.Balance)</dd></div>
+                    </dl>
+                    <div class="scenario-body" id="body-@budget.Id">
+                        @if (summary.Count == 0)
+                        {
+                            <p class="dash-note">@Localizer["NoItems"]</p>
+                        }
+                        else
+                        {
+                            <partial name="_BudgetWidgets" model="summary" />
+                        }
+                        <div class="dash-footer">
+                            @{
+                                var date = DateTimeLocalizer.ToLocalTime(budget.UpdatedOn).ToString("d");
+                            }
+                            <small>@(string.IsNullOrWhiteSpace(budget.UpdatedByName)
+                                ? Localizer["Updated", date]
+                                : Localizer["UpdatedBy", date, budget.UpdatedByName])</small>
+                            <a class="dash-open" asp-controller="Budget" asp-action="Index" asp-route-id="@budget.Id">@Localizer["Open"] <i class="fa-solid fa-arrow-right"></i></a>
+                        </div>
+                    </div>
+                </article>
+            }
+        </div>
+        <dialog id="customize" aria-labelledby="customize-heading">
+            <form id="preferences">
+                <h2 id="customize-heading">@Localizer["Customize"]</h2>
+                <fieldset>
+                    <legend>@Localizer["Widgets"]</legend>
+                    @foreach (var widget in widgets)
+                    {
+                        <label><input type="checkbox" class="form-check-input" name="widgets" value="@widget" checked="@(widget is "Spending" or "Equilibrium")" />@Localizer[widget]</label>
+                    }
+                </fieldset>
+                <h3>@Localizer["Order"]</h3>
+                <ol class="dash-order">
+                    @foreach (var item in Model.Budgets)
+                    {
+                        <li data-order="@item.Budget.Id"><span>@item.Budget.Name</span>
+                            <button type="button" data-move="-1" aria-label="@Localizer["Up"] · @item.Budget.Name"><i class="fa-solid fa-arrow-up"></i></button>
+                            <button type="button" data-move="1" aria-label="@Localizer["Down"] · @item.Budget.Name"><i class="fa-solid fa-arrow-down"></i></button>
+                        </li>
+                    }
+                </ol>
+                <label><input type="checkbox" name="fold" class="form-check-input" />@Localizer["Fold"]</label>
+                <p class="dash-note">@Localizer["Local"]</p>
+                <div class="dash-buttons">
+                    <button type="reset" class="btn btn-sm btn-outline-secondary">@Localizer["Reset"]</button>
+                    <button type="button" class="btn btn-sm btn-secondary" data-dismiss>@Localizer["Cancel"]</button>
+                    <button type="submit" class="btn btn-sm btn-primary">@Localizer["Save"]</button>
+                </div>
+            </form>
+        </dialog>
+    }
+    @if (Model.Choices.Count > 0)
+    {
+        <dialog id="choose" aria-labelledby="choose-heading">
+            <h2 id="choose-heading">@Localizer["Manage"]</h2>
+            <p class="dash-note">@Localizer["FollowHint"]</p>
+            @foreach (var budget in Model.Choices)
+            {
+                <div class="dash-choice">
+                    <partial name="_BudgetFollow" model="new BudgetFollowModel(budget.Id, budget.Name, budget.IsFollowed)" />
+                    <span>@budget.Name</span>
+                </div>
+            }
+            <p role="alert" hidden></p>
+            <div class="dash-buttons"><button data-dismiss class="btn btn-primary btn-sm">@Localizer["Done"]</button></div>
+        </dialog>
+    }
 </div>

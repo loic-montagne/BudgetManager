@@ -165,9 +165,23 @@ Les tests du contrôleur couvrent l'accès autorisé et refusé aux endpoints ai
 
 ---
 
+# Accueil
+
+Chaque budget suivi dispose de sa propre carte. Le nom ouvre le budget et le chevron replie ou déplie les graphiques avec une animation, en laissant toujours les totaux visibles. **Choisir mes budgets** permet de modifier le suivi avec les étoiles. Chaque choix est enregistré sur le serveur pour l’utilisateur connecté, y compris pour un budget verrouillé ou partagé en lecture seule.
+
+**Personnaliser** permet de choisir les widgets communs, de déplacer les budgets avec les flèches et de les replier par défaut. Valider avec **Enregistrer**. Pour restaurer la disposition initiale, choisir **Réinitialiser** puis **Enregistrer**. Ces préférences restent dans le navigateur, séparément pour chaque utilisateur.
+
+- **Équilibre du budget** et **Répartition des dépenses** sont visibles par défaut. Le solde reprend les entrées moins les dépenses, selon le type choisi à la saisie. Les transferts ont un effet nul sur le solde. Sans entrée, aucun pourcentage du solde n’est affiché.
+- **Répartition des entrées** présente les montants et les parts par catégorie. **Principales dépenses** classe les cinq dépenses les plus élevées. Les deux widgets de dépenses excluent les versements vers un compte d’épargne, même si le budget les comptabilise en dépenses.
+- **Épargne prévisionnelle** présente les versements, les retraits, leur différence et la variation par compte. Une entrée directe sur un livret augmente l’épargne. Une dépense payée depuis ce livret la réduit. Tout virement tient compte des deux comptes, que sa saisie soit une dépense, une entrée ou un transfert. Entre deux livrets, les variations se compensent. L’épargne nette n’est jamais déduite une seconde fois du solde.
+
+Les chiffres couvrent chaque prévisionnel en entier, sans consolidation entre scénarios ni comparaison aux dépenses réelles.
+
 # Page du budget
 
-La page affiche les dépenses, les entrées et le solde du budget et de chaque catégorie repliable. Elle présente un état vide dédié quand le budget ne contient aucune catégorie ou quand une catégorie ne contient aucune transaction.
+Les totaux affichent les valeurs positives en vert, les valeurs négatives en rouge et les zéros dans la couleur du texte. La même convention s'applique aux totaux des budgets suivis sur l'accueil, en thème clair et sombre.
+
+La page affiche les dépenses, les entrées et le solde du budget et de chaque catégorie repliable. Les catégories utilisent le même chevron circulaire au survol et la même animation de repli que les cartes de l’accueil. Elle présente un état vide dédié quand le budget ne contient aucune catégorie ou quand une catégorie ne contient aucune transaction.
 
 - Les utilisateurs disposant de la permission `Edit` peuvent ajouter des catégories et des transactions dans un budget déverrouillé. La corbeille demande confirmation pour une catégorie vide. Si celle-ci contient des transactions, un message explique pourquoi le retrait est bloqué.
 - Les poignées permettent de réordonner les catégories dans le budget et les transactions dans leur catégorie, par glisser-déposer ou avec les flèches du clavier. L'ordre est sauvegardé automatiquement. Un refus rétablit l'ordre précédent.

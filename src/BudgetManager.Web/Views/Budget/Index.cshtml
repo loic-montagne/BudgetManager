@@ -38,11 +38,11 @@
         @<span class="budget-totals">
             <span>
                 <span class="budget-totals-label">@Localizer["Totals.Expenses"]</span>
-                <strong class="budget-expense">@FormatAmount(Math.Abs(item.Expenses))</strong>
+                <strong class="@(item.Expenses == 0 ? "budget-balance-neutral" : "budget-expense")">@FormatAmount(Math.Abs(item.Expenses))</strong>
             </span>
             <span>
                 <span class="budget-totals-label">@Localizer["Totals.Incomes"]</span>
-                <strong class="budget-income">@FormatAmount(item.Incomes)</strong>
+                <strong class="@(item.Incomes > 0 ? "budget-income" : "budget-balance-neutral")">@FormatAmount(item.Incomes)</strong>
             </span>
             <span>
                 <span class="budget-totals-label">@Localizer["Totals.Balance"]</span>
@@ -59,6 +59,7 @@
 @section scripts
 {
     <script src="@Url.Content("~/js/budget-actions.js")" type="module" asp-append-version="true"></script>
+    <script src="@Url.Content("~/js/budget-category-disclosure.js")" type="module" asp-append-version="true"></script>
     @if (canReorderCategories || hasReorderableTransactions)
     {
         <script src="@Url.Content("~/js/budget-order.js")" type="module" asp-append-version="true"></script>
@@ -292,13 +293,14 @@ else
                 <details class="budget-category" open>
                     <summary class="budget-category-header">
                         <span class="budget-category-name">
-                            <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                            <i class="budget-card-chevron fa-solid fa-chevron-right" aria-hidden="true"></i>
                             <span>@category.Name</span>
                         </span>
                         @renderTotals((category.Expenses, category.Incomes, category.Balance))
                     </summary>
-                    @if (hasTransactions)
-                    {
+                    <div class="budget-category-body">
+                        @if (hasTransactions)
+                        {
                         @if (canReorderTransactions)
                         {
                             <p id="@transactionOrderStatusId" class="visually-hidden" role="status"></p>
@@ -398,11 +400,12 @@ else
                                 </li>
                             }
                         </ul>
-                    }
-                    else
-                    {
-                        <p class="budget-empty">@Localizer["Transactions.Empty"]</p>
-                    }
+                        }
+                        else
+                        {
+                            <p class="budget-empty">@Localizer["Transactions.Empty"]</p>
+                        }
+                    </div>
                 </details>
             </div>
         }

@@ -169,6 +169,8 @@ Un budget possède notamment un nom, un propriétaire, des catégories associée
 
 Le suivi est une préférence personnelle enregistrée sur la ligne d’accès de l’utilisateur (`BudgetAccess.IsFollowed`). Le propriétaire et les lecteurs peuvent la modifier même lorsque le budget est verrouillé. La mise à jour vérifie le droit de consultation et ne modifie ni la date de modification ni la version du budget. La suppression de l’accès efface la préférence.
 
+L’accueil utilise `GetDashboardQuery`. Une projection dédiée récupère les transactions des budgets suivis et vérifie le droit de consultation dans la requête SQL. `BudgetSummary` calcule les indicateurs de chaque scénario. Le navigateur stocke uniquement les préférences de présentation de l’accueil (ordre des identifiants, widgets et repli par défaut) dans `dashboard.v1.<UserId>`.
+
 Les principales opérations prévues par le modèle métier concernent :
 
 - la création ;

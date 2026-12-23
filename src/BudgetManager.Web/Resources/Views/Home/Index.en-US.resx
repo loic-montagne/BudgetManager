@@ -51,8 +51,40 @@
   <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
   <data name="PageTitle" xml:space="preserve"><value>Home</value></data>
-  <data name="Welcome" xml:space="preserve"><value>Welcome</value></data>
-  <data name="Body.BeforeLink" xml:space="preserve"><value>Learn about </value></data>
-  <data name="Body.Link" xml:space="preserve"><value>building Web apps with ASP.NET Core</value></data>
-  <data name="Body.AfterLink" xml:space="preserve"><value>.</value></data>
+  <data name="Heading" xml:space="preserve"><value>My followed budgets</value></data>
+  <data name="Manage" xml:space="preserve"><value>Choose budgets</value></data>
+  <data name="Customize" xml:space="preserve"><value>Customize</value></data>
+  <data name="Empty" xml:space="preserve"><value>See your budgets here</value></data>
+  <data name="Hint" xml:space="preserve"><value>Follow a budget using the star to see its figures and charts.</value></data>
+  <data name="Welcome" xml:space="preserve"><value>Create your first budget</value></data>
+  <data name="Intro" xml:space="preserve"><value>Add forecast income and expenses, then follow your budget to see its breakdown here.</value></data>
+  <data name="Create" xml:space="preserve"><value>Create a budget</value></data>
+  <data name="Open" xml:space="preserve"><value>Open budget</value></data>
+  <data name="Locked" xml:space="preserve"><value>Locked budget</value></data>
+  <data name="Collapse" xml:space="preserve"><value>Show or hide charts</value></data>
+  <data name="Expenses" xml:space="preserve"><value>Expenses</value></data>
+  <data name="Income" xml:space="preserve"><value>Income</value></data>
+  <data name="Balance" xml:space="preserve"><value>Balance</value></data>
+  <data name="NoItems" xml:space="preserve"><value>Charts will appear once this budget has transactions.</value></data>
+  <data name="Widgets" xml:space="preserve"><value>Widgets for all budgets</value></data>
+  <data name="Spending" xml:space="preserve"><value>Expense breakdown</value></data>
+  <data name="Equilibrium" xml:space="preserve"><value>Budget balance</value></data>
+  <data name="Sources" xml:space="preserve"><value>Income breakdown</value></data>
+  <data name="Largest" xml:space="preserve"><value>Largest expenses</value></data>
+  <data name="Savings" xml:space="preserve"><value>Forecast savings</value></data>
+  <data name="Order" xml:space="preserve"><value>Budget order</value></data>
+  <data name="Up" xml:space="preserve"><value>Move up</value></data>
+  <data name="Down" xml:space="preserve"><value>Move down</value></data>
+  <data name="Fold" xml:space="preserve"><value>Collapse budgets by default</value></data>
+  <data name="Reset" xml:space="preserve"><value>Reset</value></data>
+  <data name="Save" xml:space="preserve"><value>Save</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Done" xml:space="preserve"><value>Done</value></data>
+  <data name="FollowHint" xml:space="preserve"><value>Select a star to follow or unfollow a budget. Each change is saved immediately.</value></data>
+  <data name="Local" xml:space="preserve"><value>These preferences are saved in this browser.</value></data>
+  <data name="StorageError" xml:space="preserve"><value>Could not save preferences in this browser.</value></data>
+  <data name="Transaction" xml:space="preserve"><value>transaction</value></data>
+  <data name="Transactions" xml:space="preserve"><value>transactions</value></data>
+  <data name="Updated" xml:space="preserve"><value>Updated {0}</value></data>
+  <data name="UpdatedBy" xml:space="preserve"><value>Updated {0} by {1}</value></data>
 </root>
