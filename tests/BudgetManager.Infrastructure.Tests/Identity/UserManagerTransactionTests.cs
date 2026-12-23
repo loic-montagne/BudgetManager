@@ -515,10 +515,11 @@ public sealed class UserManagerTransactionTests
         rows.Columns.Add("CreatedBy", typeof(Guid));
         rows.Columns.Add("CreatedOn", typeof(DateTimeOffset));
         rows.Columns.Add("IsOwner", typeof(bool));
+        rows.Columns.Add("IsFollowed", typeof(bool));
         rows.Columns.Add("Permissions", typeof(int));
         rows.Columns.Add("UpdatedBy", typeof(Guid));
         rows.Columns.Add("UpdatedOn", typeof(DateTimeOffset));
-        rows.Rows.Add(userId, budgetId, userId, SentOn, false, (int)Permission.View, userId, SentOn);
+        rows.Rows.Add(userId, budgetId, userId, SentOn, false, false, (int)Permission.View, userId, SentOn);
         return rows;
     }
 
