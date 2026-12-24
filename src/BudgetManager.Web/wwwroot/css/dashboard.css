@@ -19,16 +19,6 @@
     border-radius: 1rem;
 }
 
-.dash-welcome-icon {
-    display: block;
-    width: 2.4rem;
-    height: 2.4rem;
-    margin: 0 auto .65rem;
-    color: inherit;
-    font-size: 2.4rem;
-    line-height: 1;
-}
-
 .dash-welcome h1 {
     display: flex;
     align-items: center;
@@ -42,10 +32,13 @@
 
 .dash-welcome-wave { flex: none; width: 1em; height: 1em; }
 
-.dashboard {
+.dashboard[data-dashboard] {
     max-width: 90rem;
     margin: 0 auto;
     padding: clamp(.25rem, 1.5vw, 1.5rem) 0 2rem;
+}
+
+.dashboard {
     font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
     --dash-line: 1px solid var(--color-border);
@@ -74,14 +67,14 @@
 }
 .dashboard :is(.dash-toggle,[data-move]):hover { background: var(--color-hover); }
 .dashboard [disabled] { opacity: .4; }
-.dash-toolbar, .scenario-head, .dash-buttons, .dash-choice, .dash-order li, .dashboard dialog label {
+.dash-toolbar, .scenario-head, .dash-buttons, .dash-choice, .dash-order li, .dashboard.modal label {
     display: flex;
     align-items: center;
     gap: .65rem;
 }
 .dash-toolbar, .dash-buttons { flex-wrap: wrap; }
 .dash-toolbar { margin-bottom: 1.15rem; }
-.scenario, .dashboard-empty, .dashboard dialog {
+.scenario, .dashboard-empty {
     color: var(--color-text);
     background: var(--color-surface);
     border: var(--dash-line);
@@ -206,16 +199,25 @@
 .dashboard-empty { text-align: center; padding: 4rem 1rem; }
 .dashboard-empty > i { color: var(--color-primary); font-size: 2.4rem; margin-bottom: 1rem; }
 .dashboard-empty p { max-width: 36rem; margin: 1rem auto 1.5rem; }
-.dashboard dialog { width: min(30rem, 94vw); max-height: 90dvh; padding: 1.4rem; margin: auto; }
-.dashboard dialog::backdrop { background: rgb(0 12 28 / 55%); }
-.dashboard dialog :is(fieldset,h3,.dash-buttons) { margin-top: 1.2rem; }
-.dashboard dialog label { padding: .32rem 0; cursor: pointer; }
-.dashboard dialog input { margin: 0; flex: none; }
-.dash-order li, .dash-choice { padding: .45rem 0; border-bottom: var(--dash-line); }
+.dashboard.modal h2 { color: inherit; }
+.dashboard .modal-content > form { display: flex; flex-direction: column; min-height: 0; }
+.dashboard.modal :is(fieldset,h3) { margin-top: 1.2rem; }
+.dashboard.modal label { padding: .32rem 0; cursor: pointer; }
+.dashboard.modal input { margin: 0; flex: none; }
+.dash-order li, .dash-choice { padding: .45rem 0; }
+.dash-order li { border-bottom: var(--dash-line); }
 .dashboard .dash-order li { align-items: flex-start; gap: .3rem; }
 .dash-order details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.dash-order summary { cursor: pointer; font-weight: 500; padding: .25rem 0; }
-.dash-order summary small { display: block; margin-left: 1rem; }
+.dash-order summary { display: flex; align-items: center; gap: .5rem; cursor: pointer; font-weight: 500; list-style: none; }
+.dash-order summary::-webkit-details-marker { display: none; }
+.dash-order summary .budget-card-chevron { color: var(--color-primary); transition: transform .2s ease; }
+.dash-order summary .budget-card-chevron:hover,
+.dash-order summary:focus-visible .budget-card-chevron { background: var(--color-hover); }
+.dash-order summary:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.dash-order details[open] summary .budget-card-chevron { transform: rotate(90deg); }
+.dash-preferences-content { overflow: hidden; }
+.dash-order-label { min-width: 0; }
+.dash-order summary small { display: block; }
 .dash-order details[open] summary { margin-bottom: .45rem; }
 .dashboard .dash-order fieldset { margin-top: .75rem; }
 .dashboard .dash-order legend { float: none; margin-bottom: .25rem; }

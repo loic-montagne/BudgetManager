@@ -220,23 +220,13 @@ public sealed class DashboardTests(SqlServerFixture fixture) : InfrastructureTes
         await Expect(welcomeText).ToHaveTextAsync(culture == "fr-FR" ? "Bonjour Camille !" : "Welcome, Camille!");
         await Expect(welcomeHeading).ToHaveCSSAsync("font-weight", "400");
         await Expect(welcome).ToHaveCSSAsync("text-align", "center");
-        var welcomeIcon = page.Locator(".dash-welcome-icon");
-        await Expect(welcomeIcon).ToBeVisibleAsync();
-        Assert.Equal("svg", await welcomeIcon.EvaluateAsync<string>("el => el.tagName.toLowerCase()"));
-        Assert.True(await welcomeIcon.Locator("path").CountAsync() >= 2);
-        var emptyIconSize = await page.Locator(".dashboard-empty > i")
-            .EvaluateAsync<double>("el => parseFloat(getComputedStyle(el).fontSize)");
-        var welcomeIconSize = await welcomeIcon.EvaluateAsync<double>("el => parseFloat(getComputedStyle(el).width)");
-        Assert.InRange(Math.Abs(emptyIconSize - welcomeIconSize), 0, .1);
-        Assert.Equal(
-            await welcomeHeading.EvaluateAsync<string>("el => getComputedStyle(el).color"),
-            await welcomeIcon.EvaluateAsync<string>("el => getComputedStyle(el).color"));
-        var wave = welcome.Locator(".dash-welcome-wave");
+        await Expect(welcome.Locator("svg")).ToHaveCountAsync(1);
+        var wave = welcomeHeading.Locator(".dash-welcome-wave");
+        await Expect(wave).ToBeVisibleAsync();
         await Expect(wave.Locator("path").First).ToHaveCSSAsync("fill", await welcomeHeading.EvaluateAsync<string>("el => getComputedStyle(el).color"));
         Assert.Equal(
             await welcomeHeading.EvaluateAsync<string>("el => getComputedStyle(el).fontSize"),
             await wave.EvaluateAsync<string>("el => getComputedStyle(el).fontSize"));
-        Assert.True(await welcomeIcon.EvaluateAsync<bool>("el => el.getBoundingClientRect().bottom <= el.nextElementSibling.getBoundingClientRect().top"));
         Assert.True(await wave.EvaluateAsync<bool>("el => el.getBoundingClientRect().left >= el.previousElementSibling.getBoundingClientRect().right"));
         await page.Locator(".dashboard-empty [data-open=choose]").ClickAsync();
         foreach (var id in new[] { budget.Id, empty.Id })

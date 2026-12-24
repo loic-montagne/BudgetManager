@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
   <data name="Share.AddTitle" xml:space="preserve"><value>Ajouter une personne</value></data>
-  <data name="Share.EmailPlaceholder" xml:space="preserve"><value>Adresse e-mail</value></data>
+  <data name="Share.EmailPlaceholder" xml:space="preserve"><value>Adresse mail</value></data>
   <data name="Share.Add" xml:space="preserve"><value>Ajouter</value></data>
   <data name="Share.AccessList" xml:space="preserve"><value>Personnes ayant accès</value></data>
   <data name="Share.Owner" xml:space="preserve"><value>Propriétaire</value></data>

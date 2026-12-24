@@ -2,15 +2,6 @@
 @inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
 
 <section class="dash-welcome" aria-labelledby="welcome-heading">
-    <svg class="dash-welcome-icon" viewBox="0 0 64 64" aria-hidden="true">
-        <g fill="currentColor">
-            <path d="M5 57l4-13q5 5 12 7L8 59q-4 2-3-2zm6-18 3-10q8 11 22 14l-10 6q-9-2-15-10zm5-15 2-5q2-5 7-1l21 18q3 3-1 5l-4 1q-17-4-25-18z" />
-            <path d="m43 5 4-2 2 5-4 2zm9 19 4-3 3 4-4 3zM28 6l3-3 3 3-3 4z" />
-            <circle cx="56" cy="12" r="2" />
-        </g>
-        <path d="M30 19q5-2 3-6t4-7m0 20q4-8 9-6t9-5m-11 17q4-4 9-1"
-              fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" />
-    </svg>
     <h1 id="welcome-heading">
         <span>
             @if (string.IsNullOrWhiteSpace(Model.FirstName))

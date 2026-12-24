@@ -6,6 +6,8 @@ let orderItems = [...dashboard.querySelectorAll('[data-order]')];
 const form = dashboard.querySelector('#preferences');
 const choose = dashboard.querySelector('#choose');
 const customize = dashboard.querySelector('#customize');
+const chooseModal = choose && bootstrap.Modal.getOrCreateInstance(choose);
+const customizeModal = customize && bootstrap.Modal.getOrCreateInstance(customize);
 const palette = ['#22b88e', '#608fed', '#efa244', '#aa83e7', '#df7171', '#39b4c6', '#d671ae', '#9ca84b'];
 const categories = new Map();
 const scenarioDisclosures = new WeakMap();
@@ -76,16 +78,28 @@ scenarios.forEach(card => {
         expanded => setScenarioExpanded(card, expanded)));
 });
 
+form?.querySelectorAll('.dash-order details').forEach(details => {
+    const summary = details.querySelector('summary');
+    const content = details.querySelector('.dash-preferences-content');
+    if (!content) return;
+    installAnimatedDisclosure(summary, content,
+        () => details.open,
+        expanded => { details.open = expanded; });
+});
+
 dashboard.querySelectorAll('[data-open]').forEach(button => {
     button.addEventListener('click', () => {
         if (button.dataset.open === 'customize') prepareForm();
-        dashboard.querySelector('#' + button.dataset.open).showModal();
+        (button.dataset.open === 'customize' ? customizeModal : chooseModal).show();
     });
 });
 
 dashboard.querySelectorAll('[data-dismiss]').forEach(button => {
-    button.addEventListener('click', () => button.closest('dialog').close());
+    button.addEventListener('click', () => bootstrap.Modal.getInstance(button.closest('.modal')).hide());
 });
+
+// Keep Bootstrap modals outside the mobile content stacking context.
+dashboard.querySelectorAll('.modal').forEach(modal => document.body.append(modal));
 
 form?.querySelectorAll('[data-move]').forEach(button => {
     button.addEventListener('click', () => {
@@ -109,7 +123,7 @@ form?.addEventListener('reset', event => {
     updateArrows();
 });
 
-customize?.addEventListener('cancel', event => {
+customize?.addEventListener('hide.bs.modal', event => {
     if (form.inert) event.preventDefault();
 });
 
@@ -133,7 +147,8 @@ form?.addEventListener('submit', async event => {
         const { data } = await axios.post(form.action, cards, { headers: { 'XSRF-TOKEN': token } });
         if (!cards.every(card => data[card.budgetId])) throw new Error('Missing dashboard versions.');
         applyPreferences(items, data);
-        customize.close();
+        form.inert = false;
+        customizeModal.hide();
     } catch (error) {
         alert.textContent = error.response?.status === 409 ? form.dataset.conflict : form.dataset.error;
         alert.hidden = false;
@@ -146,11 +161,11 @@ form?.addEventListener('submit', async event => {
 // Let users follow several budgets before reloading the server-rendered figures.
 let changed = false;
 function refreshWhenReady() {
-    if (changed && !choose?.open && !document.querySelector('[data-follow-budget]:disabled'))
+    if (changed && !choose?.classList.contains('show') && !document.querySelector('[data-follow-budget]:disabled'))
         window.location.reload();
 }
 document.addEventListener('budget-follow-changed', () => {
     changed = true;
 });
 document.addEventListener('budget-follow-finished', refreshWhenReady);
-choose?.addEventListener('close', refreshWhenReady);
+choose?.addEventListener('hidden.bs.modal', refreshWhenReady);

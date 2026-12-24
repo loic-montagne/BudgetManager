@@ -95,10 +95,11 @@
                 </article>
             }
         </div>
-        <dialog id="customize" aria-labelledby="customize-heading">
+        <div class="dashboard modal fade" id="customize" tabindex="-1" aria-labelledby="customize-heading" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
             <form id="preferences" asp-action="UpdateDashboardPreferences" method="post"
                   data-error="@Localizer["SaveError"]" data-conflict="@Localizer["Conflict"]">
-                <h2 id="customize-heading">@Localizer["Customize"]</h2>
+                <div class="modal-header primary"><h2 class="modal-title" id="customize-heading">@Localizer["Customize"]</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@Localizer["Cancel"]"></button></div>
+                <div class="modal-body">
                 <h3>@Localizer["Order"]</h3>
                 <ol class="dash-order">
                     @foreach (var card in Model.Budgets)
@@ -109,12 +110,15 @@
                         <li data-order="@budget.Id" data-default-order="@card.DefaultOrder" data-version="@version">
                             <details>
                                 <summary>
-                                    <span>@budget.Name</span>
-                                    <small>
-                                        @Localizer["Widgets"] <span data-count></span>
-                                        · <span data-state data-opened="@Localizer["Opened"]" data-closed="@Localizer["Closed"]"></span>
-                                    </small>
+                                    <i class="budget-card-chevron fa-solid fa-chevron-right" aria-hidden="true"></i>
+                                    <span class="dash-order-label">@budget.Name
+                                        <small>
+                                            @Localizer["Widgets"] <span data-count></span>
+                                            · <span data-state data-opened="@Localizer["Opened"]" data-closed="@Localizer["Closed"]"></span>
+                                        </small>
+                                    </span>
                                 </summary>
+                                <div class="dash-preferences-content">
                                 <label><input type="checkbox" name="fold" class="form-check-input" checked="@settings.IsCollapsed" />@Localizer["Fold"]</label>
                                 <fieldset>
                                     <legend>@Localizer["Widgets"]</legend>
@@ -127,7 +131,7 @@
                                             @Localizer[widget.ToString()]
                                         </label>
                                     }
-                                </fieldset>
+                                </fieldset></div>
                             </details>
                             <button type="button" data-move="-1" aria-label="@Localizer["Up"] · @budget.Name"><i class="fa-solid fa-arrow-up"></i></button>
                             <button type="button" data-move="1" aria-label="@Localizer["Down"] · @budget.Name"><i class="fa-solid fa-arrow-down"></i></button>
@@ -135,18 +139,18 @@
                     }
                 </ol>
                 <p class="text-danger" role="alert" tabindex="-1" hidden></p>
-                <div class="dash-buttons">
+                </div><div class="modal-footer dash-buttons">
                     <button type="reset" class="btn btn-sm btn-outline-secondary">@Localizer["Reset"]</button>
                     <button type="button" class="btn btn-sm btn-secondary" data-dismiss>@Localizer["Cancel"]</button>
                     <button type="submit" class="btn btn-sm btn-primary">@Localizer["Save"]</button>
                 </div>
             </form>
-        </dialog>
+        </div></div></div>
     }
     @if (Model.Choices.Count > 0)
     {
-        <dialog id="choose" aria-labelledby="choose-heading">
-            <h2 id="choose-heading">@Localizer["Manage"]</h2>
+        <div class="dashboard modal fade" id="choose" tabindex="-1" aria-labelledby="choose-heading" aria-hidden="true"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+            <div class="modal-header primary"><h2 class="modal-title" id="choose-heading">@Localizer["Manage"]</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="@Localizer["Done"]"></button></div><div class="modal-body">
             <p class="dash-note">@Localizer["FollowHint"]</p>
             @foreach (var budget in Model.Choices)
             {
@@ -156,7 +160,7 @@
                 </div>
             }
             <p role="alert" hidden></p>
-            <div class="dash-buttons"><button data-dismiss class="btn btn-primary btn-sm">@Localizer["Done"]</button></div>
-        </dialog>
+            </div><div class="modal-footer dash-buttons"><button data-dismiss class="btn btn-primary btn-sm">@Localizer["Done"]</button></div>
+        </div></div></div>
     }
 </div>

@@ -9,7 +9,7 @@
   <data name="Transfer.Back" xml:space="preserve"><value>Retour</value></data>
   <data name="Transfer.ConfirmIntro" xml:space="preserve"><value>Vous allez transférer la propriété du budget à :</value></data>
   <data name="Transfer.ConfirmRights" xml:space="preserve"><value>Cette personne deviendra l’unique propriétaire et pourra notamment supprimer le budget ou modifier vos permissions.</value></data>
-  <data name="Transfer.Email" xml:space="preserve"><value>Adresse e-mail</value></data>
+  <data name="Transfer.Email" xml:space="preserve"><value>Adresse mail</value></data>
   <data name="Transfer.Find" xml:space="preserve"><value>Rechercher</value></data>
   <data name="Transfer.LookupError" xml:space="preserve"><value>Aucun autre utilisateur confirmé ne correspond à cette adresse.</value></data>
   <data name="Transfer.SelectionRequired" xml:space="preserve"><value>Sélectionnez un nouveau propriétaire avant de continuer.</value></data>
