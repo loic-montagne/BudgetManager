@@ -277,7 +277,15 @@ Lorsqu'une évolution rend une documentation obsolète, identifier les documents
 
 Ne pas réorganiser la documentation sans accord de l'utilisateur.
 
-Mettre à jour simultanément les deux versions de chaque page publique (`docs/en` et `docs/fr`, `README.md` et `README.fr.md` à la racine et dans `tests/BudgetManager.Web.JsTests`). Conserver le sélecteur de langue réciproque et vérifier les liens et ancres dans chaque langue. `AGENTS.md` et les documents de `docs/development` restent en français.
+Mettre à jour simultanément les deux versions de chaque page publique :
+
+- `docs/en` et `docs/fr` ;
+- `README.md` et `README.fr.md` à la racine et dans `tests/BudgetManager.Web.JsTests` ;
+- `CHANGELOG.md` et `CHANGELOG.fr.md` à la racine.
+
+Pour chaque version, conserver le même numéro, la même date et les mêmes changements dans les deux journaux. Présenter les versions de la plus récente à la plus ancienne et regrouper les changements par rubrique.
+
+Conserver le sélecteur de langue réciproque et vérifier les liens et ancres dans chaque langue. `AGENTS.md` et les documents de `docs/development` restent en français.
 
 ## 13. Sécurité
 

@@ -1,4 +1,6 @@
 <Project>
+  <Import Project="../../Directory.Build.props" />
+
   <PropertyGroup Condition="'$(InfrastructureMutationTests)' == 'true'">
     <!-- Isolate instrumented assemblies and NuGet assets from the standard test run. -->
     <BaseOutputPath>bin/mutation/</BaseOutputPath>
