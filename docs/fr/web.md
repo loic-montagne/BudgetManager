@@ -169,7 +169,11 @@ Les tests du contrôleur couvrent l'accès autorisé et refusé aux endpoints ai
 
 Chaque budget suivi dispose de sa propre carte. Le nom ouvre le budget et le chevron replie ou déplie les graphiques avec une animation, en laissant toujours les totaux visibles. **Choisir mes budgets** permet de modifier le suivi avec les étoiles. Chaque choix est enregistré sur le serveur pour l’utilisateur connecté, y compris pour un budget verrouillé ou partagé en lecture seule.
 
-**Personnaliser** permet de choisir les widgets communs, de déplacer les budgets avec les flèches et de les replier par défaut. Valider avec **Enregistrer**. Pour restaurer la disposition initiale, choisir **Réinitialiser** puis **Enregistrer**. Ces préférences restent dans le navigateur, séparément pour chaque utilisateur.
+Dans **Personnaliser**, les flèches déplacent les cartes sans changer l’ordre du menu latéral. Déplier le nom d’un budget pour choisir ses widgets et activer **Replier par défaut** si nécessaire. Décocher tous les widgets laisse les totaux et les informations du budget accessibles. Le chevron de la carte ne change son état que sur la page en cours.
+
+**Enregistrer** applique tous les réglages ensemble. Ils sont propres à l’utilisateur connecté et se retrouvent sur ses autres appareils au prochain chargement. **Annuler** abandonne les changements. Si une autre session a modifié la sélection ou la disposition entre-temps, recharger la page avant de recommencer.
+
+**Réinitialiser** puis **Enregistrer** rétablit l’ordre alphabétique, les cartes ouvertes et les deux widgets par défaut. Les budgets sans position enregistrée apparaissent en fin de liste, par ordre alphabétique. Arrêter de suivre un budget efface sa position mais conserve ses widgets et son repli pour une reprise du suivi. La suppression de l’accès efface tous ces réglages. Les anciens réglages enregistrés dans le navigateur ne sont pas importés.
 
 - **Équilibre du budget** et **Répartition des dépenses** sont visibles par défaut. Le solde reprend les entrées moins les dépenses, selon le type choisi à la saisie. Les transferts ont un effet nul sur le solde. Sans entrée, aucun pourcentage du solde n’est affiché.
 - **Répartition des entrées** présente les montants et les parts par catégorie. **Principales dépenses** classe les cinq dépenses les plus élevées. Les deux widgets de dépenses excluent les versements vers un compte d’épargne, même si le budget les comptabilise en dépenses.

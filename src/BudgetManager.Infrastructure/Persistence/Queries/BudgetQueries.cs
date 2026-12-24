@@ -15,6 +15,15 @@ namespace BudgetManager.Infrastructure.Persistence.Queries;
 
 internal sealed class BudgetQueries(ApplicationDbContext context, ILogger<BudgetQueries> logger) : IBudgetQueries
 {
+    public async Task<IReadOnlyList<DashboardPreferencesDto>> GetDashboardPreferencesAsync(Guid currentUserId, CancellationToken cancellationToken)
+    {
+        return await context.Set<DashboardBudgetPreferences>().AsNoTracking()
+            .Where(x => x.UserId == currentUserId && x.Access.IsFollowed &&
+                (x.Access.IsOwner || (EF.Property<Permission>(x.Access, BudgetAccess.PermissionsPropertyName) & Permission.View) == Permission.View))
+            .Select(x => new DashboardPreferencesDto(x.BudgetId, x.DisplayOrder, x.VisibleWidgets, x.IsCollapsed, x.RowVersion))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<IReadOnlyList<ForecastItem>> GetFollowedTransactionsAsync(Guid currentUserId, CancellationToken cancellationToken)
     {
         return await context.Set<Transaction>().AsNoTracking()

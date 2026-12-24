@@ -1,6 +1,7 @@
 using BudgetManager.Application.Abstractions.Persistence;
 using BudgetManager.Application.Features.Budget.Dashboard;
 using BudgetManager.Application.Features.Budget.GetAll;
+using BudgetManager.Application.Features.Budget.UpdateDashboardPreferences;
 using BudgetManager.Domain.Enums;
 using NSubstitute;
 using Xunit;
@@ -99,13 +100,76 @@ public sealed class DashboardTests
             .Handle(new GetDashboardQuery(), token);
 
         Assert.Equal(2, result.Budgets.Count);
-        Assert.Equal(-21, result.Budgets[0].Balance);
-        Assert.Equal(21, Assert.Single(result.Budgets[0].Spending).Amount);
-        Assert.Equal([6m, 5m, 4m, 3m, 2m], result.Budgets[0].LargestExpenses.Select(x => x.Amount));
-        Assert.Equal(0, result.Budgets[1].Count);
-        Assert.Equal(0, result.Budgets[1].Balance);
-        Assert.Equal(id, result.UserId);
+        Assert.Equal(-21, result.Budgets[0].Summary.Balance);
+        Assert.Equal(21, Assert.Single(result.Budgets[0].Summary.Spending).Amount);
+        Assert.Equal([6m, 5m, 4m, 3m, 2m], result.Budgets[0].Summary.LargestExpenses.Select(x => x.Amount));
+        Assert.Equal(0, result.Budgets[1].Summary.Count);
+        Assert.Equal(0, result.Budgets[1].Summary.Balance);
+        Assert.All(result.Budgets, card =>
+        {
+            Assert.Equal(DashboardWidget.Default, card.Preferences.VisibleWidgets);
+            Assert.False(card.Preferences.IsCollapsed);
+            Assert.Null(card.Preferences.RowVersion);
+        });
         Assert.Equal(3, result.Choices.Count);
+    }
+
+    [Fact]
+    public async Task Dashboard_PutsUnrankedCardsLastAndKeepsAlphabeticalOrderForReset()
+    {
+        var queries = Substitute.For<IBudgetQueries>();
+        var id = Guid.NewGuid();
+        var token = TestContext.Current.CancellationToken;
+        var last = new BudgetDto(Guid.NewGuid(), "Z", true, true);
+        var middle = new BudgetDto(Guid.NewGuid(), "Y", false, true);
+        queries.GetAllAsync(id, Permission.View, token).Returns(new[] { _budget, middle, last });
+        queries.GetFollowedTransactionsAsync(id, token).Returns(Array.Empty<ForecastItem>());
+        queries.GetDashboardPreferencesAsync(id, token).Returns(new DashboardPreferencesDto[]
+        {
+            new(last.Id, 0, DashboardWidget.Savings, true, new byte[8]),
+            new(_budget.Id, null, DashboardWidget.None, false, new byte[8])
+        });
+
+        var result = await new GetDashboardQueryHandler(queries, new TestCurrentUser(true, id))
+            .Handle(new GetDashboardQuery(), token);
+
+        Assert.Equal([last.Id, _budget.Id, middle.Id], result.Budgets.Select(x => x.Summary.Budget.Id));
+        Assert.Equal([2, 0, 1], result.Budgets.Select(x => x.DefaultOrder));
+        Assert.True(result.Budgets[0].Preferences.IsCollapsed);
+        Assert.Equal(DashboardWidget.Savings, result.Budgets[0].Preferences.VisibleWidgets);
+        Assert.Equal(DashboardWidget.None, result.Budgets[1].Preferences.VisibleWidgets);
+        Assert.Equal(DashboardWidget.Default, result.Budgets[2].Preferences.VisibleWidgets);
+    }
+
+    [Fact]
+    public async Task Save_PassesOnlyTheCurrentUsersIdentityAndOrderedSettings()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var id = Guid.NewGuid();
+        var repository = Substitute.For<IDashboardPreferencesRepository>();
+        var command = new UpdateDashboardPreferencesCommand([new(_budget.Id, DashboardWidget.Default, false, null)]);
+        var handler = new UpdateDashboardPreferencesCommandHandler(repository, new TestCurrentUser(true, id));
+
+        await handler.Handle(command, token);
+
+        await repository.Received(1).SaveAsync(id, command.Cards, token);
+    }
+
+    [Fact]
+    public void Settings_RequireDistinctCardsKnownWidgetsAndValidVersions()
+    {
+        var validator = new UpdateDashboardPreferencesCommandValidator();
+        DashboardCardSettings card = new(_budget.Id, DashboardWidget.None, true, null);
+        bool Valid(params DashboardCardSettings[] cards) =>
+            validator.Validate(new UpdateDashboardPreferencesCommand(cards)).IsValid;
+
+        Assert.True(Valid(card, new(Guid.NewGuid(), DashboardWidget.All, false, new byte[8])));
+        Assert.False(Valid());
+        Assert.False(Valid(card, null!));
+        Assert.False(Valid(card, card));
+        Assert.False(Valid(card with { BudgetId = Guid.Empty }));
+        Assert.False(Valid(card with { VisibleWidgets = (DashboardWidget)32 }));
+        Assert.False(Valid(card with { RowVersion = new byte[7] }));
     }
 
     [Fact]
@@ -115,6 +179,7 @@ public sealed class DashboardTests
         var handler = new GetDashboardQueryHandler(queries, new TestCurrentUser(true, Guid.NewGuid()));
         var dashboard = await handler.Handle(new GetDashboardQuery(), TestContext.Current.CancellationToken);
         Assert.Empty(dashboard.Budgets);
+        await queries.DidNotReceiveWithAnyArgs().GetDashboardPreferencesAsync(default, TestContext.Current.CancellationToken);
         await queries.DidNotReceiveWithAnyArgs().GetFollowedTransactionsAsync(default, TestContext.Current.CancellationToken);
     }
 }

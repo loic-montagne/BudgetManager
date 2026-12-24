@@ -292,7 +292,8 @@ Les actions sur les transactions sont détaillées dans la section suivante. Le 
 ### 9.13. Accueil
 
 - [x] Cartes indépendantes pour les budgets suivis, totaux visibles en mode replié et accès direct au budget.
-- [x] Choix des budgets, ordre, repli par défaut et sélection commune des cinq widgets.
+- [x] Choix des budgets et personnalisation indépendante de chaque carte (position, repli par défaut, sélection parmi cinq widgets). Le chevron ne modifie pas les préférences.
+- [x] Enregistrement explicite et atomique par utilisateur en base avec contrôle des versions. La migration `AddDashboardBudgetPreferences` ne reprend pas les anciens réglages locaux.
 - [x] États sans budget, sans suivi, sans transaction et sans mouvement d’épargne.
 - [x] Les [règles d’affichage et de calcul](../fr/web.md#accueil) sont documentées en français et en anglais.
 

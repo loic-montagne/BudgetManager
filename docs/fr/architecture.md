@@ -164,7 +164,7 @@ Pendant toute la durée d'un cas d'utilisation, une même entité n'est chargée
 
 Les repositories sont utilisés uniquement pour les commandes.
 
-Ils manipulent les agrégats du domaine.
+Ils manipulent les agrégats du domaine ou enregistrent les préférences personnelles, comme le suivi et la disposition de l’accueil.
 
 Les méthodes `GetTrackedByIdAsync()` retournent toujours un agrégat complet.
 

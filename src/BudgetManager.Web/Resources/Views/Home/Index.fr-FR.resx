@@ -66,7 +66,7 @@
   <data name="Income" xml:space="preserve"><value>Entrées</value></data>
   <data name="Balance" xml:space="preserve"><value>Solde</value></data>
   <data name="NoItems" xml:space="preserve"><value>Ajoutez des transactions à ce budget pour afficher ses graphiques.</value></data>
-  <data name="Widgets" xml:space="preserve"><value>Widgets communs à tous les budgets</value></data>
+  <data name="Widgets" xml:space="preserve"><value>Widgets visibles</value></data>
   <data name="Spending" xml:space="preserve"><value>Répartition des dépenses</value></data>
   <data name="Equilibrium" xml:space="preserve"><value>Équilibre du budget</value></data>
   <data name="Sources" xml:space="preserve"><value>Répartition des entrées</value></data>
@@ -75,14 +75,16 @@
   <data name="Order" xml:space="preserve"><value>Ordre des budgets</value></data>
   <data name="Up" xml:space="preserve"><value>Monter</value></data>
   <data name="Down" xml:space="preserve"><value>Descendre</value></data>
-  <data name="Fold" xml:space="preserve"><value>Replier les budgets par défaut</value></data>
+  <data name="Fold" xml:space="preserve"><value>Replier par défaut</value></data>
   <data name="Reset" xml:space="preserve"><value>Réinitialiser</value></data>
   <data name="Save" xml:space="preserve"><value>Enregistrer</value></data>
   <data name="Cancel" xml:space="preserve"><value>Annuler</value></data>
   <data name="Done" xml:space="preserve"><value>Terminer</value></data>
   <data name="FollowHint" xml:space="preserve"><value>Cliquez sur une étoile pour activer ou retirer le suivi. Chaque choix est enregistré immédiatement.</value></data>
-  <data name="Local" xml:space="preserve"><value>Ces préférences sont enregistrées dans ce navigateur.</value></data>
-  <data name="StorageError" xml:space="preserve"><value>Impossible d’enregistrer les préférences dans ce navigateur.</value></data>
+  <data name="Opened" xml:space="preserve"><value>Ouvert</value></data>
+  <data name="Closed" xml:space="preserve"><value>Replié</value></data>
+  <data name="SaveError" xml:space="preserve"><value>Impossible d’enregistrer les préférences. Réessayez.</value></data>
+  <data name="Conflict" xml:space="preserve"><value>Votre sélection de budgets ou vos préférences ont changé. Rechargez la page avant de réessayer.</value></data>
   <data name="Transaction" xml:space="preserve"><value>transaction</value></data>
   <data name="Transactions" xml:space="preserve"><value>transactions</value></data>
   <data name="Updated" xml:space="preserve"><value>Modifié le {0}</value></data>

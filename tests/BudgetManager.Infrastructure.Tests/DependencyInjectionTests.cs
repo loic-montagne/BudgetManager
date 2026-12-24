@@ -146,6 +146,9 @@ public sealed class DependencyInjectionTests
         Assert.IsType<BudgetCategoryRepository>(
             scope.ServiceProvider.GetRequiredService<IBudgetCategoryRepository>());
 
+        Assert.IsType<DashboardPreferencesRepository>(
+            scope.ServiceProvider.GetRequiredService<IDashboardPreferencesRepository>());
+
         Assert.IsType<TransactionRepository>(
             scope.ServiceProvider.GetRequiredService<ITransactionRepository>());
 

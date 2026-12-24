@@ -1,29 +1,32 @@
 @using System.Globalization
-@model BudgetManager.Application.Features.Budget.Dashboard.BudgetSummary
+@using BudgetManager.Application.Features.Budget.Dashboard
+@model DashboardCardDto
 @inject Microsoft.AspNetCore.Mvc.Localization.IViewLocalizer Localizer
 @{
+    var summary = Model.Summary;
+    bool Hidden(DashboardWidget widget) => !Model.Preferences.VisibleWidgets.HasFlag(widget);
     var currency = (NumberFormatInfo)CultureInfo.CurrentCulture.NumberFormat.Clone();
     currency.CurrencySymbol = "€";
     string Money(decimal amount) => amount.ToString("C", currency);
     string Signed(decimal amount) => (amount > 0 ? "+" : "") + Money(amount);
     string Number(decimal value) => value.ToString("0.####", CultureInfo.InvariantCulture);
     string Percent(decimal amount, decimal total) => (amount / total).ToString("P1");
-    var scale = Math.Max(Model.Incomes, Model.Expenses);
+    var scale = Math.Max(summary.Incomes, summary.Expenses);
     var bars = new[] {
-        ("Income", Model.Incomes, "income"),
-        ("Expenses", Model.Expenses, "expense"),
-        ("Balance", Model.Balance, Model.Balance < 0 ? "expense" : "net")
+        ("Income", summary.Incomes, "income"),
+        ("Expenses", summary.Expenses, "expense"),
+        ("Balance", summary.Balance, summary.Balance < 0 ? "expense" : "net")
     };
 }
 <div class="dash-widgets">
-    @foreach (var key in new[] { "Spending", "Sources" })
+    @foreach (var key in new[] { DashboardWidget.Spending, DashboardWidget.Sources })
     {
-        var spending = key == "Spending";
-        var parts = spending ? Model.Spending : Model.IncomeSources;
+        var spending = key == DashboardWidget.Spending;
+        var parts = spending ? summary.Spending : summary.IncomeSources;
         var total = parts.Sum(x => x.Amount);
         decimal offset = 0;
-        <section data-widget="@key" hidden="@(!spending)">
-            <h3>@Localizer[key]</h3>
+        <section data-widget="@key" hidden="@Hidden(key)">
+            <h3>@Localizer[key.ToString()]</h3>
             @if (total == 0)
             {
                 <p class="dash-note">@Localizer[spending ? "NoExpenses" : "NoIncome"]</p>
@@ -54,13 +57,13 @@
                     </ul>
                 </div>
             }
-            @if (spending && total != Model.Expenses)
+            @if (spending && total != summary.Expenses)
             {
                 <p class="dash-note">@Localizer["Excluded"]</p>
             }
         </section>
     }
-    <section data-widget="Equilibrium">
+    <section data-widget="Equilibrium" hidden="@Hidden(DashboardWidget.Equilibrium)">
         <h3>@Localizer["Equilibrium"]</h3>
         @foreach (var (label, amount, tone) in bars)
         {
@@ -71,53 +74,53 @@
             </div>
         }
         <p class="dash-note">
-            @if (Model.Incomes == 0)
+            @if (summary.Incomes == 0)
             {
                 @Localizer["WithoutIncome"]
             }
-            else if (Model.Balance == 0)
+            else if (summary.Balance == 0)
             {
                 @Localizer["Equal"]
             }
             else
             {
-                @Localizer[Model.Balance > 0 ? "Positive" : "Negative", Percent(Math.Abs(Model.Balance), Model.Incomes)]
+                @Localizer[summary.Balance > 0 ? "Positive" : "Negative", Percent(Math.Abs(summary.Balance), summary.Incomes)]
             }
         </p>
     </section>
-    <section data-widget="Largest" hidden>
+    <section data-widget="Largest" hidden="@Hidden(DashboardWidget.Largest)">
         <h3>@Localizer["Largest"]</h3>
-        @if (Model.LargestExpenses.Count == 0)
+        @if (summary.LargestExpenses.Count == 0)
         {
             <p class="dash-note">@Localizer["NoExpenses"]</p>
         }
         <ol class="dash-ranking">
-            @foreach (var item in Model.LargestExpenses)
+            @foreach (var item in summary.LargestExpenses)
             {
                 <li><span>@item.Name<small>@item.Category</small></span><strong>@Money(item.Amount)</strong></li>
             }
         </ol>
-        @if (Model.Spending.Sum(x => x.Amount) != Model.Expenses)
+        @if (summary.Spending.Sum(x => x.Amount) != summary.Expenses)
         {
             <p class="dash-note">@Localizer["Excluded"]</p>
         }
     </section>
-    <section data-widget="Savings" hidden>
+    <section data-widget="Savings" hidden="@Hidden(DashboardWidget.Savings)">
         <h3>@Localizer["Savings"]</h3>
-        @if (Model.Savings.Count == 0)
+        @if (summary.Savings.Count == 0)
         {
             <p class="dash-note">@Localizer["NoSavings"]</p>
         }
         else
         {
             <dl class="dash-totals">
-                <div><dt>@Localizer["Deposits"]</dt><dd>@Money(Model.Deposits)</dd></div>
-                <div><dt>@Localizer["Withdrawals"]</dt><dd>@Money(Model.Withdrawals)</dd></div>
-                <div><dt>@Localizer["Net"]</dt><dd>@Signed(Model.NetSavings)</dd></div>
+                <div><dt>@Localizer["Deposits"]</dt><dd>@Money(summary.Deposits)</dd></div>
+                <div><dt>@Localizer["Withdrawals"]</dt><dd>@Money(summary.Withdrawals)</dd></div>
+                <div><dt>@Localizer["Net"]</dt><dd>@Signed(summary.NetSavings)</dd></div>
             </dl>
             <h4>@Localizer["AccountChanges"]</h4>
-            var maximum = Model.Savings.Max(x => Math.Abs(x.Amount));
-            @foreach (var account in Model.Savings)
+            var maximum = summary.Savings.Max(x => Math.Abs(x.Amount));
+            @foreach (var account in summary.Savings)
             {
                 var width = maximum == 0 ? 0 : 100 * Math.Abs(account.Amount) / maximum;
                 <div class="dash-bar @(account.Amount < 0 ? "expense" : "income")">

@@ -1,6 +1,7 @@
 using BudgetManager.Application.Abstractions.Authentication;
 using BudgetManager.Application.Exceptions;
 using BudgetManager.Application.Features.Budget.Dashboard;
+using BudgetManager.Application.Features.Budget.UpdateDashboardPreferences;
 using BudgetManager.Web.Controllers;
 using BudgetManager.Web.Models.Common;
 using Microsoft.AspNetCore.Diagnostics;
@@ -29,9 +30,50 @@ public sealed class HomeControllerTests
     public async Task Index_ReturnsTheCurrentDashboard()
     {
         var sender = Substitute.For<MediatR.ISender>();
-        var dashboard = new DashboardDto(Guid.NewGuid(), [], []);
+        var dashboard = new DashboardDto([], []);
         sender.Send(Arg.Any<GetDashboardQuery>(), Arg.Any<CancellationToken>()).Returns(dashboard);
         Assert.Same(dashboard, Assert.IsType<ViewResult>(await Create().Index(sender)).Model);
+    }
+
+    [Fact]
+    public async Task UpdateDashboardPreferences_ReturnsTheNewVersions()
+    {
+        var sender = Substitute.For<MediatR.ISender>();
+        var controller = Create();
+        DashboardCardSettings[] cards = [new(Guid.NewGuid(), DashboardWidget.Savings, true, null)];
+        var versions = new Dictionary<Guid, byte[]> { [cards[0].BudgetId] = new byte[8] };
+        sender.Send(Arg.Is<UpdateDashboardPreferencesCommand>(x => x.Cards == cards), controller.HttpContext.RequestAborted)
+            .Returns(versions);
+
+        var result = await controller.UpdateDashboardPreferences(cards, sender);
+
+        Assert.Same(versions, Assert.IsType<JsonResult>(result).Value);
+    }
+
+    [Fact]
+    public async Task UpdateDashboardPreferences_RejectsInvalidJsonBeforeDispatch()
+    {
+        var controller = Create();
+        var sender = Substitute.For<MediatR.ISender>();
+        controller.ModelState.AddModelError("cards", "Invalid");
+
+        Assert.IsType<BadRequestResult>(await controller.UpdateDashboardPreferences([], sender));
+        Assert.Empty(sender.ReceivedCalls());
+    }
+
+    [Theory]
+    [InlineData(true, 409)]
+    [InlineData(false, 400)]
+    public async Task UpdateDashboardPreferences_ReportsConflictsAndInvalidSettings(bool conflict, int status)
+    {
+        var sender = Substitute.For<MediatR.ISender>();
+        Exception error = conflict ? new ConcurrencyException("Stale", new Exception()) : new BadRequestException("Invalid");
+        sender.Send(Arg.Any<UpdateDashboardPreferencesCommand>(), Arg.Any<CancellationToken>())
+            .Returns(Task.FromException<IReadOnlyDictionary<Guid, byte[]>>(error));
+
+        var result = await Create().UpdateDashboardPreferences([], sender);
+
+        Assert.Equal(status, Assert.IsAssignableFrom<StatusCodeResult>(result).StatusCode);
     }
 
     [Fact]

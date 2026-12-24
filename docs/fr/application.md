@@ -110,7 +110,9 @@ Les validators sont exécutés séquentiellement afin d'éviter les accès concu
 
 Les handlers utilisent les repositories uniquement pour les écritures.
 
-Les repositories retournent toujours des agrégats complets et suivis par Entity Framework.
+Pour modifier un agrégat, `GetTrackedByIdAsync()` retourne l’agrégat complet suivi par Entity Framework. Les commandes de suivi et de personnalisation de l’accueil écrivent les préférences personnelles sans charger le budget.
+
+`GetDashboardQuery` associe à chaque `BudgetSummary` les préférences de la carte et son rang alphabétique pour la réinitialisation. `UpdateDashboardPreferencesCommand` reçoit les cartes dans l’ordre choisi et utilise l’identité de l’utilisateur connecté. Le validator contrôle les identifiants, les doublons, les indicateurs de widgets et le format des versions.
 
 ---
 

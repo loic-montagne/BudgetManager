@@ -232,6 +232,7 @@ public static class DependencyInjection
         services.AddScoped<IBankRepository, BankRepository>();
         services.AddScoped<IBudgetCategoryRepository, BudgetCategoryRepository>();
         services.AddScoped<IBudgetRepository, BudgetRepository>();
+        services.AddScoped<IDashboardPreferencesRepository, DashboardPreferencesRepository>();
         services.AddScoped<ITransactionRepository, TransactionRepository>();
 
         // Seeders

@@ -55,7 +55,9 @@ Runs validators before the handler, one at a time to avoid concurrent access to 
 
 # Repositories
 
-Handlers use repositories only for writes. Repositories return complete aggregates tracked by Entity Framework.
+Handlers use repositories only for writes. For aggregate changes, `GetTrackedByIdAsync()` returns the complete aggregate tracked by Entity Framework. Following budgets and customizing the home page write personal settings without loading the budget.
+
+`GetDashboardQuery` pairs each `BudgetSummary` with its card settings and alphabetical position for reset. `UpdateDashboardPreferencesCommand` receives cards in the selected order and uses the signed-in user's identity. Its validator checks IDs, duplicates, widget flags and version format.
 
 # Query Services
 

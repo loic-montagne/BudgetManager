@@ -109,7 +109,11 @@ Controller tests cover allowed and denied access to these endpoints and recipien
 
 Each followed budget has a separate card. Select its name to open the budget or use the chevron to fold and unfold the charts with an animation while keeping totals visible. Use the stars under **Choose budgets** to update your selection. Each choice is saved on the server for the signed-in user, including for locked and read-only budgets.
 
-Use **Customize** to select common widgets, reorder budgets with the arrows and collapse cards by default. Select **Save** to apply changes or **Reset** then **Save** to restore the initial layout. These preferences are stored per user in the current browser.
+In **Customize**, use the arrows to reorder cards without changing the sidebar order. Expand a budget name to choose its widgets and optionally select **Collapse by default**. You can clear all widgets and still view totals and budget details. The chevron on the card only changes its state for the current page.
+
+**Save** applies all settings together. Each user gets their own layout across devices the next time they load the page. **Cancel** discards edits. If another session changes the selection or layout in the meantime, reload the page before trying again.
+
+Select **Reset** then **Save** to restore alphabetical order, expanded cards and the two default widgets. Budgets without a saved position appear last in alphabetical order. Unfollowing a budget clears its position but retains its widgets and collapse setting if you follow it again. Removing access deletes those settings. Previous browser preferences are not imported.
 
 - **Budget balance** and **Expense breakdown** are visible by default. The balance uses income minus expenses according to the transaction types entered. Transfers have no impact on the balance. With no income, the balance percentage is omitted.
 - **Income breakdown** shows amounts and percentages by category. **Largest expenses** lists the five largest expenses. Both expense widgets exclude deposits into savings accounts even when recorded as budget expenses.

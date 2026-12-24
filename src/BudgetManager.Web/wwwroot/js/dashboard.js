@@ -1,9 +1,8 @@
 import { installAnimatedDisclosure } from './card-disclosure.js';
 
 const dashboard = document.querySelector('[data-dashboard]');
-const storageKey = 'dashboard.v1.' + dashboard.dataset.dashboard;
 const scenarios = [...dashboard.querySelectorAll('[data-scenario]')];
-const orderItems = [...dashboard.querySelectorAll('[data-order]')];
+let orderItems = [...dashboard.querySelectorAll('[data-order]')];
 const form = dashboard.querySelector('#preferences');
 const choose = dashboard.querySelector('#choose');
 const customize = dashboard.querySelector('#customize');
@@ -20,25 +19,6 @@ dashboard.querySelectorAll('[data-category]').forEach(element => {
     element.style.setProperty('--slice', categories.get(id));
 });
 
-function readPreferences() {
-    try {
-        const value = JSON.parse(localStorage.getItem(storageKey));
-        if (Array.isArray(value?.widgets) && Array.isArray(value.order)) return value;
-    } catch {
-        // Browsers can deny storage access or contain stale preferences.
-    }
-    return { widgets: ['Spending', 'Equilibrium'], order: [], fold: false };
-}
-
-let preferences = readPreferences();
-
-function arrange(items, key, order) {
-    const position = new Map(order.map((id, index) => [id, index]));
-    const rank = item => position.get(item.dataset[key]) ?? order.length;
-    const sorted = [...items].sort((a, b) => rank(a) - rank(b));
-    sorted.forEach(item => item.parentNode.append(item));
-}
-
 function setScenarioExpanded(card, expanded) {
     const body = card.querySelector('.scenario-body');
     const button = card.querySelector('.scenario-toggle');
@@ -46,16 +26,28 @@ function setScenarioExpanded(card, expanded) {
     body.hidden = !expanded;
 }
 
-function applyPreferences(previous) {
-    arrange(scenarios, 'scenario', preferences.order);
-    scenarios.forEach(card => {
-        card.querySelectorAll('[data-widget]').forEach(widget => {
-            widget.hidden = !preferences.widgets.includes(widget.dataset.widget);
+function updateSummary(item) {
+    const state = item.querySelector('[data-state]');
+    state.textContent = item.querySelector('[name=fold]').checked ? state.dataset.closed : state.dataset.opened;
+    const widgets = item.querySelectorAll('[name=widgets]');
+    item.querySelector('[data-count]').textContent = item.querySelectorAll('[name=widgets]:checked').length + '/' + widgets.length;
+}
+
+function applyPreferences(items, versions) {
+    orderItems = items;
+    items.forEach(item => {
+        const card = scenarios.find(card => card.dataset.scenario === item.dataset.order);
+        card.parentNode.append(card);
+        item.dataset.version = versions[item.dataset.order];
+        const fold = item.querySelector('[name=fold]');
+        if (fold.checked !== fold.defaultChecked)
+            scenarioDisclosures.get(card).setExpanded(!fold.checked);
+
+        item.querySelectorAll('[name=widgets]').forEach(input => {
+            const widget = card.querySelector('[data-widget="' + input.value + '"]');
+            if (widget) widget.hidden = !input.checked;
         });
-        if (previous === undefined)
-            setScenarioExpanded(card, preferences.fold !== true);
-        else if (previous.fold !== preferences.fold)
-            scenarioDisclosures.get(card).setExpanded(preferences.fold !== true);
+        item.querySelectorAll('input').forEach(input => input.defaultChecked = input.checked);
     });
 }
 
@@ -67,15 +59,15 @@ function updateArrows() {
 }
 
 function prepareForm() {
-    form.querySelectorAll('[name=widgets]').forEach(input => {
-        input.checked = preferences.widgets.includes(input.value);
+    form.querySelector('[role=alert]').hidden = true;
+    orderItems.forEach(item => {
+        item.parentNode.append(item);
+        item.querySelectorAll('input').forEach(input => input.checked = input.defaultChecked);
+        updateSummary(item);
     });
-    form.elements.fold.checked = preferences.fold === true;
-    arrange(orderItems, 'order', preferences.order);
     updateArrows();
 }
 
-applyPreferences();
 scenarios.forEach(card => {
     const body = card.querySelector('.scenario-body');
     const button = card.querySelector('.scenario-toggle');
@@ -105,25 +97,49 @@ form?.querySelectorAll('[data-move]').forEach(button => {
     });
 });
 
-form?.addEventListener('reset', () => {
-    arrange(orderItems, 'order', []);
+form?.addEventListener('change', event => updateSummary(event.target.closest('[data-order]')));
+
+form?.addEventListener('reset', event => {
+    event.preventDefault();
+    [...orderItems].sort((a, b) => a.dataset.defaultOrder - b.dataset.defaultOrder).forEach(item => {
+        item.parentNode.append(item);
+        item.querySelectorAll('input').forEach(input => input.checked = input.dataset.default === 'true');
+        updateSummary(item);
+    });
     updateArrows();
 });
 
-form?.addEventListener('submit', event => {
+customize?.addEventListener('cancel', event => {
+    if (form.inert) event.preventDefault();
+});
+
+form?.addEventListener('submit', async event => {
     event.preventDefault();
-    const previous = preferences;
-    preferences = {
-        widgets: new FormData(form).getAll('widgets'),
-        order: [...form.querySelectorAll('[data-order]')].map(item => item.dataset.order),
-        fold: form.elements.fold.checked
-    };
-    customize.close();
-    applyPreferences(previous);
+    if (form.inert) return;
+
+    const items = [...form.querySelectorAll('[data-order]')];
+    const cards = items.map(item => ({
+        budgetId: item.dataset.order,
+        visibleWidgets: [...item.querySelectorAll('[name=widgets]:checked')]
+            .reduce((flags, input) => flags | Number(input.dataset.flag), 0),
+        isCollapsed: item.querySelector('[name=fold]').checked,
+        rowVersion: item.dataset.version || null
+    }));
+    const alert = form.querySelector('[role=alert]');
+    alert.hidden = true;
+    form.inert = true;
     try {
-        localStorage.setItem(storageKey, JSON.stringify(preferences));
-    } catch {
-        Toast.fire({ icon: 'error', title: dashboard.dataset.storageError });
+        const token = form.querySelector('[name=__RequestVerificationToken]').value;
+        const { data } = await axios.post(form.action, cards, { headers: { 'XSRF-TOKEN': token } });
+        if (!cards.every(card => data[card.budgetId])) throw new Error('Missing dashboard versions.');
+        applyPreferences(items, data);
+        customize.close();
+    } catch (error) {
+        alert.textContent = error.response?.status === 409 ? form.dataset.conflict : form.dataset.error;
+        alert.hidden = false;
+    } finally {
+        form.inert = false;
+        if (!alert.hidden) alert.focus();
     }
 });
 

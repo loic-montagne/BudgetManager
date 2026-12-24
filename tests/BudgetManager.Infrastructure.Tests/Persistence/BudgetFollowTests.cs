@@ -16,7 +16,7 @@ public sealed class BudgetFollowTests
     public async Task SetFollowedAsync_UpdatesOnlyTheCallersVisibleBudget(bool follow, int affectedRows)
     {
         var commands = new InterceptedQueries { AffectedRows = affectedRows };
-        await using var context = commands.CreateContext();
+        await using var context = commands.CreateContext(new InterceptedTransactions());
         var budgetId = Guid.NewGuid();
         var userId = Guid.NewGuid();
 
@@ -29,7 +29,63 @@ public sealed class BudgetFollowTests
         Assert.Contains("[IsFollowed]", command.Sql);
         Assert.Contains(budgetId, command.Parameters.Values);
         Assert.Contains(follow, command.Parameters.Values);
+        Assert.Matches(@"WHERE \[\w+\]\.\[BudgetId\] = @\w+ AND \[\w+\]\.\[UserId\] = @\w+ AND \(", command.Sql);
+        Assert.Contains("[Permissions] & 1 = 1", command.Sql);
         AssertVisibility(command, userId);
+    }
+
+    [Fact]
+    public async Task Unfollow_ClearsOnlyTheCallersPositionInTheSameTransaction()
+    {
+        var commands = new InterceptedQueries { AffectedRows = 1 };
+        var transactions = new InterceptedTransactions();
+        await using var context = commands.CreateContext(transactions);
+        var budgetId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+
+        Assert.True(await new BudgetRepository(context).SetFollowedAsync(
+            budgetId, userId, false, TestContext.Current.CancellationToken));
+
+        Assert.Equal(2, commands.Calls.Count);
+        Assert.All(commands.Calls, sql => Assert.True(sql.IsInTransaction));
+        var reset = commands.Calls[1];
+        Assert.Contains("DashboardBudgetPreferences", reset.Sql);
+        Assert.Contains("[DisplayOrder] = NULL", reset.Sql);
+        Assert.Matches(@"WHERE \[\w+\]\.\[UserId\] = @\w+ AND \[\w+\]\.\[BudgetId\] = @\w+ AND \[\w+\]\.\[DisplayOrder\] IS NOT NULL", reset.Sql);
+        Assert.DoesNotContain("VisibleWidgets", reset.Sql);
+        Assert.DoesNotContain("IsCollapsed", reset.Sql);
+        Assert.Contains(budgetId, reset.Parameters.Values);
+        Assert.Contains(userId, reset.Parameters.Values);
+        Assert.Equal(1, transactions.Commits);
+    }
+
+    [Fact]
+    public async Task DashboardPreferences_RequireVisibleFollowedAccessForReadingAndWriting()
+    {
+        var commands = new InterceptedQueries();
+        var transactions = new InterceptedTransactions();
+        await using var context = commands.CreateContext(transactions);
+        var userId = Guid.NewGuid();
+        var token = TestContext.Current.CancellationToken;
+        commands.AddRows(new DataTable());
+        commands.AddRows(new DataTable());
+
+        var queries = new BudgetQueries(context, NullLogger<BudgetQueries>.Instance);
+        Assert.Empty(await queries.GetDashboardPreferencesAsync(userId, token));
+        await Assert.ThrowsAsync<BudgetManager.Application.Exceptions.ConcurrencyException>(() =>
+            new DashboardPreferencesRepository(context).SaveAsync(userId, [new(Guid.NewGuid(), default, false, null)], token));
+
+        Assert.Equal(2, commands.Calls.Count);
+        Assert.All(commands.Calls, command =>
+        {
+            AssertVisibility(command, userId);
+            Assert.Matches(@"WHERE \[\w+\]\.\[UserId\] = @\w+ AND \[\w+\]\.\[IsFollowed\] = CAST\(1 AS bit\) AND \(", command.Sql);
+            Assert.Contains("[Permissions] & 1 = 1", command.Sql);
+            Assert.Contains("[RowVersion]", command.Sql);
+        });
+        Assert.True(commands.Calls[1].IsInTransaction);
+        Assert.Equal(IsolationLevel.Serializable, Assert.Single(transactions.Starts).IsolationLevel);
+        Assert.Equal(0, transactions.Commits);
     }
 
     [Fact]

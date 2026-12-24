@@ -11,11 +11,23 @@ internal sealed class BudgetRepository(ApplicationDbContext context)
 {
     public async Task<bool> SetFollowedAsync(Guid budgetId, Guid currentUserId, bool isFollowed, CancellationToken cancellationToken)
     {
+        await using var transaction = isFollowed ? null : await _context.Database.BeginTransactionAsync(cancellationToken);
         // Check visibility in the same statement so a revoked access cannot be recreated.
         var affected = await _context.Set<BudgetAccess>()
             .Where(access => access.BudgetId == budgetId && access.UserId == currentUserId &&
                 (access.IsOwner || (EF.Property<Permission>(access, BudgetAccess.PermissionsPropertyName) & Permission.View) == Permission.View))
             .ExecuteUpdateAsync(setters => setters.SetProperty(access => access.IsFollowed, isFollowed), cancellationToken);
+
+        if (transaction is not null)
+        {
+            // A re-followed card goes to the end, retaining its widgets and default disclosure.
+            if (affected == 1)
+                await _context.Set<DashboardBudgetPreferences>()
+                    .Where(x => x.UserId == currentUserId && x.BudgetId == budgetId && x.DisplayOrder != null)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(x => x.DisplayOrder, (int?)null), cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+        }
 
         return affected == 1;
     }

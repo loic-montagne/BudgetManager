@@ -279,11 +279,26 @@ public sealed class DashboardTests(SqlServerFixture fixture) : InfrastructureTes
         await Expect(first.Locator("[data-widget=Spending] h3"))
             .ToHaveTextAsync(culture == "fr-FR" ? "Répartition des dépenses" : "Expense breakdown");
         await page.Locator("[data-open=customize]").ClickAsync();
+        var settings = page.Locator($"[data-order='{budget.Id}']");
+        var otherSettings = page.Locator($"[data-order='{empty.Id}']");
+        await settings.Locator("summary").ClickAsync();
         foreach (var key in new[] { "Savings", "Sources", "Largest" })
-            await page.Locator($"#preferences input[value='{key}']").CheckAsync();
+            await settings.Locator($"input[value='{key}']").CheckAsync();
+        await otherSettings.Locator("summary").ClickAsync();
+        await otherSettings.Locator("[name=fold]").CheckAsync();
+        await otherSettings.Locator("[value=Spending]").UncheckAsync();
+        Assert.True(await page.Locator("#customize").EvaluateAsync<bool>("el => el.scrollWidth <= el.clientWidth + 1"));
         await page.Locator("[data-move='1']").First.ClickAsync();
         await page.Locator("#preferences [type=submit]").ClickAsync();
+        await Expect(page.Locator("#customize")).ToBeHiddenAsync();
+        await using var freshPage = await browser.NewPageAsync();
+        await freshPage.GotoAsync(page.Url);
+        await Expect(freshPage.Locator(".scenario").First).ToHaveAttributeAsync("data-scenario", empty.Id.ToString());
+        await Expect(freshPage.Locator(".scenario").First.Locator(".scenario-body")).ToBeHiddenAsync();
+        await Expect(freshPage.Locator(".scenario").Last.Locator("[data-widget]:visible")).ToHaveCountAsync(5);
         await page.ReloadAsync();
+        await Expect(otherSettings.Locator("[value=Spending]")).Not.ToBeCheckedAsync();
+        await Expect(cards.First.Locator(".scenario-toggle")).ToHaveAttributeAsync("aria-expanded", "false");
         await Expect(cards.First).ToHaveAttributeAsync("data-scenario", empty.Id.ToString());
         await Expect(first.Locator("[data-widget]:visible")).ToHaveCountAsync(5);
         await Expect(first.Locator("[data-widget=Savings]")).ToContainTextAsync("Livret");
@@ -308,6 +323,22 @@ public sealed class DashboardTests(SqlServerFixture fixture) : InfrastructureTes
         await Expect(toggle).ToHaveAttributeAsync("aria-expanded", "true");
         await Expect(first.Locator(".scenario-body")).ToBeVisibleAsync();
         await Expect(first.Locator(".scenario-body")).ToHaveCSSAsync("overflow", "hidden");
+        // Reset in another session, then check that the stale editor cannot overwrite it.
+        await freshPage.Locator("[data-open=customize]").ClickAsync();
+        await freshPage.Locator("#preferences [type=reset]").ClickAsync();
+        await freshPage.Locator("#preferences [type=submit]").ClickAsync();
+        await Expect(freshPage.Locator("#customize")).ToBeHiddenAsync();
+        await Expect(freshPage.Locator(".scenario").First).ToHaveAttributeAsync("data-scenario", budget.Id.ToString());
+        await Expect(freshPage.Locator(".scenario").First.Locator("[data-widget]:visible")).ToHaveCountAsync(2);
+        await page.Locator("[data-open=customize]").ClickAsync();
+        await page.Locator("#preferences [type=submit]").ClickAsync();
+        var conflict = page.Locator("#preferences [role=alert]");
+        await Expect(conflict).ToBeVisibleAsync();
+        await Expect(conflict).ToContainTextAsync(culture == "fr-FR" ? "Rechargez" : "Reload");
+        await page.Keyboard.PressAsync("Escape");
+        await page.ReloadAsync();
+        await Expect(first.Locator("[data-widget]:visible")).ToHaveCountAsync(2);
+        await Expect(cards.Last.Locator(".scenario-body")).ToBeVisibleAsync();
         await first.Locator(".budget-follow").ClickAsync();
         await Expect(cards).ToHaveCountAsync(1);
         Assert.Empty(errors);

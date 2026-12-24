@@ -12,6 +12,8 @@ namespace BudgetManager.Application.Abstractions.Persistence;
 /// </remarks>
 public interface IBudgetQueries
 {
+    Task<IReadOnlyList<DashboardPreferencesDto>> GetDashboardPreferencesAsync(Guid currentUserId, CancellationToken cancellationToken);
+
     /// <summary>Returns forecast lines for followed budgets the current user can still view.</summary>
     Task<IReadOnlyList<ForecastItem>> GetFollowedTransactionsAsync(Guid currentUserId, CancellationToken cancellationToken);
 

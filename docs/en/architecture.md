@@ -103,7 +103,7 @@ Each context loads entities tracked by Entity Framework. A given entity is loade
 
 # Repositories
 
-Only commands use repositories. Repositories work with domain aggregates. The `GetTrackedByIdAsync()` methods always return a complete aggregate when found.
+Only commands use repositories. Repositories work with domain aggregates or save personal settings such as followed budgets and the home page layout. The `GetTrackedByIdAsync()` methods always return a complete aggregate when found.
 
 ---
 

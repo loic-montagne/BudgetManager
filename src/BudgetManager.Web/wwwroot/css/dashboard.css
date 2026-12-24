@@ -212,7 +212,15 @@
 .dashboard dialog label { padding: .32rem 0; cursor: pointer; }
 .dashboard dialog input { margin: 0; flex: none; }
 .dash-order li, .dash-choice { padding: .45rem 0; border-bottom: var(--dash-line); }
-.dash-order span { flex: 1; }
+.dashboard .dash-order li { align-items: flex-start; gap: .3rem; }
+.dash-order details { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dash-order summary { cursor: pointer; font-weight: 500; padding: .25rem 0; }
+.dash-order summary small { display: block; margin-left: 1rem; }
+.dash-order details[open] summary { margin-bottom: .45rem; }
+.dashboard .dash-order fieldset { margin-top: .75rem; }
+.dashboard .dash-order legend { float: none; margin-bottom: .25rem; }
+.dashboard .dash-order label { font-size: .9rem; }
+.dashboard #preferences [role=alert] { font-size: .9rem; }
 .dashboard .dash-order { margin-bottom: .85rem; }
 .dash-buttons { justify-content: end; }
 .dash-buttons button[type=reset] { margin-right: auto; }

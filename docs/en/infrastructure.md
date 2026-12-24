@@ -20,7 +20,11 @@ Entity Framework Core handles entity mapping, aggregate tracking and optimistic 
 
 # Repositories
 
-Repositories implement the interfaces defined in `BudgetManager.Application`. They load the complete aggregates required by commands.
+Repositories implement the interfaces defined in `BudgetManager.Application`. Business commands load the complete aggregates they need. Following budgets and customizing the home page leave the budget version and audit fields unchanged.
+
+The `AddDashboardBudgetPreferences` migration creates the `DashboardBudgetPreferences` table. Its primary key `(UserId, BudgetId)` references `BudgetAccesses` with cascading deletes. Each row stores the position `DisplayOrder` (null after unfollowing), the `VisibleWidgets` bit mask, the `IsCollapsed` setting and a `RowVersion`. The persisted bit values of `DashboardWidget` must stay stable.
+
+Within a serializable transaction, `DashboardPreferencesRepository` checks that the cards exactly match the budgets the user follows and can view, then compares every version before writing. A conflict cancels the entire save. The server returns the saved versions so users can make further changes without reloading the page.
 
 # Query Services
 

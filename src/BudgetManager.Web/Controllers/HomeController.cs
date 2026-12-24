@@ -1,5 +1,6 @@
 using BudgetManager.Application.Exceptions;
 using BudgetManager.Application.Features.Budget.Dashboard;
+using BudgetManager.Application.Features.Budget.UpdateDashboardPreferences;
 using BudgetManager.Web.Models.Common;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -16,6 +17,29 @@ public class HomeController(ILogger<HomeController> logger) : Controller()
     public async Task<IActionResult> Index([FromServices] ISender sender)
     {
         return View(await sender.Send(new GetDashboardQuery(), HttpContext.RequestAborted));
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UpdateDashboardPreferences([FromBody] IReadOnlyList<DashboardCardSettings> cards,
+        [FromServices] ISender sender)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest();
+
+        try
+        {
+            var versions = await sender.Send(new UpdateDashboardPreferencesCommand(cards), HttpContext.RequestAborted);
+            return Json(versions);
+        }
+        catch (BadRequestException)
+        {
+            return BadRequest();
+        }
+        catch (ConcurrencyException)
+        {
+            return Conflict();
+        }
     }
 
     [AllowAnonymous]

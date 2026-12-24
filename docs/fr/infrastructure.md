@@ -40,7 +40,11 @@ La relation entre `Budget` et `BudgetCategory` est une association explicite `Bu
 
 Les repositories implémentent les interfaces définies dans `BudgetManager.Application`.
 
-Ils chargent systématiquement les agrégats complets nécessaires aux commandes.
+Les commandes métier chargent les agrégats complets dont elles ont besoin. Le suivi et la personnalisation de l’accueil s’enregistrent sans modifier la version ni les données d’audit du budget.
+
+La migration `AddDashboardBudgetPreferences` crée la table `DashboardBudgetPreferences`. Sa clé primaire `(UserId, BudgetId)` référence `BudgetAccesses` avec suppression en cascade. Chaque ligne contient la position `DisplayOrder` (nulle après arrêt du suivi), le masque `VisibleWidgets`, le repli `IsCollapsed` et une `RowVersion`. Les valeurs des bits de `DashboardWidget` sont persistées et doivent rester stables.
+
+`DashboardPreferencesRepository` vérifie dans une transaction sérialisable que les cartes correspondent exactement aux budgets suivis et consultables par l’utilisateur, puis compare toutes les versions avant d’écrire. Un conflit annule la sauvegarde complète. Le serveur renvoie les versions après enregistrement pour permettre une nouvelle modification sans recharger la page.
 
 ---
 

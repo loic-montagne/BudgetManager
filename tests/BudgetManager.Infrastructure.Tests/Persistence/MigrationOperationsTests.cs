@@ -34,6 +34,23 @@ public sealed class MigrationOperationsTests
     }
 
     [Fact]
+    public void DashboardPreferencesMigration_CreatesTheAccessDependentTableAndDropsOnlyThatTableOnRollback()
+    {
+        var migration = new AddDashboardBudgetPreferences { ActiveProvider = SqlServerProvider };
+        var expected = Assert.Single(GetSchema(migration).OfType<CreateTableOperation>(),
+            table => table.Name == "DashboardBudgetPreferences");
+
+        var created = Assert.IsType<CreateTableOperation>(Assert.Single(migration.UpOperations));
+        AssertTable(expected, created);
+        var access = Assert.Single(created.ForeignKeys);
+        Assert.Equal("BudgetAccesses", access.PrincipalTable);
+        Assert.Equal(ReferentialAction.Cascade, access.OnDelete);
+
+        var dropped = Assert.IsType<DropTableOperation>(Assert.Single(migration.DownOperations));
+        Assert.Equal(created.Name, dropped.Name);
+    }
+
+    [Fact]
     public void TransactionOrderMigration_RanksEachCategoryBeforeMakingOrderRequired()
     {
         var migration = new AddTransactionOrderInCategory();
